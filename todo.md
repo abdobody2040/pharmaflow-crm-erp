@@ -236,3 +236,4 @@
 - [x] Add sync-attempt count, last-attempt timestamp, and failure reason to each web sync-queue item and its UI.
 - [x] Extend Android/iOS sync-outage harness documentation and retain physical-device execution as staging-dependent.
 - [x] Create and publish the verified Project Handoff / Context file for continuation by another AI engine.
+- [x] Add a direct PROJECT_HANDOFF.md link to the main README.md and publish the documentation update.
