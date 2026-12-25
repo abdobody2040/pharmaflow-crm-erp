@@ -245,4 +245,6 @@
 - [x] Add one-command HTTPS installation, first-administrator creation, encrypted backup, and restore check, rehearsed from an empty server state and in CI.
 - [x] Add employee account creation, password reset, and password change, with procedure and browser tests.
 - [x] Stop returning password hashes from the HR employee list, and reserve administrator accounts for administrators.
-- [ ] Add a screen for scheduling a representative's visits from a cycle plan.
+- [x] Add a screen for scheduling a representative's visits from a cycle plan.
+- [x] Complete planned visits when the representative records them, and clear the visit form to prevent duplicates.
+- [ ] Add sales: product catalogue with prices, orders, invoices with stock issue, and collections.

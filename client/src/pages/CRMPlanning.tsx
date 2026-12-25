@@ -5,6 +5,7 @@ import {
   formatTime,
 } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
+import VisitScheduler from "@/components/VisitScheduler";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -83,6 +84,7 @@ export function TerritoryManager() {
 export function CyclePlanner() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
+  const [openPlan, setOpenPlan] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -145,10 +147,23 @@ export function CyclePlanner() {
         {list.data?.map(p => (
           <Card key={p.id}>
             <CardContent className="p-4">
-              <p className="font-bold">{p.name}</p>
-              <p className="mt-1 text-sm capitalize text-slate-500">
-                {p.status} · {formatDate(p.startDate)}–{formatDate(p.endDate)}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold">{p.name}</p>
+                  <p className="mt-1 text-sm capitalize text-slate-500">
+                    {p.status} · {formatDate(p.startDate)}–
+                    {formatDate(p.endDate)}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  aria-expanded={openPlan === p.id}
+                  onClick={() => setOpenPlan(openPlan === p.id ? null : p.id)}
+                >
+                  Plan visits
+                </Button>
+              </div>
+              {openPlan === p.id && <VisitScheduler cyclePlanId={p.id} />}
             </CardContent>
           </Card>
         ))}

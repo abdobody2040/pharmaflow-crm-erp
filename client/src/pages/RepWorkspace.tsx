@@ -1,9 +1,4 @@
-import {
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatTime,
-} from "@/lib/locale";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +37,7 @@ type QueuedVisit = SyncQueueMetadata & {
   clientMutationId: string;
   accountName: string;
   accountId?: string;
+  plannedVisitId?: string;
   objective: string;
   productsDiscussed: string[];
   nextSteps?: string;
@@ -75,6 +71,7 @@ export default function RepWorkspace() {
   const [selectedAccount, setSelectedAccount] = useState<{
     id: string;
     name: string;
+    plannedVisitId?: string;
   } | null>(null);
   const [objective, setObjective] = useState("");
   const [products, setProducts] = useState("");
@@ -193,6 +190,14 @@ export default function RepWorkspace() {
   }, []);
   if (!user || !repRoles.includes(user.role)) return <AccessDenied />;
 
+  // Visits are permanent records, so a saved form must not be submitted twice.
+  const clearVisitForm = () => {
+    setSelectedAccount(null);
+    setObjective("");
+    setProducts("");
+    setNextSteps("");
+  };
+
   const syncPayload = async (payload: QueuedVisit, alreadyQueued = false) => {
     if (!isBrowserOnline()) {
       setOnline(false);
@@ -203,7 +208,10 @@ export default function RepWorkspace() {
         new Date().toISOString()
       );
       if (alreadyQueued) updateQueueItem(failedPayload);
-      else enqueueVisit(failedPayload);
+      else {
+        enqueueVisit(failedPayload);
+        clearVisitForm();
+      }
       toast.warning(
         tr("Offline: visit saved to the browser queue for later sync.")
       );
@@ -230,6 +238,7 @@ export default function RepWorkspace() {
       setConnectionStatus("ready");
       // Not awaited: a slow refresh must not keep a synced visit in the queue.
       void utils.rep.dailyPlan.invalidate();
+      if (!alreadyQueued) clearVisitForm();
       toast.success(tr("Visit synced through immutable evidence path."));
       return true;
     } catch (error) {
@@ -248,7 +257,10 @@ export default function RepWorkspace() {
           new Date().toISOString()
         );
         if (alreadyQueued) updateQueueItem(failedPayload);
-        else enqueueVisit(failedPayload);
+        else {
+          enqueueVisit(failedPayload);
+          clearVisitForm();
+        }
         toast.error(
           failure === "offline"
             ? tr(
@@ -298,6 +310,7 @@ export default function RepWorkspace() {
       clientMutationId: crypto.randomUUID(),
       accountId: selectedAccount.id,
       accountName: selectedAccount.name,
+      plannedVisitId: selectedAccount.plannedVisitId,
       objective,
       productsDiscussed: products
         .split(",")
@@ -437,7 +450,11 @@ export default function RepWorkspace() {
                     onClick={() =>
                       setSelectedAccount(
                         row.account
-                          ? { id: row.account.id, name: row.account.name }
+                          ? {
+                              id: row.account.id,
+                              name: row.account.name,
+                              plannedVisitId: row.plan.id,
+                            }
                           : null
                       )
                     }
@@ -457,7 +474,7 @@ export default function RepWorkspace() {
                       </Badge>
                     </div>
                     <p className="mt-3 text-xs text-slate-400">
-                      {formatTime(row.plan.plannedStartAt)}
+                      {formatDateTime(row.plan.plannedStartAt)}
                     </p>
                   </button>
                 ))

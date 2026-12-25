@@ -26,6 +26,32 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Plan visits": "تخطيط الزيارات",
+  "Choose a representative": "اختر المندوب",
+  "Doctor or account": "الطبيب أو العميل",
+  "Choose an account": "اختر العميل",
+  "Visit date and time": "تاريخ ووقت الزيارة",
+  Priority: "الأولوية",
+  Critical: "حرجة",
+  High: "عالية",
+  Normal: "عادية",
+  Low: "منخفضة",
+  "Objective of the visit": "هدف الزيارة",
+  "Add visit": "إضافة زيارة",
+  "Visit added to the representative's plan.":
+    "أُضيفت الزيارة إلى خطة المندوب.",
+  "Add a representative in Employee Directory first.":
+    "أضف مندوباً من دليل الموظفين أولاً.",
+  "No visits planned yet.": "لا توجد زيارات مخططة بعد.",
+  Planned: "مخططة",
+  Completed: "تمت",
+  Cancelled: "ملغاة",
+  Rescheduled: "أُعيدت جدولتها",
+  "Cancel visit": "إلغاء الزيارة",
+  "Choose an active representative from your company":
+    "اختر مندوباً نشطاً من شركتك",
+  "Only a visit that is still planned can be cancelled":
+    "يمكن إلغاء الزيارة المخططة فقط",
   "Add employee": "إضافة موظف",
   "Create employee": "إنشاء حساب الموظف",
   "Full name": "الاسم بالكامل",
