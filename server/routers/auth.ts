@@ -2,9 +2,11 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
 import { getSessionCookieOptions } from "../_core/cookies";
-import { findLocalUser } from "../db";
-import { issueAccessToken, verifyPassword } from "../security/localJwt";
-import { publicProcedure, router } from "../_core/trpc";
+import { findLocalUser, setPlatformUserPassword, setUserPassword } from "../db";
+import { resolveTenantScope } from "../security/access";
+import { hashPassword, issueAccessToken, verifyPassword } from "../security/localJwt";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { newPassword } from "./directory";
 
 const safeUser = (user: NonNullable<Awaited<ReturnType<typeof findLocalUser>>>) => ({
   id: user.id,
@@ -37,5 +39,18 @@ export const authRouter = router({
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid credentials or inactive account." });
     }
     return { token: await issueAccessToken(user), user: safeUser(user) };
+  }),
+  changePassword: protectedProcedure.input(z.object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword,
+  })).mutation(async ({ ctx, input }) => {
+    const user = ctx.user;
+    if (!user.passwordHash || !(await verifyPassword(input.currentPassword, user.passwordHash))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "The current password is incorrect." });
+    }
+    const passwordHash = await hashPassword(input.newPassword);
+    if (user.tenantId) await setUserPassword(resolveTenantScope(user), user.id, passwordHash, "Password changed by the account owner");
+    else await setPlatformUserPassword(user.id, passwordHash);
+    return { success: true } as const;
   }),
 });

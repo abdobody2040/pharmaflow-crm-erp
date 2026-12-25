@@ -25,6 +25,8 @@ function databaseConfig() {
     user: decodeURIComponent(parsed.username),
     password: decodeURIComponent(parsed.password),
     database: decodeURIComponent(parsed.pathname.replace(/^\//, "")),
+    allowPublicKeyRetrieval:
+      parsed.searchParams.get("allowPublicKeyRetrieval") === "true",
     ssl: localHosts.has(parsed.hostname)
       ? undefined
       : { rejectUnauthorized: true },
@@ -64,6 +66,18 @@ async function createEphemeralIdentity(): Promise<EphemeralIdentity> {
     tenantSlug,
     close: async () => {
       try {
+        const [audited] = await connection.execute<mysql.RowDataPacket[]>(
+          "SELECT id FROM auditEvents WHERE tenantId = ? LIMIT 1",
+          [tenantId]
+        );
+        if (audited.length) {
+          // Audit evidence is append-only, so a tenant that has some is suspended instead.
+          await connection.execute(
+            "UPDATE tenants SET status = 'suspended' WHERE id = ?",
+            [tenantId]
+          );
+          return;
+        }
         if (userId)
           await connection.execute("DELETE FROM users WHERE id = ?", [userId]);
         await connection.execute("DELETE FROM tenants WHERE id = ?", [
@@ -78,43 +92,47 @@ async function createEphemeralIdentity(): Promise<EphemeralIdentity> {
 
 export const test = base.extend<{
   authenticatedPage: import("@playwright/test").Page;
+  identity: EphemeralIdentity;
 }>({
-  authenticatedPage: async ({ page, baseURL }, use) => {
+  identity: async ({}, use) => {
     const identity = await createEphemeralIdentity();
     try {
-      const response = await page.request.post(
-        `${baseURL}/api/trpc/auth.localLogin?batch=1`,
-        {
-          data: {
-            "0": {
-              json: {
-                email: identity.email,
-                password: identity.password,
-                tenantSlug: identity.tenantSlug,
-              },
-            },
-          },
-        }
-      );
-      const responseText = await response.text();
-      if (!response.ok()) {
-        throw new Error(
-          `Ephemeral localLogin failed with ${response.status()}: ${responseText.slice(0, 500)}`
-        );
-      }
-      const body = JSON.parse(responseText);
-      const token = body?.[0]?.result?.data?.json?.token;
-      if (!token)
-        throw new Error("Ephemeral localLogin did not return an access token.");
-      await page.addInitScript(
-        value => sessionStorage.setItem("pharmaflow-local-token", value),
-        token
-      );
-      await page.goto("/");
-      await use(page);
+      await use(identity);
     } finally {
       await identity.close();
     }
+  },
+  authenticatedPage: async ({ page, baseURL, identity }, use) => {
+    const response = await page.request.post(
+      `${baseURL}/api/trpc/auth.localLogin?batch=1`,
+      {
+        data: {
+          "0": {
+            json: {
+              email: identity.email,
+              password: identity.password,
+              tenantSlug: identity.tenantSlug,
+            },
+          },
+        },
+      }
+    );
+    const responseText = await response.text();
+    if (!response.ok()) {
+      throw new Error(
+        `Ephemeral localLogin failed with ${response.status()}: ${responseText.slice(0, 500)}`
+      );
+    }
+    const body = JSON.parse(responseText);
+    const token = body?.[0]?.result?.data?.json?.token;
+    if (!token)
+      throw new Error("Ephemeral localLogin did not return an access token.");
+    await page.addInitScript(
+      value => sessionStorage.setItem("pharmaflow-local-token", value),
+      token
+    );
+    await page.goto("/");
+    await use(page);
   },
 });
 

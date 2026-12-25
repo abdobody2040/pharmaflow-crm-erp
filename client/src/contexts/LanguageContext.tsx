@@ -26,6 +26,37 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Add employee": "إضافة موظف",
+  "Create employee": "إنشاء حساب الموظف",
+  "Full name": "الاسم بالكامل",
+  "Work email": "بريد العمل",
+  "Hire date": "تاريخ التعيين",
+  "First password (14 characters or more)":
+    "كلمة المرور الأولى (14 حرفاً على الأقل)",
+  "Medical representative": "مندوب طبي",
+  Manager: "مدير",
+  HR: "الموارد البشرية",
+  Executive: "إدارة تنفيذية",
+  Administrator: "مسؤول النظام",
+  "Employee account created. Give them the email, password and tenant slug to sign in.":
+    "تم إنشاء حساب الموظف. أعطه البريد وكلمة المرور ومعرّف العميل ليسجّل الدخول.",
+  "An employee with this email already exists.":
+    "يوجد موظف مسجّل بهذا البريد بالفعل.",
+  "Only an administrator can manage administrator accounts.":
+    "مسؤول النظام فقط يمكنه إدارة حسابات المسؤولين.",
+  "Reset password": "إعادة تعيين كلمة المرور",
+  "Password reset.": "تمت إعادة تعيين كلمة المرور.",
+  Save: "حفظ",
+  "Use Add employee to create the first account.":
+    "استخدم «إضافة موظف» لإنشاء أول حساب.",
+  "Change your password": "تغيير كلمة المرور",
+  "New password (14 characters or more)":
+    "كلمة المرور الجديدة (14 حرفاً على الأقل)",
+  "Repeat the new password": "تكرار كلمة المرور الجديدة",
+  "Change password": "تغيير كلمة المرور",
+  "Your password was changed.": "تم تغيير كلمة المرور.",
+  "The new passwords do not match.": "كلمتا المرور الجديدتان غير متطابقتين.",
+  "The current password is incorrect.": "كلمة المرور الحالية غير صحيحة.",
   "Compliance control plane": "منصة التحكم بالامتثال",
   "Self-hosted by design": "مصمم للاستضافة الذاتية",
   "Trusted operations, engineered for proof.": "عمليات موثوقة مصممة لإثباتها.",

@@ -243,3 +243,6 @@
 - [x] Add GitHub Actions for types, unit tests, build, browser tests, Docker deployment, and dependency audit.
 - [x] Let Nginx start without a map tile server.
 - [x] Add one-command HTTPS installation, first-administrator creation, encrypted backup, and restore check, rehearsed from an empty server state and in CI.
+- [x] Add employee account creation, password reset, and password change, with procedure and browser tests.
+- [x] Stop returning password hashes from the HR employee list, and reserve administrator accounts for administrators.
+- [ ] Add a screen for scheduling a representative's visits from a cycle plan.

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   auditEvents,
@@ -247,6 +248,71 @@ export async function changeEmployeeStatus(scope: TenantScope, userId: number, s
     newValue: { status },
     reason,
   });
+}
+
+export type NewEmployee = {
+  name: string;
+  email: string;
+  role: TenantScope["role"];
+  department: string | null;
+  territory: string | null;
+  hireDate: Date | null;
+  passwordHash: string;
+};
+
+export async function createEmployee(scope: TenantScope, input: NewEmployee) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  const email = input.email.toLowerCase();
+  const [existing] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.tenantId, scope.tenantId), eq(users.email, email))).limit(1);
+  if (existing) throw new TRPCError({ code: "CONFLICT", message: "An employee with this email already exists." });
+  const [created] = await db.insert(users).values({
+    ...input,
+    email,
+    openId: `local:${randomUUID()}`,
+    tenantId: scope.tenantId,
+    loginMethod: "local_jwt",
+    status: "active",
+    createdBy: scope.userId,
+  }).$returningId();
+  await appendAuditEvent({
+    tenantId: scope.tenantId,
+    actorUserId: scope.userId,
+    entityType: "user",
+    entityId: String(created.id),
+    eventType: "employee.created",
+    operation: "create",
+    oldValue: null,
+    newValue: { email, role: input.role, department: input.department, territory: input.territory },
+    reason: "Employee account created",
+  });
+  return { id: created.id };
+}
+
+/** Never records the password or its hash in the audit trail. */
+export async function setUserPassword(scope: TenantScope, userId: number, passwordHash: string, reason: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  await db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), eq(users.tenantId, scope.tenantId)));
+  await appendAuditEvent({
+    tenantId: scope.tenantId,
+    actorUserId: scope.userId,
+    entityType: "user",
+    entityId: String(userId),
+    eventType: "employee.password_changed",
+    operation: "status_change",
+    oldValue: null,
+    newValue: null,
+    reason,
+  });
+}
+
+/** Platform accounts have no tenant, so there is no tenant audit trail to append to. */
+export async function setPlatformUserPassword(userId: number, passwordHash: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  await db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), isNull(users.tenantId)));
 }
 
 type AuditEventInput = {
