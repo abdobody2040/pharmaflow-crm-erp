@@ -26,6 +26,100 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  Sales: "المبيعات",
+  "Not enough valid stock": "الرصيد الصالح غير كافٍ",
+  missing: "ناقص",
+  "Sales & Collections": "المبيعات والتحصيل",
+  Orders: "الطلبات",
+  Invoices: "الفواتير",
+  "Customer balances": "أرصدة العملاء",
+  "Products & prices": "الأصناف والأسعار",
+  "New order": "طلب جديد",
+  Order: "الطلب",
+  Customer: "العميل",
+  Products: "الأصناف",
+  Total: "الإجمالي",
+  "No orders yet.": "لا توجد طلبات بعد.",
+  "Waiting for invoice": "في انتظار الفاتورة",
+  Invoiced: "تمت فوترته",
+  Note: "ملاحظة",
+  "Choose a product": "اختر الصنف",
+  "Discount %": "الخصم %",
+  "Remove line": "حذف السطر",
+  "Add another product": "إضافة صنف آخر",
+  "Total with tax": "الإجمالي شامل الضريبة",
+  "Send order": "إرسال الطلب",
+  "Order sent.": "تم إرسال الطلب.",
+  "Order cancelled.": "تم إلغاء الطلب.",
+  "Cancel order": "إلغاء الطلب",
+  "Create invoice": "إنشاء فاتورة",
+  "Issue invoice": "إصدار الفاتورة",
+  "Take stock from": "الصرف من مخزن",
+  "Choose a warehouse": "اختر المخزن",
+  "Payment due": "تاريخ الاستحقاق",
+  "Invoice issued and stock deducted.": "تم إصدار الفاتورة وخصم المخزون.",
+  "Left to pay": "المتبقي",
+  Due: "الاستحقاق",
+  "No invoices yet.": "لا توجد فواتير بعد.",
+  Voided: "ملغاة",
+  Paid: "مدفوع",
+  Late: "متأخرة",
+  Collect: "تحصيل",
+  Open: "فتح",
+  "Payment method": "طريقة الدفع",
+  Cash: "نقدي",
+  Cheque: "شيك",
+  "Bank transfer": "تحويل بنكي",
+  "Receipt or cheque number": "رقم الإيصال أو الشيك",
+  "Save payment": "حفظ التحصيل",
+  "Payment recorded.": "تم تسجيل التحصيل.",
+  "Open invoices": "فواتير مفتوحة",
+  "Late amount": "المبلغ المتأخر",
+  "No customer owes anything.": "لا توجد مبالغ مستحقة على العملاء.",
+  "Product code": "كود الصنف",
+  "Unit price": "سعر الوحدة",
+  "Tax %": "الضريبة %",
+  Tax: "الضريبة",
+  "Add product": "إضافة صنف",
+  "Product added.": "تمت إضافة الصنف.",
+  "Product updated.": "تم تحديث الصنف.",
+  "Use the same product name in Warehouse Inventory, so invoices can deduct its stock.":
+    "استخدم نفس اسم الصنف في مخزون المستودعات حتى تخصم الفواتير رصيده.",
+  Code: "الكود",
+  "No products yet.": "لا توجد أصناف بعد.",
+  "On sale": "متاح للبيع",
+  Stopped: "موقوف",
+  "Change price": "تغيير السعر",
+  "Stop selling": "إيقاف البيع",
+  "Sell again": "إعادة للبيع",
+  "Loading\u2026": "جارٍ التحميل…",
+  "Invoice not found": "الفاتورة غير موجودة",
+  Confirm: "تأكيد",
+  "Correction recorded.": "تم تسجيل التصحيح.",
+  "Print invoice": "طباعة الفاتورة",
+  "Back to sales": "العودة للمبيعات",
+  "Void invoice": "إلغاء الفاتورة",
+  Date: "التاريخ",
+  Net: "الصافي",
+  "Batches supplied": "التشغيلات المصروفة",
+  Payments: "التحصيلات",
+  Reversal: "عكس تحصيل",
+  "Reverse payment": "عكس التحصيل",
+  "Choose an active account": "اختر عميلاً نشطاً",
+  "Choose an active product": "اختر صنفاً متاحاً",
+  "Choose an active warehouse": "اختر مخزناً نشطاً",
+  "A product with this code or name already exists":
+    "يوجد صنف بنفس الكود أو الاسم",
+  "Only an order that is not invoiced can be cancelled":
+    "لا يمكن إلغاء طلب صدرت له فاتورة",
+  "Only a submitted order can be invoiced": "لا يمكن فوترة هذا الطلب",
+  "The amount is more than what is left on the invoice":
+    "المبلغ أكبر من المتبقي في الفاتورة",
+  "Reverse the invoice's payments before voiding it":
+    "اعكس تحصيلات الفاتورة قبل إلغائها",
+  "The invoice is already voided": "الفاتورة ملغاة بالفعل",
+  "The invoice is voided": "الفاتورة ملغاة",
+  "This payment is already reversed": "تم عكس هذا التحصيل من قبل",
   "Plan visits": "تخطيط الزيارات",
   "Choose a representative": "اختر المندوب",
   "Doctor or account": "الطبيب أو العميل",
@@ -803,7 +897,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem("pharmaflow-language") === "ar" ? "ar" : "en"
   );
-  const originals = useRef(new WeakMap<Text, string>());
+  // What each node said before translation, and what this provider last wrote
+  // there. Any other text was written by React, so it is the new original.
+  const seen = useRef(
+    new WeakMap<Node, { original: string; written: string }>()
+  );
   const auth = trpc.auth.me.useQuery();
   const terminology = trpc.terminology.list.useQuery(undefined, {
     enabled: Boolean(auth.data),
@@ -829,6 +927,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("pharmaflow-language", language);
   }, [language]);
   useEffect(() => {
+    const translate = (node: Node, current: string) => {
+      const last = seen.current.get(node);
+      const original = last?.written === current ? last.original : current;
+      const written = original.trim() ? resolve(original) : original;
+      seen.current.set(node, { original, written });
+      return written;
+    };
     const translateTree = () => {
       const walker = document.createTreeWalker(
         document.body,
@@ -843,10 +948,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           parent.closest("[data-i18n-dynamic]")
         )
           continue;
-        const original = originals.current.get(node) ?? node.textContent ?? "";
-        if (!original.trim()) continue;
-        if (!originals.current.has(node)) originals.current.set(node, original);
-        const translated = resolve(original);
+        const translated = translate(node, node.textContent ?? "");
         if (node.textContent !== translated) node.textContent = translated;
       }
       document
@@ -854,10 +956,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           HTMLInputElement | HTMLTextAreaElement
         >("input[placeholder], textarea[placeholder]")
         .forEach(element => {
-          const original =
-            element.dataset.pharmaflowPlaceholder ?? element.placeholder;
-          element.dataset.pharmaflowPlaceholder = original;
-          element.placeholder = resolve(original);
+          element.placeholder = translate(element, element.placeholder);
         });
     };
     translateTree();
@@ -868,7 +967,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       characterData: true,
     });
     return () => observer.disconnect();
-  }, [language]);
+  }, [language, termOverrides]);
   return (
     <LanguageContext.Provider
       value={{

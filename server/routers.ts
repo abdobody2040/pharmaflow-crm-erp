@@ -16,6 +16,7 @@ import { biRouter } from "./routers/bi";
 import { expansionRouter } from "./routers/expansion";
 import { terminologyRouter } from "./routers/terminology";
 import { inventoryRouter } from "./routers/inventory";
+import { salesRouter } from "./routers/sales";
 import { documentsRouter } from "./routers/documents";
 import { integrationsRouter } from "./routers/integrations";
 
@@ -37,6 +38,7 @@ export const appRouter = router({
   expansion: expansionRouter,
   terminology: terminologyRouter,
   inventory: inventoryRouter,
+  sales: salesRouter,
   documents: documentsRouter,
   integrations: integrationsRouter,
 });

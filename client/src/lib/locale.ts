@@ -78,3 +78,11 @@ export function formatCurrency(
       }).format(numeric)
     : "—";
 }
+
+/** An amount without a currency symbol, always with two decimals. */
+export function formatMoney(value: number | string | null | undefined) {
+  return formatNumber(value, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
