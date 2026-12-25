@@ -237,3 +237,7 @@
 - [x] Extend Android/iOS sync-outage harness documentation and retain physical-device execution as staging-dependent.
 - [x] Create and publish the verified Project Handoff / Context file for continuation by another AI engine.
 - [x] Add a direct PROJECT_HANDOFF.md link to the main README.md and publish the documentation update.
+- [x] Fix the first-time Docker deployment (MySQL trigger creation and server-key retrieval) and verify it from an empty database.
+- [x] Clear synced web visits from the queue without waiting for the route plan to refresh, with Playwright coverage.
+- [x] Resolve high-severity production dependency advisories.
+- [x] Add GitHub Actions for types, unit tests, build, browser tests, Docker deployment, and dependency audit.

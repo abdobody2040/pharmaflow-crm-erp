@@ -61,7 +61,7 @@ docker compose version
 يتطلب هذا المسار MySQL متاحاً ومتغيرات بيئة مصدّرة في جلسة الطرفية. يمكن استخدام MySQL محلي أو قاعدة مخصصة للتطوير؛ لا تستخدم قاعدة إنتاجية لأوامر التطوير أو الاختبارات.
 
 ```bash
-export DATABASE_URL='mysql://pharmaflow_app:CHANGE_ME@127.0.0.1:3306/pharmaflow'
+export DATABASE_URL='mysql://pharmaflow_app:CHANGE_ME@127.0.0.1:3306/pharmaflow?allowPublicKeyRetrieval=true'
 export JWT_SECRET='استبدل_هذه_القيمة_بسلسلة_عشوائية_لا_تقل_عن_32_حرفاً'
 export APP_URL='http://localhost:3000'
 export OSRM_BASE_URL='http://127.0.0.1:5000'

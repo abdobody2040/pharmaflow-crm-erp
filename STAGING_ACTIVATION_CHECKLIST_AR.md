@@ -44,7 +44,7 @@ pnpm exec playwright test
 شغّل harness غير المدمر على قاعدة مخصصة، ثم احفظ JSON ونسخ EXPLAIN ونسخة قاعدة البيانات. لا تنسب أي latency قبل حفظ الناتج الفعلي.
 
 ```bash
-export DATABASE_URL='mysql://<user>:<password>@<mysql-host>:3306/pharmaflow_benchmark'
+export DATABASE_URL='mysql://<user>:<password>@<mysql-host>:3306/pharmaflow_benchmark?allowPublicKeyRetrieval=true'
 export BENCHMARK_TENANT_COUNT=2
 export BENCHMARK_ACCOUNTS_PER_TENANT=25000
 export BENCHMARK_VISITS_PER_TENANT=50000

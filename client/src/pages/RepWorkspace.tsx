@@ -228,7 +228,8 @@ export default function RepWorkspace() {
         occurredAt: new Date(visitPayload.occurredAt),
       });
       setConnectionStatus("ready");
-      await utils.rep.dailyPlan.invalidate();
+      // Not awaited: a slow refresh must not keep a synced visit in the queue.
+      void utils.rep.dailyPlan.invalidate();
       toast.success(tr("Visit synced through immutable evidence path."));
       return true;
     } catch (error) {
