@@ -29,7 +29,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
     { label: "Cycle Planner", path: "/crm/cycles", icon: ClipboardList, roles: ["admin", "manager"] },
     { label: "Opportunity Pipeline", path: "/crm/opportunities", icon: KanbanSquare, roles: ["admin", "manager", "rep", "exec"] },
   ] },
-  { title: "Operations", items: [
+  { title: "Field Records", items: [
     { label: "Employee Directory", path: "/directory", icon: UsersRound, roles: ["admin", "manager", "hr", "exec"] },
     { label: "Visit Logs", path: "/visits", icon: ClipboardList, roles: ["admin", "manager", "exec"] },
     { label: "Log Visit", path: "/visits/new", icon: ClipboardList, roles: ["admin", "manager", "rep"] },
