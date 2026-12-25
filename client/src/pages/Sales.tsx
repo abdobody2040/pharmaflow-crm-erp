@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { Field, selectClass } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,8 +17,6 @@ const readers = ["admin", "manager", "rep", "exec"];
 const sellers = ["admin", "manager", "rep"];
 const managers = ["admin", "manager"];
 const primary = "bg-[#147d66] hover:bg-[#0f6956]";
-const selectClass =
-  "h-9 w-full rounded-md border bg-white px-3 text-sm font-normal";
 export const paymentMethods = {
   cash: "Cash",
   cheque: "Cheque",
@@ -43,16 +42,6 @@ const isoDay = (daysFromNow: number) => {
 const Name = ({ children }: { children: ReactNode }) => (
   <span data-i18n-dynamic="true">{children}</span>
 );
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  const { tr } = useLanguage();
-  return (
-    <label className="grid gap-1.5 text-sm font-semibold text-slate-600">
-      {tr(label)}
-      {children}
-    </label>
-  );
-}
 
 function DataTable({
   headers,

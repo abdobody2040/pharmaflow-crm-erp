@@ -248,4 +248,5 @@
 - [x] Add a screen for scheduling a representative's visits from a cycle plan.
 - [x] Complete planned visits when the representative records them, and clear the visit form to prevent duplicates.
 - [x] Add sales: product catalogue with prices, orders, invoices with stock issue, printing, collections, and customer balances.
+- [x] Add customer editing, search, and all-or-nothing Excel import with a template.
 - [x] Keep values that change on screen, instead of restoring their first text while translating the page.

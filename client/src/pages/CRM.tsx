@@ -1,9 +1,4 @@
-import {
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatTime,
-} from "@/lib/locale";
+import { formatDate, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +11,6 @@ import {
   CirclePlus,
   KanbanSquare,
   MapPinned,
-  Users,
 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -24,123 +18,6 @@ import { AccessDenied } from "./Tenants";
 
 const managerRoles = ["admin", "manager"];
 const crmRoles = ["admin", "manager", "rep", "exec"];
-export function AccountsPage() {
-  const { user } = useAuth();
-  const utils = trpc.useUtils();
-  const [expanded, setExpanded] = useState(false);
-  const [name, setName] = useState("");
-  const [type, setType] = useState<
-    "hcp" | "pharmacy" | "hospital" | "distributor" | "organization"
-  >("hcp");
-  const accounts = trpc.crm.accounts.list.useQuery(undefined, {
-    enabled: !!user && crmRoles.includes(user.role),
-  });
-  const create = trpc.crm.accounts.create.useMutation({
-    onSuccess: async () => {
-      setName("");
-      setExpanded(false);
-      toast.success("Account created within the active tenant.");
-      await utils.crm.accounts.list.invalidate();
-    },
-    onError: e => toast.error(e.message),
-  });
-  if (!user || !crmRoles.includes(user.role)) return <AccessDenied />;
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    create.mutate({ name, accountType: type, tier: "unclassified" });
-  };
-  return (
-    <section className="space-y-6">
-      <Header
-        eyebrow="CRM account universe"
-        title="Accounts & HCP directory"
-        copy="Manage HCPs, doctors, pharmacies, hospitals, distributors, and organizations inside the active tenant boundary."
-        icon={Building2}
-        action={
-          managerRoles.includes(user.role) ? (
-            <Button
-              onClick={() => setExpanded(!expanded)}
-              className="bg-[#147d66] hover:bg-[#0f6956]"
-            >
-              <CirclePlus className="mr-2 h-4 w-4" />
-              New account
-            </Button>
-          ) : undefined
-        }
-      />
-      {expanded && (
-        <Card>
-          <CardContent className="p-5">
-            <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
-              <Input
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Account or HCP name"
-              />
-              <select
-                value={type}
-                onChange={e => setType(e.target.value as typeof type)}
-                className="h-10 rounded-md border px-3 text-sm"
-              >
-                <option value="hcp">HCP / Doctor</option>
-                <option value="pharmacy">Pharmacy</option>
-                <option value="hospital">Hospital</option>
-                <option value="distributor">Distributor</option>
-                <option value="organization">Organization</option>
-              </select>
-              <Button disabled={create.isPending}>Create</Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-      <Card className="overflow-hidden">
-        <CardContent className="p-0">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-400">
-              <tr>
-                <th className="p-4">Account</th>
-                <th className="p-4">Type</th>
-                <th className="p-4">Tier</th>
-                <th className="p-4">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.data?.length ? (
-                accounts.data.map(a => (
-                  <tr key={a.id} className="border-t">
-                    <td className="p-4 font-semibold">
-                      {a.name}
-                      <p className="text-xs font-normal text-slate-400">
-                        {a.specialty ?? a.email ?? "—"}
-                      </p>
-                    </td>
-                    <td className="p-4 capitalize">{a.accountType}</td>
-                    <td className="p-4">
-                      <Badge className="capitalize">{a.tier}</Badge>
-                    </td>
-                    <td className="p-4 capitalize text-slate-500">
-                      {a.status}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="p-12 text-center text-sm text-slate-400"
-                  >
-                    No CRM accounts are registered for this tenant.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
 export function PlansPage() {
   const { user } = useAuth();
   const plans = trpc.crm.plans.list.useQuery(undefined, {

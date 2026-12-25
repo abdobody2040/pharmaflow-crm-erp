@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   accountAffiliations,
@@ -9,10 +9,18 @@ import {
   cyclePlans,
   opportunities,
   plannedVisits,
+  tenants,
   territories,
   users,
   visitLogs,
 } from "../../drizzle/schema";
+import {
+  accountKey,
+  accountTiers,
+  accountTypes,
+  importedAccount,
+  maxImportRows,
+} from "../../shared/accountImport";
 import { appendAuditEvent, getDb, getTenantUserById } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { router, tenantRoleProcedure } from "../_core/trpc";
@@ -31,16 +39,10 @@ export function opportunityStatusForStage(
   return stage === "won" ? "won" : stage === "lost" ? "lost" : "open";
 }
 const accountInput = z.object({
-  accountType: z.enum([
-    "hcp",
-    "pharmacy",
-    "hospital",
-    "distributor",
-    "organization",
-  ]),
+  accountType: z.enum(accountTypes),
   name: z.string().trim().min(2).max(255),
   specialty: z.string().trim().max(160).optional(),
-  tier: z.enum(["a", "b", "c", "unclassified"]).default("unclassified"),
+  tier: z.enum(accountTiers).default("unclassified"),
   territoryId: z.string().uuid().optional(),
   email: z.string().email().optional(),
   phone: z.string().max(64).optional(),
@@ -58,6 +60,29 @@ async function accountForTenant(tenantId: string, accountId: string) {
   if (!row) throw new Error("CRM account not found in the active tenant");
   return row;
 }
+
+async function assertTerritory(tenantId: string, territoryId?: string) {
+  if (!territoryId) return;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [row] = await db
+    .select({ id: territories.id })
+    .from(territories)
+    .where(
+      and(eq(territories.tenantId, tenantId), eq(territories.id, territoryId))
+    )
+    .limit(1);
+  if (!row) throw new Error("Choose a territory from your company");
+}
+
+const accountValues = (input: z.infer<typeof accountInput>) => ({
+  ...input,
+  specialty: input.specialty || null,
+  territoryId: input.territoryId ?? null,
+  email: input.email ?? null,
+  phone: input.phone || null,
+  address: input.address || null,
+});
 
 async function planForTenant(tenantId: string, cyclePlanId: string) {
   const db = await getDb();
@@ -88,7 +113,7 @@ export const crmRouter = router({
         .from(accounts)
         .where(eq(accounts.tenantId, resolveTenantScope(ctx.user!).tenantId))
         .orderBy(desc(accounts.updatedAt))
-        .limit(200);
+        .limit(10_000);
     }),
     create: tenantRoleProcedure(managerRoles)
       .input(accountInput)
@@ -96,16 +121,12 @@ export const crmRouter = router({
         const scope = resolveTenantScope(ctx.user!);
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
+        await assertTerritory(scope.tenantId, input.territoryId);
         const id = randomUUID();
         await db.insert(accounts).values({
           id,
           tenantId: scope.tenantId,
-          ...input,
-          specialty: input.specialty ?? null,
-          territoryId: input.territoryId ?? null,
-          email: input.email ?? null,
-          phone: input.phone ?? null,
-          address: input.address ?? null,
+          ...accountValues(input),
           createdBy: scope.userId,
         });
         await appendAuditEvent({
@@ -120,6 +141,139 @@ export const crmRouter = router({
           reason: "CRM account created",
         });
         return { id };
+      }),
+    update: tenantRoleProcedure(managerRoles)
+      .input(
+        accountInput.extend({
+          id: z.string().uuid(),
+          status: z.enum(["active", "inactive", "archived"]),
+        })
+      )
+      .mutation(async ({ ctx, input: { id, status, ...input } }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const before = await accountForTenant(scope.tenantId, id);
+        await assertTerritory(scope.tenantId, input.territoryId);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const values = { ...accountValues(input), status };
+        await db
+          .update(accounts)
+          .set(values)
+          .where(
+            and(eq(accounts.tenantId, scope.tenantId), eq(accounts.id, id))
+          );
+        const fields = Object.keys(values) as (keyof typeof values)[];
+        await appendAuditEvent({
+          tenantId: scope.tenantId,
+          actorUserId: scope.userId,
+          entityType: "account",
+          entityId: id,
+          eventType: "account.updated",
+          operation: "status_change",
+          oldValue: Object.fromEntries(fields.map(key => [key, before[key]])),
+          newValue: values,
+          reason: "CRM account updated",
+        });
+        return { success: true } as const;
+      }),
+    /** Saves the whole file or nothing; customers already registered are skipped. */
+    import: tenantRoleProcedure(managerRoles)
+      .input(
+        z.object({
+          accounts: z.array(importedAccount).min(1).max(maxImportRows),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const codes = Array.from(
+          new Set(
+            input.accounts.flatMap(row =>
+              row.territoryCode ? [row.territoryCode.toLowerCase()] : []
+            )
+          )
+        );
+        const found = codes.length
+          ? await db
+              .select({ id: territories.id, code: territories.code })
+              .from(territories)
+              .where(
+                and(
+                  eq(territories.tenantId, scope.tenantId),
+                  inArray(territories.code, codes)
+                )
+              )
+          : [];
+        const territoryIds = new Map(
+          found.map(row => [row.code.toLowerCase(), row.id])
+        );
+        const unknownTerritoryRows = input.accounts
+          .filter(
+            row =>
+              row.territoryCode &&
+              !territoryIds.has(row.territoryCode.toLowerCase())
+          )
+          .map(row => row.row);
+        if (unknownTerritoryRows.length)
+          return { created: 0, skipped: 0, unknownTerritoryRows };
+
+        const created = await db.transaction(async tx => {
+          // Two imports of the same file must not both see an empty list.
+          await tx
+            .select({ id: tenants.id })
+            .from(tenants)
+            .where(eq(tenants.id, scope.tenantId))
+            .for("update");
+          const existing = await tx
+            .select({ name: accounts.name, accountType: accounts.accountType })
+            .from(accounts)
+            .where(eq(accounts.tenantId, scope.tenantId));
+          const known = new Set(existing.map(accountKey));
+          const rows = input.accounts.flatMap(
+            ({ row: _row, territoryCode, ...account }) => {
+              const key = accountKey(account);
+              if (known.has(key)) return [];
+              known.add(key);
+              return [
+                {
+                  id: randomUUID(),
+                  tenantId: scope.tenantId,
+                  ...accountValues({
+                    ...account,
+                    territoryId: territoryIds.get(
+                      territoryCode?.toLowerCase() ?? ""
+                    ),
+                  }),
+                  createdBy: scope.userId,
+                },
+              ];
+            }
+          );
+          for (let start = 0; start < rows.length; start += 500)
+            await tx.insert(accounts).values(rows.slice(start, start + 500));
+          return rows;
+        });
+        if (created.length)
+          await appendAuditEvent({
+            tenantId: scope.tenantId,
+            actorUserId: scope.userId,
+            entityType: "account_import",
+            entityId: randomUUID(),
+            eventType: "account.imported",
+            operation: "create",
+            oldValue: null,
+            newValue: {
+              count: created.length,
+              accountIds: created.map(row => row.id),
+            },
+            reason: "CRM accounts imported from a spreadsheet",
+          });
+        return {
+          created: created.length,
+          skipped: input.accounts.length - created.length,
+          unknownTerritoryRows,
+        };
       }),
   }),
   contacts: router({
