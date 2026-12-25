@@ -26,6 +26,41 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Refund recorded.": "تم تسجيل رد المبلغ.",
+  "Save refund": "حفظ رد المبلغ",
+  Refund: "رد مبلغ",
+  "Owed to the customer": "مستحق للعميل",
+  "Record a return": "تسجيل مرتجع",
+  Returned: "المرتجع",
+  Returns: "المرتجعات",
+  "Credit note": "إشعار خصم",
+  "Cancel return": "إلغاء المرتجع",
+  "Back to stock": "رجع للمخزون",
+  "Damaged, not returned to stock": "تالف ولم يرجع للمخزون",
+  "Return not found": "المرتجع غير موجود",
+  "Print credit note": "طباعة إشعار الخصم",
+  "Back to invoice": "العودة للفاتورة",
+  "Quantity returned": "الكمية المرتجعة",
+  Condition: "الحالة",
+  "Sellable, back to stock": "سليم ويرجع للمخزون",
+  Damaged: "تالف",
+  Batch: "التشغيلة",
+  "Save return": "حفظ المرتجع",
+  "Return saved.": "تم حفظ المرتجع.",
+  "Enter the quantity of at least one product.":
+    "اكتب كمية صنف واحد على الأقل.",
+  "can be returned": "يمكن إرجاعه",
+  "The amount is more than what the customer is owed":
+    "المبلغ أكبر من المستحق للعميل",
+  "The quantity is more than what was sold and not returned":
+    "الكمية أكبر من المباع الذي لم يُرجع",
+  "An invoice with returned goods cannot be voided":
+    "لا يمكن إلغاء فاتورة لها مرتجع",
+  "The returned goods have already left the warehouse":
+    "البضاعة المرتجعة خرجت من المخزن بالفعل",
+  "This return is already cancelled": "المرتجع ملغي بالفعل",
+  "Choose a product and batch from this invoice":
+    "اختر صنفاً وتشغيلة من هذه الفاتورة",
   "Visit feedback, ride-alongs & scorecards":
     "ملاحظات الزيارات والمرافقة الميدانية والتقييم",
   "New forecast": "توقع جديد",

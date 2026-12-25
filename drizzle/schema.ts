@@ -3312,7 +3312,71 @@ export const salesInvoices = mysqlTable(
   ]
 );
 
-/** Append-only: a mistake is corrected by a second row with the opposite amount. */
+/** A credit note for goods a customer sent back from one invoice. */
+export const salesReturns = mysqlTable(
+  "salesReturns",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    returnNumber: int("returnNumber").notNull(),
+    invoiceId: varchar("invoiceId", { length: 36 })
+      .notNull()
+      .references(() => salesInvoices.id, restrict),
+    reason: text("reason").notNull(),
+    netTotal: money("netTotal").notNull(),
+    taxTotal: money("taxTotal").notNull(),
+    total: money("total").notNull(),
+    status: mysqlEnum("status", ["issued", "voided"])
+      .notNull()
+      .default("issued"),
+    voidReason: text("voidReason"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("sales_returns_tenant_number_unique").on(
+      table.tenantId,
+      table.returnNumber
+    ),
+    index("sales_returns_tenant_invoice_idx").on(
+      table.tenantId,
+      table.invoiceId
+    ),
+  ]
+);
+
+export const salesReturnLines = mysqlTable(
+  "salesReturnLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    returnId: varchar("returnId", { length: 36 })
+      .notNull()
+      .references(() => salesReturns.id, restrict),
+    orderLineId: varchar("orderLineId", { length: 36 })
+      .notNull()
+      .references(() => salesOrderLines.id, restrict),
+    productName: varchar("productName", { length: 255 }).notNull(),
+    lotNumber: varchar("lotNumber", { length: 128 }),
+    expiryDate: date("expiryDate"),
+    quantity: int("quantity").notNull(),
+    /** Only sellable goods go back into stock. */
+    condition: mysqlEnum("condition", ["sellable", "damaged"]).notNull(),
+    netAmount: money("netAmount").notNull(),
+    taxAmount: money("taxAmount").notNull(),
+  },
+  table => [
+    index("sales_return_lines_tenant_return_idx").on(
+      table.tenantId,
+      table.returnId
+    ),
+  ]
+);
+
+/**
+ * Append-only: a mistake is corrected by a second row with the opposite amount.
+ * A negative row that reverses nothing is money given back to the customer.
+ */
 export const salesPayments = mysqlTable(
   "salesPayments",
   {

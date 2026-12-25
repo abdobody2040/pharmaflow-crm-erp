@@ -11,6 +11,8 @@ import {
   salesOrderLines,
   salesOrders,
   salesPayments,
+  salesReturnLines,
+  salesReturns,
   tenants,
   users,
 } from "../../drizzle/schema";
@@ -20,6 +22,7 @@ import {
   allocateStock,
   fromCents,
   lineAmounts,
+  returnCredit,
   toCents,
 } from "../services/sales";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
@@ -30,6 +33,13 @@ const sellers = ["admin", "manager", "rep"] as const;
 const readers = ["admin", "manager", "rep", "exec"] as const;
 const id = z.string().uuid();
 const price = z.number().min(0).max(9_999_999).multipleOf(0.01);
+const paymentInput = z.object({
+  invoiceId: id,
+  amount: price.positive(),
+  method: z.enum(["cash", "cheque", "bank_transfer", "other"]),
+  reference: z.string().trim().max(160).optional(),
+});
+const why = z.string().trim().min(5).max(500);
 const percent = z.number().min(0).max(100).multipleOf(0.01);
 
 const fail = (
@@ -85,6 +95,45 @@ const paidCents = async (
     );
   return toCents(row.paid);
 };
+
+const returnedCents = async (
+  tx: Transaction,
+  tenantId: string,
+  invoiceId: string
+) => {
+  const [row] = await tx
+    .select({ total: sql<string>`COALESCE(SUM(${salesReturns.total}), 0)` })
+    .from(salesReturns)
+    .where(
+      and(
+        eq(salesReturns.tenantId, tenantId),
+        eq(salesReturns.invoiceId, invoiceId),
+        eq(salesReturns.status, "issued")
+      )
+    );
+  return toCents(row.total);
+};
+
+/** What the customer still owes; negative when the company owes the customer. */
+const outstandingCents = async (
+  tx: Transaction,
+  invoice: typeof salesInvoices.$inferSelect
+) =>
+  toCents(invoice.total) -
+  (await returnedCents(tx, invoice.tenantId, invoice.id)) -
+  (await paidCents(tx, invoice.tenantId, invoice.id));
+
+const stockIssuedFor = (tx: Transaction, tenantId: string, invoiceId: string) =>
+  tx
+    .select()
+    .from(inventoryStockLedger)
+    .where(
+      and(
+        eq(inventoryStockLedger.tenantId, tenantId),
+        eq(inventoryStockLedger.referenceId, invoiceId),
+        eq(inventoryStockLedger.transactionType, "issue")
+      )
+    );
 
 async function findInvoice(
   tx: Transaction,
@@ -390,6 +439,7 @@ export const salesRouter = router({
           status: salesInvoices.status,
           createdAt: salesInvoices.createdAt,
           paid: sql<string>`COALESCE((SELECT SUM(p.amount) FROM salesPayments p WHERE p.invoiceId = ${salesInvoices.id}), 0)`,
+          returned: sql<string>`COALESCE((SELECT SUM(r.total) FROM salesReturns r WHERE r.invoiceId = ${salesInvoices.id} AND r.status = 'issued'), 0)`,
         })
         .from(salesInvoices)
         .innerJoin(salesOrders, eq(salesInvoices.orderId, salesOrders.id))
@@ -404,7 +454,11 @@ export const salesRouter = router({
         outstanding:
           invoice.status === "voided"
             ? "0.00"
-            : fromCents(toCents(invoice.total) - toCents(invoice.paid)),
+            : fromCents(
+                toCents(invoice.total) -
+                  toCents(invoice.returned) -
+                  toCents(invoice.paid)
+              ),
       }));
     }),
     get: tenantRoleProcedure(readers)
@@ -450,7 +504,34 @@ export const salesRouter = router({
             .from(salesPayments)
             .where(eq(salesPayments.invoiceId, invoice.id))
             .orderBy(salesPayments.createdAt);
-          return { invoice, company, account, lines, lots, payments };
+          const returns = await tx
+            .select()
+            .from(salesReturns)
+            .where(eq(salesReturns.invoiceId, invoice.id))
+            .orderBy(salesReturns.returnNumber);
+          const returnLines = returns.length
+            ? await tx
+                .select()
+                .from(salesReturnLines)
+                .where(
+                  inArray(
+                    salesReturnLines.returnId,
+                    returns.map(row => row.id)
+                  )
+                )
+            : [];
+          return {
+            invoice,
+            company,
+            account,
+            lines,
+            lots,
+            payments,
+            returns: returns.map(row => ({
+              ...row,
+              lines: returnLines.filter(line => line.returnId === row.id),
+            })),
+          };
         });
       }),
     issue: tenantRoleProcedure(managers)
@@ -581,7 +662,7 @@ export const salesRouter = router({
         return issued;
       }),
     void: tenantRoleProcedure(["admin"])
-      .input(z.object({ id, reason: z.string().trim().min(5).max(500) }))
+      .input(z.object({ id, reason: why }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         await inCompanyLock(scope.tenantId, async tx => {
@@ -590,16 +671,9 @@ export const salesRouter = router({
             throw fail("The invoice is already voided");
           if (await paidCents(tx, scope.tenantId, invoice.id))
             throw fail("Reverse the invoice's payments before voiding it");
-          const issued = await tx
-            .select()
-            .from(inventoryStockLedger)
-            .where(
-              and(
-                eq(inventoryStockLedger.tenantId, scope.tenantId),
-                eq(inventoryStockLedger.referenceId, invoice.id),
-                eq(inventoryStockLedger.transactionType, "issue")
-              )
-            );
+          if (await returnedCents(tx, scope.tenantId, invoice.id))
+            throw fail("An invoice with returned goods cannot be voided");
+          const issued = await stockIssuedFor(tx, scope.tenantId, invoice.id);
           const now = new Date();
           await tx.insert(inventoryStockLedger).values(
             issued.map(entry => ({
@@ -631,26 +705,276 @@ export const salesRouter = router({
       }),
   }),
 
-  payments: router({
-    record: tenantRoleProcedure(sellers)
+  returns: router({
+    create: tenantRoleProcedure(managers)
       .input(
         z.object({
           invoiceId: id,
-          amount: price.positive(),
-          method: z.enum(["cash", "cheque", "bank_transfer", "other"]),
-          reference: z.string().trim().max(160).optional(),
+          reason: why,
+          lines: z
+            .array(
+              z.object({
+                orderLineId: id,
+                lotNumber: z.string().max(128).nullable(),
+                quantity: z.number().int().positive().max(1_000_000),
+                condition: z.enum(["sellable", "damaged"]),
+              })
+            )
+            .min(1)
+            .max(100),
         })
       )
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const returnId = randomUUID();
+        const saved = await inCompanyLock(scope.tenantId, async tx => {
+          const invoice = await findInvoice(tx, scope, input.invoiceId);
+          if (invoice.status !== "issued") throw fail("The invoice is voided");
+          const orderLines = await tx
+            .select()
+            .from(salesOrderLines)
+            .where(eq(salesOrderLines.orderId, invoice.orderId));
+          const issued = await stockIssuedFor(tx, scope.tenantId, invoice.id);
+          const earlier: Pick<
+            typeof salesReturnLines.$inferSelect,
+            | "orderLineId"
+            | "productName"
+            | "lotNumber"
+            | "quantity"
+            | "netAmount"
+            | "taxAmount"
+          >[] = await tx
+            .select({
+              orderLineId: salesReturnLines.orderLineId,
+              productName: salesReturnLines.productName,
+              lotNumber: salesReturnLines.lotNumber,
+              quantity: salesReturnLines.quantity,
+              netAmount: salesReturnLines.netAmount,
+              taxAmount: salesReturnLines.taxAmount,
+            })
+            .from(salesReturnLines)
+            .innerJoin(
+              salesReturns,
+              eq(salesReturnLines.returnId, salesReturns.id)
+            )
+            .where(
+              and(
+                eq(salesReturns.invoiceId, invoice.id),
+                eq(salesReturns.status, "issued")
+              )
+            );
+          const [last] = await tx
+            .select({
+              value: sql<number>`COALESCE(MAX(${salesReturns.returnNumber}), 0)`,
+            })
+            .from(salesReturns)
+            .where(eq(salesReturns.tenantId, scope.tenantId));
+          const returnNumber = Number(last.value) + 1;
+          const now = new Date();
+          const lines: (typeof salesReturnLines.$inferInsert)[] = [];
+          const stock: (typeof inventoryStockLedger.$inferInsert)[] = [];
+          let net = 0;
+          let tax = 0;
+          for (const {
+            orderLineId,
+            lotNumber,
+            quantity,
+            condition,
+          } of input.lines) {
+            const line = orderLines.find(row => row.id === orderLineId);
+            const lots = issued.filter(
+              row =>
+                row.productName === line?.productName &&
+                row.lotNumber === lotNumber
+            );
+            if (!line || !lots.length)
+              throw fail("Choose a product and batch from this invoice");
+            const sum = (rows: typeof earlier) =>
+              rows.reduce((total, row) => total + row.quantity, 0);
+            const onLine = earlier.filter(row => row.orderLineId === line.id);
+            const returnedOnLine = sum(onLine);
+            const returnedFromLot = sum(
+              earlier.filter(
+                row =>
+                  row.productName === line.productName &&
+                  row.lotNumber === lotNumber
+              )
+            );
+            const soldFromLot = -lots.reduce(
+              (total, row) => total + Number(row.quantityDelta),
+              0
+            );
+            if (
+              returnedOnLine + quantity > line.quantity ||
+              returnedFromLot + quantity > soldFromLot
+            )
+              throw fail(
+                "The quantity is more than what was sold and not returned"
+              );
+            const credit = returnCredit(
+              line,
+              {
+                quantity: returnedOnLine,
+                net: onLine.reduce(
+                  (all, row) => all + toCents(row.netAmount),
+                  0
+                ),
+                tax: onLine.reduce(
+                  (all, row) => all + toCents(row.taxAmount),
+                  0
+                ),
+              },
+              quantity
+            );
+            net += credit.net;
+            tax += credit.tax;
+            earlier.push({
+              orderLineId,
+              productName: line.productName,
+              lotNumber,
+              quantity,
+              netAmount: fromCents(credit.net),
+              taxAmount: fromCents(credit.tax),
+            });
+            lines.push({
+              id: randomUUID(),
+              tenantId: scope.tenantId,
+              returnId,
+              orderLineId,
+              productName: line.productName,
+              lotNumber,
+              expiryDate: lots[0].expiryDate,
+              quantity,
+              condition,
+              netAmount: fromCents(credit.net),
+              taxAmount: fromCents(credit.tax),
+            });
+            if (condition === "sellable")
+              stock.push({
+                id: randomUUID(),
+                tenantId: scope.tenantId,
+                siteId: invoice.siteId,
+                productName: line.productName,
+                lotNumber,
+                expiryDate: lots[0].expiryDate,
+                transactionType: "return",
+                quantityDelta: String(quantity),
+                referenceType: "sales_return",
+                referenceId: returnId,
+                reason: `Sales return ${returnNumber}: ${input.reason}`,
+                occurredAt: now,
+                createdBy: scope.userId,
+              });
+          }
+          const total = fromCents(net + tax);
+          await tx.insert(salesReturns).values({
+            id: returnId,
+            tenantId: scope.tenantId,
+            returnNumber,
+            invoiceId: invoice.id,
+            reason: input.reason,
+            netTotal: fromCents(net),
+            taxTotal: fromCents(tax),
+            total,
+            createdBy: scope.userId,
+          });
+          await tx.insert(salesReturnLines).values(lines);
+          if (stock.length) await tx.insert(inventoryStockLedger).values(stock);
+          return { id: returnId, returnNumber, total };
+        });
+        await audit(
+          scope,
+          "sales_return",
+          returnId,
+          "sales_return.issued",
+          { ...input, ...saved },
+          input.reason
+        );
+        return saved;
+      }),
+    void: tenantRoleProcedure(["admin"])
+      .input(z.object({ id, reason: why }))
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        await inCompanyLock(scope.tenantId, async tx => {
+          const [row] = await tx
+            .select()
+            .from(salesReturns)
+            .where(
+              and(
+                eq(salesReturns.tenantId, scope.tenantId),
+                eq(salesReturns.id, input.id)
+              )
+            )
+            .limit(1);
+          if (row?.status !== "issued")
+            throw fail("This return is already cancelled");
+          const entries = await tx
+            .select()
+            .from(inventoryStockLedger)
+            .where(
+              and(
+                eq(inventoryStockLedger.tenantId, scope.tenantId),
+                eq(inventoryStockLedger.referenceId, row.id),
+                eq(inventoryStockLedger.transactionType, "return")
+              )
+            );
+          const now = new Date();
+          for (const entry of entries) {
+            const [lot] = await tx
+              .select({
+                balance: sql<string>`COALESCE(SUM(${inventoryStockLedger.quantityDelta}), 0)`,
+              })
+              .from(inventoryStockLedger)
+              .where(
+                and(
+                  eq(inventoryStockLedger.tenantId, scope.tenantId),
+                  eq(inventoryStockLedger.siteId, entry.siteId),
+                  eq(inventoryStockLedger.productName, entry.productName),
+                  sql`${inventoryStockLedger.lotNumber} <=> ${entry.lotNumber}`
+                )
+              );
+            if (Number(lot.balance) < Number(entry.quantityDelta))
+              throw fail("The returned goods have already left the warehouse");
+            await tx.insert(inventoryStockLedger).values({
+              ...entry,
+              id: randomUUID(),
+              transactionType: "adjustment",
+              quantityDelta: String(-Number(entry.quantityDelta)),
+              reason: `Cancelled sales return ${row.returnNumber}: ${input.reason}`,
+              occurredAt: now,
+              createdAt: now,
+              createdBy: scope.userId,
+            });
+          }
+          await tx
+            .update(salesReturns)
+            .set({ status: "voided", voidReason: input.reason })
+            .where(eq(salesReturns.id, row.id));
+        });
+        await audit(
+          scope,
+          "sales_return",
+          input.id,
+          "sales_return.voided",
+          { status: "voided" },
+          input.reason,
+          "status_change"
+        );
+        return { success: true } as const;
+      }),
+  }),
+
+  payments: router({
+    record: tenantRoleProcedure(sellers)
+      .input(paymentInput)
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const paymentId = randomUUID();
         await inCompanyLock(scope.tenantId, async tx => {
           const invoice = await findInvoice(tx, scope, input.invoiceId);
           if (invoice.status !== "issued") throw fail("The invoice is voided");
-          const outstanding =
-            toCents(invoice.total) -
-            (await paidCents(tx, scope.tenantId, invoice.id));
-          if (toCents(input.amount) > outstanding)
+          if (toCents(input.amount) > (await outstandingCents(tx, invoice)))
             throw fail("The amount is more than what is left on the invoice");
           await tx.insert(salesPayments).values({
             id: paymentId,
@@ -672,8 +996,37 @@ export const salesRouter = router({
         );
         return { id: paymentId };
       }),
+    refund: tenantRoleProcedure(managers)
+      .input(paymentInput)
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const refundId = randomUUID();
+        await inCompanyLock(scope.tenantId, async tx => {
+          const invoice = await findInvoice(tx, scope, input.invoiceId);
+          if (toCents(input.amount) > -(await outstandingCents(tx, invoice)))
+            throw fail("The amount is more than what the customer is owed");
+          await tx.insert(salesPayments).values({
+            id: refundId,
+            tenantId: scope.tenantId,
+            invoiceId: invoice.id,
+            amount: fromCents(-toCents(input.amount)),
+            method: input.method,
+            reference: input.reference || null,
+            createdBy: scope.userId,
+          });
+        });
+        await audit(
+          scope,
+          "sales_payment",
+          refundId,
+          "sales_payment.refunded",
+          input,
+          "Money returned to the customer"
+        );
+        return { id: refundId };
+      }),
     reverse: tenantRoleProcedure(["admin"])
-      .input(z.object({ id, reason: z.string().trim().min(5).max(500) }))
+      .input(z.object({ id, reason: why }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const reversalId = randomUUID();

@@ -434,13 +434,16 @@ function Orders({ role }: { role: string }) {
   );
 }
 
+/** Money received from the customer or, when `refund` is set, given back to them. */
 function Collect({
   invoiceId,
   outstanding,
+  refund = false,
   onDone,
 }: {
   invoiceId: string;
   outstanding: string;
+  refund?: boolean;
   onDone: () => void;
 }) {
   const { tr } = useLanguage();
@@ -448,20 +451,22 @@ function Collect({
   const [amount, setAmount] = useState(outstanding);
   const [method, setMethod] = useState<keyof typeof paymentMethods>("cash");
   const [reference, setReference] = useState("");
-  const options = refresh("Payment recorded.");
-  const record = trpc.sales.payments.record.useMutation({
+  const options = refresh(refund ? "Refund recorded." : "Payment recorded.");
+  const saved = {
     ...options,
     onSuccess: async () => {
       await options.onSuccess();
       onDone();
     },
-  });
+  };
+  const record = trpc.sales.payments.record.useMutation(saved);
+  const giveBack = trpc.sales.payments.refund.useMutation(saved);
   return (
     <form
       className="flex flex-wrap items-end gap-3"
       onSubmit={event => {
         event.preventDefault();
-        record.mutate({
+        (refund ? giveBack : record).mutate({
           invoiceId,
           amount: Number(amount),
           method,
@@ -501,8 +506,11 @@ function Collect({
           onChange={event => setReference(event.target.value)}
         />
       </Field>
-      <Button className={primary} disabled={record.isPending}>
-        {tr("Save payment")}
+      <Button
+        className={primary}
+        disabled={record.isPending || giveBack.isPending}
+      >
+        {tr(refund ? "Save refund" : "Save payment")}
       </Button>
       <Button type="button" variant="outline" onClick={onDone}>
         {tr("Cancel")}
@@ -523,6 +531,7 @@ function Invoices({ role }: { role: string }) {
     >
       {invoices.data?.map(invoice => {
         const open = Number(invoice.outstanding) > 0;
+        const credit = -Number(invoice.outstanding);
         const late = open && invoice.dueDate < today;
         return (
           <tr key={invoice.id}>
@@ -541,7 +550,9 @@ function Invoices({ role }: { role: string }) {
                 ? tr("Voided")
                 : open
                   ? formatMoney(invoice.outstanding)
-                  : tr("Paid")}
+                  : credit > 0
+                    ? `${tr("Owed to the customer")} ${formatMoney(credit)}`
+                    : tr("Paid")}
             </td>
             <td className={`px-4 py-3 ${late ? "font-bold text-red-700" : ""}`}>
               {formatDate(`${invoice.dueDate}T12:00:00`)}
@@ -551,7 +562,10 @@ function Invoices({ role }: { role: string }) {
               {collecting === invoice.id ? (
                 <Collect
                   invoiceId={invoice.id}
-                  outstanding={invoice.outstanding}
+                  outstanding={
+                    credit > 0 ? credit.toFixed(2) : invoice.outstanding
+                  }
+                  refund={credit > 0}
                   onDone={() => setCollecting(null)}
                 />
               ) : (
@@ -563,6 +577,15 @@ function Invoices({ role }: { role: string }) {
                       onClick={() => setCollecting(invoice.id)}
                     >
                       {tr("Collect")}
+                    </Button>
+                  )}
+                  {credit > 0 && managers.includes(role) && (
+                    <Button
+                      size="sm"
+                      className={primary}
+                      onClick={() => setCollecting(invoice.id)}
+                    >
+                      {tr("Refund")}
                     </Button>
                   )}
                   <Button size="sm" variant="outline" asChild>
@@ -585,20 +608,23 @@ function Balances() {
   const today = isoDay(0);
   const customers = new Map<
     string,
-    { name: string; owed: number; late: number; count: number }
+    { name: string; owed: number; late: number; credit: number; count: number }
   >();
   for (const invoice of invoices.data ?? []) {
     const owed = Number(invoice.outstanding);
-    if (owed <= 0) continue;
+    if (!owed) continue;
     const row = customers.get(invoice.accountId) ?? {
       name: invoice.accountName,
       owed: 0,
       late: 0,
+      credit: 0,
       count: 0,
     };
-    row.owed += owed;
-    row.count += 1;
-    if (invoice.dueDate < today) row.late += owed;
+    if (owed > 0) {
+      row.owed += owed;
+      row.count += 1;
+      if (invoice.dueDate < today) row.late += owed;
+    } else row.credit -= owed;
     customers.set(invoice.accountId, row);
   }
   const rows = Array.from(customers.entries()).sort(
@@ -606,7 +632,13 @@ function Balances() {
   );
   return (
     <DataTable
-      headers={["Customer", "Open invoices", "Left to pay", "Late amount"]}
+      headers={[
+        "Customer",
+        "Open invoices",
+        "Left to pay",
+        "Late amount",
+        "Owed to the customer",
+      ]}
       empty={!!invoices.data && !rows.length && "No customer owes anything."}
     >
       {rows.map(([accountId, row]) => (
@@ -619,6 +651,7 @@ function Balances() {
           <td className={`px-4 py-3 ${row.late ? "text-red-700" : ""}`}>
             {formatMoney(row.late)}
           </td>
+          <td className="px-4 py-3">{formatMoney(row.credit)}</td>
         </tr>
       ))}
     </DataTable>

@@ -169,6 +169,13 @@
       "when": 1798216367915,
       "tag": "0023_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1798217361973,
+      "tag": "0024_sales_returns",
+      "breakpoints": true
     }
   ]
 }

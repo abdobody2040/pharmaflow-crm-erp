@@ -67,7 +67,9 @@ jobs:
       - run: deploy/backup.sh
       - run: deploy/check-backup.sh
       - if: failure()
-        run: docker compose logs
+        run: |
+          sudo ss -ltnp
+          docker compose logs
 
   audit:
     name: Production dependency audit

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { allocateStock, fromCents, lineAmounts } from "./services/sales";
+import {
+  allocateStock,
+  fromCents,
+  lineAmounts,
+  returnCredit,
+} from "./services/sales";
 
 const today = new Date("2026-06-15T10:00:00Z");
 const row = (
@@ -41,5 +46,19 @@ describe("sales calculations", () => {
     });
     expect(allocateStock(stock, "Cardio", 20, today).missing).toBe(2);
     expect(allocateStock(stock, "Other", 1, today).missing).toBe(1);
+  });
+
+  it("credits exactly the line's value when it is returned one unit at a time", () => {
+    const line = { quantity: 3, netAmount: "100.00", taxAmount: "14.00" };
+    const soFar = { quantity: 0, net: 0, tax: 0 };
+    const nets = [1, 2, 3].map(() => {
+      const credit = returnCredit(line, soFar, 1);
+      soFar.quantity += 1;
+      soFar.net += credit.net;
+      soFar.tax += credit.tax;
+      return credit.net;
+    });
+    expect(nets).toEqual([3333, 3334, 3333]);
+    expect(soFar).toEqual({ quantity: 3, net: 10000, tax: 1400 });
   });
 });

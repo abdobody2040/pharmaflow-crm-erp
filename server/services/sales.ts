@@ -74,3 +74,23 @@ export function allocateStock(
   }
   return { taken, missing: remaining / 100 };
 }
+
+/**
+ * The credit in cents for returning `quantity` more units of an invoiced line. It takes the
+ * value of everything returned so far and subtracts what was already credited, so returning
+ * a whole line in parts credits exactly its value.
+ */
+export function returnCredit(
+  line: { quantity: number; netAmount: string; taxAmount: string },
+  earlier: { quantity: number; net: number; tax: number },
+  quantity: number
+) {
+  const worth = (amount: string) =>
+    Math.round(
+      (toCents(amount) * (earlier.quantity + quantity)) / line.quantity
+    );
+  return {
+    net: worth(line.netAmount) - earlier.net,
+    tax: worth(line.taxAmount) - earlier.tax,
+  };
+}
