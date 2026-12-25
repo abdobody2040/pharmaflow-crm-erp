@@ -1,27 +1,805 @@
-import { useState } from "react";
-import { CalendarDays, Car, ClipboardCheck, Fuel, PackagePlus, TrendingUp } from "lucide-react";
-import { toast } from "sonner";
-import { trpc } from "@/lib/trpc";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { FormEvent, ReactNode, useState } from "react";
+import {
+  CalendarDays,
+  Car,
+  ClipboardCheck,
+  Fuel,
+  TrendingUp,
+} from "lucide-react";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { Field, selectClass } from "@/components/FormField";
+import { PurchasingSection } from "@/components/PurchasingSection";
+import {
+  Empty,
+  Name,
+  Record,
+  Records,
+  Section,
+  useSaved,
+} from "@/components/OperationsParts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatDate, formatMoney, formatNumber } from "@/lib/locale";
+import { trpc } from "@/lib/trpc";
 
+const managers = ["admin", "manager"];
 const today = () => new Date().toISOString().slice(0, 10);
-function Empty({ message }: { message: string }) { return <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">{message}</p>; }
-function Section({ title, eyebrow, icon: Icon, children }: { title: string; eyebrow: string; icon: typeof TrendingUp; children: React.ReactNode }) { return <Card><CardContent className="p-6"><div className="flex items-center gap-3"><div className="rounded-xl bg-emerald-50 p-2 text-[#147d66]"><Icon className="h-5 w-5" /></div><div><p className="text-xs font-bold uppercase tracking-widest text-[#147d66]">{eyebrow}</p><h3 className="font-bold text-slate-900">{title}</h3></div></div>{children}</CardContent></Card>; }
+
+/** Reads a submitted form once, so each small form needs no state of its own. */
+const onForm =
+  (save: (values: { [name: string]: string }, reset: () => void) => void) =>
+  (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    save(
+      Object.fromEntries(new FormData(form)) as { [name: string]: string },
+      () => form.reset()
+    );
+  };
+
+function Choice({
+  label,
+  name,
+  empty,
+  required = true,
+  options,
+}: {
+  label: string;
+  name: string;
+  empty: string;
+  required?: boolean;
+  options: { value: string | number; label: string }[];
+}) {
+  const { tr } = useLanguage();
+  return (
+    <Field label={label}>
+      <select name={name} required={required} className={selectClass}>
+        <option value="">{tr(empty)}</option>
+        {options.map(option => (
+          <option
+            key={option.value}
+            value={option.value}
+            data-i18n-dynamic="true"
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+function SubForm({
+  title,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  children: ReactNode;
+}) {
+  const { tr } = useLanguage();
+  return (
+    <form
+      aria-label={tr(title)}
+      onSubmit={onSubmit}
+      className="mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 [&>button]:sm:col-span-2"
+    >
+      <p className="text-sm font-bold sm:col-span-2">{tr(title)}</p>
+      {children}
+    </form>
+  );
+}
+
+function Forecasts({ canManage }: { canManage: boolean }) {
+  const { tr } = useLanguage();
+  const saved = useSaved();
+  const utils = trpc.useUtils();
+  const refresh = () => utils.expansion.forecasts.invalidate();
+  const forecasts = trpc.expansion.forecasts.list.useQuery();
+  const create = trpc.expansion.forecasts.create.useMutation(
+    saved("Forecast recorded", refresh)
+  );
+  const publish = trpc.expansion.forecasts.publish.useMutation(
+    saved("Forecast published", refresh)
+  );
+  return (
+    <Section
+      eyebrow="Forecasting"
+      title="Territory & product baseline forecast"
+      icon={TrendingUp}
+    >
+      {canManage && (
+        <SubForm
+          title="New forecast"
+          onSubmit={onForm((form, reset) =>
+            create.mutate(
+              {
+                productName: form.productName,
+                periodStart: new Date(form.periodStart),
+                periodEnd: new Date(form.periodEnd),
+                method: "manual",
+                forecastValue: Number(form.value),
+              },
+              { onSuccess: reset }
+            )
+          )}
+        >
+          <Field label="Product">
+            <Input name="productName" required minLength={2} />
+          </Field>
+          <Field label="Forecast value">
+            <Input name="value" required type="number" min="0" step="0.01" />
+          </Field>
+          <Field label="From">
+            <Input
+              name="periodStart"
+              required
+              type="date"
+              defaultValue={today()}
+            />
+          </Field>
+          <Field label="To">
+            <Input
+              name="periodEnd"
+              required
+              type="date"
+              defaultValue={today()}
+            />
+          </Field>
+          <Button disabled={create.isPending}>
+            {tr("Create draft forecast")}
+          </Button>
+        </SubForm>
+      )}
+      <Records
+        items={forecasts.data}
+        empty="No forecast records for this tenant yet."
+      >
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <Name>{item.productName}</Name> · {formatDate(item.periodStart)} –{" "}
+              {formatDate(item.periodEnd)}
+            </span>
+            <b>{formatMoney(item.forecastValue)}</b>
+            {item.status === "draft" && canManage ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={publish.isPending}
+                onClick={() => publish.mutate({ id: item.id })}
+              >
+                {tr("Publish")}
+              </Button>
+            ) : (
+              <span>{tr(item.status)}</span>
+            )}
+          </Record>
+        )}
+      </Records>
+    </Section>
+  );
+}
+
+function useVehicles() {
+  const vehicles = trpc.expansion.fleet.vehicles.list.useQuery();
+  const label = (vehicleId: string) =>
+    vehicles.data?.find(item => item.id === vehicleId)?.registrationNumber ??
+    "—";
+  const options = (vehicles.data ?? []).map(item => ({
+    value: item.id,
+    label: `${item.registrationNumber} · ${item.makeModel}`,
+  }));
+  return { vehicles, label, options };
+}
+
+function Fleet({ canManage }: { canManage: boolean }) {
+  const { tr } = useLanguage();
+  const saved = useSaved();
+  const utils = trpc.useUtils();
+  const refresh = () => utils.expansion.fleet.invalidate();
+  const { vehicles, label, options } = useVehicles();
+  const maintenance = trpc.expansion.fleet.maintenance.list.useQuery();
+  const create = trpc.expansion.fleet.vehicles.create.useMutation(
+    saved("Vehicle registered", refresh)
+  );
+  const schedule = trpc.expansion.fleet.maintenance.schedule.useMutation(
+    saved("Maintenance scheduled", refresh)
+  );
+  return (
+    <Section eyebrow="Fleet" title="Vehicles & maintenance" icon={Car}>
+      {canManage && (
+        <>
+          <SubForm
+            title="New vehicle"
+            onSubmit={onForm((form, reset) =>
+              create.mutate(
+                {
+                  registrationNumber: form.registration,
+                  makeModel: form.makeModel,
+                },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Field label="Registration">
+              <Input name="registration" required minLength={2} />
+            </Field>
+            <Field label="Make / model">
+              <Input name="makeModel" required minLength={2} />
+            </Field>
+            <Button disabled={create.isPending}>
+              {tr("Register vehicle")}
+            </Button>
+          </SubForm>
+          <SubForm
+            title="New maintenance"
+            onSubmit={onForm((form, reset) =>
+              schedule.mutate(
+                {
+                  vehicleId: form.vehicleId,
+                  maintenanceType: form.type,
+                  dueDate: new Date(form.dueDate),
+                },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Choice
+              label="Vehicle"
+              name="vehicleId"
+              empty="Choose a vehicle"
+              options={options}
+            />
+            <Field label="Maintenance type">
+              <Input name="type" required minLength={2} />
+            </Field>
+            <Field label="Due">
+              <Input
+                name="dueDate"
+                required
+                type="date"
+                defaultValue={today()}
+              />
+            </Field>
+            <Button disabled={schedule.isPending}>
+              {tr("Schedule maintenance")}
+            </Button>
+          </SubForm>
+        </>
+      )}
+      <Records items={vehicles.data} empty="No vehicles registered yet.">
+        {item => (
+          <Record key={item.id}>
+            <Name>
+              {item.registrationNumber} · {item.makeModel}
+            </Name>
+            <span>
+              {formatNumber(item.odometerKm)} {tr("km")}
+            </span>
+          </Record>
+        )}
+      </Records>
+      <Records items={maintenance.data}>
+        {item => (
+          <Record key={item.id}>
+            <Name>
+              {label(item.vehicleId)} · {item.maintenanceType}
+            </Name>
+            <span>{formatDate(item.dueDate)}</span>
+          </Record>
+        )}
+      </Records>
+    </Section>
+  );
+}
+
+function FuelLog() {
+  const { tr } = useLanguage();
+  const saved = useSaved();
+  const utils = trpc.useUtils();
+  const { label, options } = useVehicles();
+  const fuel = trpc.expansion.fleet.fuel.list.useQuery();
+  const record = trpc.expansion.fleet.fuel.record.useMutation(
+    saved("Fuel log recorded", () => utils.expansion.fleet.invalidate())
+  );
+  return (
+    <Section eyebrow="Fuel log" title="Manual refueling records" icon={Fuel}>
+      <SubForm
+        title="New refuelling"
+        onSubmit={onForm((form, reset) =>
+          record.mutate(
+            {
+              vehicleId: form.vehicleId,
+              filledAt: new Date(),
+              odometerKm: Number(form.odometer),
+              liters: Number(form.liters),
+              totalCost: Number(form.totalCost),
+            },
+            { onSuccess: reset }
+          )
+        )}
+      >
+        <Choice
+          label="Vehicle"
+          name="vehicleId"
+          empty="Choose a vehicle"
+          options={options}
+        />
+        <Field label="Odometer km">
+          <Input name="odometer" required type="number" min="0" step="1" />
+        </Field>
+        <Field label="Liters">
+          <Input name="liters" required type="number" min="0.01" step="0.01" />
+        </Field>
+        <Field label="Total cost">
+          <Input name="totalCost" required type="number" min="0" step="0.01" />
+        </Field>
+        <Button disabled={record.isPending}>{tr("Record fuel")}</Button>
+      </SubForm>
+      <Records items={fuel.data} empty="No manual fuel entries yet.">
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <Name>{label(item.vehicleId)}</Name> · {formatDate(item.filledAt)}{" "}
+              · {formatNumber(item.liters)} {tr("L")} ·{" "}
+              {formatNumber(item.odometerKm)} {tr("km")}
+            </span>
+            <b>{formatMoney(item.totalCost)}</b>
+          </Record>
+        )}
+      </Records>
+    </Section>
+  );
+}
+
+const eventTypes = {
+  medical_conference: "Medical conference",
+  webinar: "Webinar",
+  product_launch: "Product launch",
+  training: "Training",
+  other: "Other",
+} as const;
+
+function Events({ canManage }: { canManage: boolean }) {
+  const { tr } = useLanguage();
+  const saved = useSaved();
+  const utils = trpc.useUtils();
+  const refresh = () => utils.expansion.events.invalidate();
+  const events = trpc.expansion.events.list.useQuery();
+  const attendees = trpc.expansion.events.attendees.useQuery();
+  const accounts = trpc.crm.accounts.list.useQuery(undefined, {
+    enabled: canManage,
+  });
+  const create = trpc.expansion.events.create.useMutation(
+    saved("Event created", refresh)
+  );
+  const invite = trpc.expansion.events.addAttendee.useMutation(
+    saved("Attendee added", refresh)
+  );
+  return (
+    <Section
+      eyebrow="Events"
+      title="Medical events, webinars & launches"
+      icon={CalendarDays}
+    >
+      {canManage && (
+        <>
+          <SubForm
+            title="New event"
+            onSubmit={onForm((form, reset) =>
+              create.mutate(
+                {
+                  name: form.name,
+                  eventType: form.type as keyof typeof eventTypes,
+                  startsAt: new Date(form.startsAt),
+                  endsAt: new Date(form.endsAt),
+                  locationOrUrl: form.location || undefined,
+                },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Field label="Event name">
+              <Input name="name" required minLength={2} />
+            </Field>
+            <Field label="Type">
+              <select name="type" className={selectClass}>
+                {Object.entries(eventTypes).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {tr(label)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="From">
+              <Input name="startsAt" required type="datetime-local" />
+            </Field>
+            <Field label="To">
+              <Input name="endsAt" required type="datetime-local" />
+            </Field>
+            <Field label="Venue or webinar URL">
+              <Input name="location" />
+            </Field>
+            <Button disabled={create.isPending}>{tr("Create event")}</Button>
+          </SubForm>
+          <SubForm
+            title="New attendee"
+            onSubmit={onForm((form, reset) =>
+              invite.mutate(
+                { eventId: form.eventId, accountId: form.accountId },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Choice
+              label="Event"
+              name="eventId"
+              empty="Choose an event"
+              options={(events.data ?? []).map(item => ({
+                value: item.id,
+                label: item.name,
+              }))}
+            />
+            <Choice
+              label="Customer"
+              name="accountId"
+              empty="Choose an account"
+              options={(accounts.data ?? []).map(item => ({
+                value: item.id,
+                label: item.name,
+              }))}
+            />
+            <Button disabled={invite.isPending}>{tr("Add attendee")}</Button>
+          </SubForm>
+        </>
+      )}
+      <Records
+        items={events.data}
+        empty="No events scheduled for this tenant yet."
+      >
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <b>
+                <Name>{item.name}</Name>
+              </b>{" "}
+              · {tr(eventTypes[item.eventType])}
+              <Name>
+                <span className="block text-xs text-slate-500">
+                  {attendees.data
+                    ?.filter(row => row.eventId === item.id)
+                    .map(row => row.accountName)
+                    .join("، ")}
+                </span>
+              </Name>
+            </span>
+            <span>{formatDate(item.startsAt)}</span>
+          </Record>
+        )}
+      </Records>
+    </Section>
+  );
+}
+
+const scores = {
+  preparationScore: "Preparation",
+  productKnowledgeScore: "Product knowledge",
+  callQualityScore: "Call quality",
+  complianceScore: "Compliance",
+  followUpScore: "Follow-up",
+} as const;
+
+function Coaching({ canManage }: { canManage: boolean }) {
+  const { tr } = useLanguage();
+  const saved = useSaved();
+  const utils = trpc.useUtils();
+  const refresh = () => utils.expansion.coaching.invalidate();
+  const employees = trpc.directory.list.useQuery(undefined, {
+    enabled: canManage,
+  });
+  const visits = trpc.compliance.visits.list.useQuery(undefined, {
+    enabled: canManage,
+  });
+  const notes = trpc.expansion.coaching.list.useQuery();
+  const rideAlongs = trpc.expansion.coaching.rideAlongs.list.useQuery();
+  const scorecards = trpc.expansion.coaching.scorecards.list.useQuery();
+  const addNote = trpc.expansion.coaching.add.useMutation(
+    saved("Coaching note recorded", refresh)
+  );
+  const readNote = trpc.expansion.coaching.acknowledge.useMutation(
+    saved("Marked as read", refresh)
+  );
+  const schedule = trpc.expansion.coaching.rideAlongs.schedule.useMutation(
+    saved("Ride-along scheduled.", refresh)
+  );
+  const complete = trpc.expansion.coaching.rideAlongs.complete.useMutation(
+    saved("Ride-along completed.", refresh)
+  );
+  const addScorecard = trpc.expansion.coaching.scorecards.create.useMutation(
+    saved("Scorecard recorded.", refresh)
+  );
+  const readScorecard =
+    trpc.expansion.coaching.scorecards.acknowledge.useMutation(
+      saved("Marked as read", refresh)
+    );
+  const repName = (userId: number) =>
+    employees.data?.find(item => item.id === userId)?.name ?? "";
+  const reps = (employees.data ?? [])
+    .filter(item => item.role === "rep" && item.status === "active")
+    .map(item => ({ value: item.id, label: item.name ?? item.email ?? "" }));
+  const receipt = (
+    item: { id: string; acknowledgementStatus: string },
+    read: typeof readNote | typeof readScorecard
+  ) =>
+    item.acknowledgementStatus === "pending" && !canManage ? (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={read.isPending}
+        onClick={() => read.mutate({ id: item.id })}
+      >
+        {tr("I have read this")}
+      </Button>
+    ) : (
+      <span className="text-xs">
+        {tr(item.acknowledgementStatus === "pending" ? "Not read yet" : "Read")}
+      </span>
+    );
+  return (
+    <Section
+      eyebrow="Manager coaching"
+      title="Visit feedback, ride-alongs & scorecards"
+      icon={ClipboardCheck}
+    >
+      {canManage && (
+        <>
+          <SubForm
+            title="Visit feedback"
+            onSubmit={onForm((form, reset) =>
+              addNote.mutate(
+                {
+                  visitLogId: form.visitLogId,
+                  coachingNote: form.note,
+                  complianceFlag: form.flag === "on",
+                },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Choice
+              label="Visit"
+              name="visitLogId"
+              empty="Choose a visit"
+              options={(visits.data ?? []).map(item => ({
+                value: item.id,
+                label: `${item.accountName} · ${repName(item.repUserId)} · ${formatDate(item.occurredAt)}`,
+              }))}
+            />
+            <Field label="Specific coaching feedback">
+              <Textarea name="note" required minLength={3} />
+            </Field>
+            <label className="flex gap-2 text-sm">
+              <input name="flag" type="checkbox" />
+              {tr("Flag for compliance follow-up")}
+            </label>
+            <Button disabled={addNote.isPending}>
+              {tr("Record coaching note")}
+            </Button>
+          </SubForm>
+          <SubForm
+            title="Ride-along"
+            onSubmit={onForm((form, reset) =>
+              schedule.mutate(
+                {
+                  repUserId: Number(form.repUserId),
+                  scheduledFor: new Date(form.scheduledFor),
+                  objective: form.objective || undefined,
+                },
+                { onSuccess: reset }
+              )
+            )}
+          >
+            <Choice
+              label="Representative"
+              name="repUserId"
+              empty="Choose a representative"
+              options={reps}
+            />
+            <Field label="Date">
+              <Input
+                name="scheduledFor"
+                required
+                type="date"
+                defaultValue={today()}
+              />
+            </Field>
+            <Field label="Objective">
+              <Input name="objective" />
+            </Field>
+            <Button disabled={schedule.isPending}>
+              {tr("Schedule ride-along")}
+            </Button>
+          </SubForm>
+        </>
+      )}
+      <Records items={rideAlongs.data}>
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <b>{tr("Ride-along")}</b> <Name>{repName(item.repUserId)}</Name> ·{" "}
+              {formatDate(item.scheduledFor)}
+              {item.completionNote && (
+                <Name>
+                  <span className="block text-xs">{item.completionNote}</span>
+                </Name>
+              )}
+            </span>
+            {item.status === "planned" && canManage ? (
+              <form
+                className="flex gap-2"
+                onSubmit={onForm(form =>
+                  complete.mutate({ id: item.id, completionNote: form.note })
+                )}
+              >
+                <Input
+                  name="note"
+                  required
+                  minLength={3}
+                  placeholder={tr("What did you observe?")}
+                  aria-label={tr("What did you observe?")}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={complete.isPending}
+                >
+                  {tr("Complete")}
+                </Button>
+              </form>
+            ) : (
+              <span>{tr(item.status)}</span>
+            )}
+          </Record>
+        )}
+      </Records>
+      {canManage && (
+        <SubForm
+          title="Manager scorecard"
+          onSubmit={onForm((form, reset) => {
+            const rideAlong = rideAlongs.data?.find(
+              item => item.id === form.rideAlongId
+            );
+            addScorecard.mutate(
+              {
+                rideAlongId: rideAlong?.id,
+                repUserId: rideAlong?.repUserId ?? Number(form.repUserId),
+                preparationScore: Number(form.preparationScore),
+                productKnowledgeScore: Number(form.productKnowledgeScore),
+                callQualityScore: Number(form.callQualityScore),
+                complianceScore: Number(form.complianceScore),
+                followUpScore: Number(form.followUpScore),
+                summary: form.summary,
+                actionPlan: form.actionPlan || undefined,
+              },
+              { onSuccess: reset }
+            );
+          })}
+        >
+          <Choice
+            label="Representative"
+            name="repUserId"
+            empty="Choose a representative"
+            options={reps}
+          />
+          <Choice
+            label="Completed ride-along (optional)"
+            name="rideAlongId"
+            empty="None"
+            required={false}
+            options={(rideAlongs.data ?? [])
+              .filter(item => item.status === "completed")
+              .map(item => ({
+                value: item.id,
+                label: `${repName(item.repUserId)} · ${formatDate(item.scheduledFor)}`,
+              }))}
+          />
+          {Object.entries(scores).map(([name, label]) => (
+            <Field key={name} label={label}>
+              <Input
+                name={name}
+                required
+                type="number"
+                min="1"
+                max="5"
+                placeholder={tr("1 to 5")}
+              />
+            </Field>
+          ))}
+          <Field label="Scorecard summary">
+            <Textarea name="summary" required minLength={3} />
+          </Field>
+          <Field label="Action plan">
+            <Textarea name="actionPlan" />
+          </Field>
+          <Button disabled={addScorecard.isPending}>
+            {tr("Record scorecard")}
+          </Button>
+        </SubForm>
+      )}
+      <Records items={scorecards.data}>
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <b>{tr("Scorecard")}</b> <Name>{repName(item.repUserId)}</Name>
+              <span className="block text-xs">
+                {Object.entries(scores)
+                  .map(
+                    ([name, label]) =>
+                      `${tr(label)} ${formatNumber(item[name as keyof typeof scores])}/${formatNumber(5)}`
+                  )
+                  .join(" · ")}
+              </span>
+              <Name>
+                <span className="block text-xs text-slate-500">
+                  {item.summary}
+                </span>
+              </Name>
+            </span>
+            {receipt(item, readScorecard)}
+          </Record>
+        )}
+      </Records>
+      <Records
+        items={notes.data}
+        empty="No coaching notes visible for this user yet."
+      >
+        {item => (
+          <Record key={item.id}>
+            <span>
+              <b>{tr(item.complianceFlag ? "Compliance flag" : "Coaching")}</b>{" "}
+              <Name>
+                {repName(item.repUserId)}
+                <span className="block text-xs text-slate-500">
+                  {item.coachingNote}
+                </span>
+              </Name>
+            </span>
+            {receipt(item, readNote)}
+          </Record>
+        )}
+      </Records>
+    </Section>
+  );
+}
 
 export default function OperationsExpansion() {
-  const { tr } = useLanguage(); const utils = trpc.useUtils();
-  const forecasts = trpc.expansion.forecasts.list.useQuery(); const procurement = trpc.expansion.procurement.list.useQuery(); const vehicles = trpc.expansion.fleet.vehicles.list.useQuery(); const maintenance = trpc.expansion.fleet.maintenance.list.useQuery(); const fuel = trpc.expansion.fleet.fuel.list.useQuery(); const events = trpc.expansion.events.list.useQuery(); const coaching = trpc.expansion.coaching.list.useQuery(); const rideAlongs = trpc.expansion.coaching.rideAlongs.list.useQuery(); const scorecards = trpc.expansion.coaching.scorecards.list.useQuery();
-  const createForecast = trpc.expansion.forecasts.create.useMutation({ onSuccess: () => { toast.success(tr("Forecast recorded")); utils.expansion.forecasts.list.invalidate(); } }); const submitRequest = trpc.expansion.procurement.submit.useMutation({ onSuccess: () => { toast.success(tr("Purchase request submitted")); utils.expansion.procurement.list.invalidate(); } }); const createVehicle = trpc.expansion.fleet.vehicles.create.useMutation({ onSuccess: () => { toast.success(tr("Vehicle registered")); utils.expansion.fleet.vehicles.list.invalidate(); } }); const scheduleMaintenance = trpc.expansion.fleet.maintenance.schedule.useMutation({ onSuccess: () => { toast.success(tr("Maintenance scheduled")); utils.expansion.fleet.maintenance.list.invalidate(); } }); const recordFuel = trpc.expansion.fleet.fuel.record.useMutation({ onSuccess: () => { toast.success(tr("Fuel log recorded")); utils.expansion.fleet.fuel.list.invalidate(); } }); const createEvent = trpc.expansion.events.create.useMutation({ onSuccess: () => { toast.success(tr("Event created")); utils.expansion.events.list.invalidate(); } }); const addCoaching = trpc.expansion.coaching.add.useMutation({ onSuccess: () => { toast.success(tr("Coaching note recorded")); utils.expansion.coaching.list.invalidate(); } }); const scheduleRideAlong = trpc.expansion.coaching.rideAlongs.schedule.useMutation({ onSuccess: () => { toast.success("Ride-along scheduled."); utils.expansion.coaching.rideAlongs.list.invalidate(); } }); const completeRideAlong = trpc.expansion.coaching.rideAlongs.complete.useMutation({ onSuccess: () => { toast.success("Ride-along completed."); utils.expansion.coaching.rideAlongs.list.invalidate(); } }); const createScorecard = trpc.expansion.coaching.scorecards.create.useMutation({ onSuccess: () => { toast.success("Scorecard recorded."); utils.expansion.coaching.scorecards.list.invalidate(); } });
-  const [forecast, setForecast] = useState({ productName: "", periodStart: today(), periodEnd: today(), value: "" }); const [request, setRequest] = useState({ productName: "", quantity: "", rationale: "" }); const [vehicle, setVehicle] = useState({ registrationNumber: "", makeModel: "" }); const [maintenanceForm, setMaintenanceForm] = useState({ vehicleId: "", type: "", dueDate: today() }); const [fuelForm, setFuelForm] = useState({ vehicleId: "", odometer: "", liters: "", totalCost: "" }); const [eventForm, setEventForm] = useState({ name: "", startsAt: today(), endsAt: today(), locationOrUrl: "" }); const [coach, setCoach] = useState({ visitLogId: "", note: "", flag: false }); const [rideAlong, setRideAlong] = useState({ repUserId: "", scheduledFor: today(), objective: "" }); const [scorecard, setScorecard] = useState({ rideAlongId: "", repUserId: "", summary: "", actionPlan: "", score: "3" });
-  return <div className="space-y-6"><section className="rounded-3xl bg-[#10203d] p-7 text-white"><p className="text-xs font-bold uppercase tracking-widest text-[#63e1ba]">{tr("MVP operations expansion")}</p><h2 className="mt-2 text-3xl font-bold">{tr("Forecast, procure, operate, engage, coach")}</h2><p className="mt-2 max-w-3xl text-sm text-slate-300">{tr("Tenant-scoped workflows are deliberately compact in this first release. Every lifecycle action is role-gated and recorded in the audit trail.")}</p></section>
-    <div className="grid gap-6 xl:grid-cols-2"><Section eyebrow={tr("Forecasting")} title={tr("Territory & product baseline forecast")} icon={TrendingUp}><form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); createForecast.mutate({ productName: forecast.productName, periodStart: new Date(forecast.periodStart), periodEnd: new Date(forecast.periodEnd), method: "manual", forecastValue: Number(forecast.value) }); }}><Input placeholder={tr("Product")} value={forecast.productName} onChange={e => setForecast({ ...forecast, productName: e.target.value })} /><Input type="number" min="0" step="0.01" placeholder={tr("Forecast value")} value={forecast.value} onChange={e => setForecast({ ...forecast, value: e.target.value })} /><Input type="date" value={forecast.periodStart} onChange={e => setForecast({ ...forecast, periodStart: e.target.value })} /><Input type="date" value={forecast.periodEnd} onChange={e => setForecast({ ...forecast, periodEnd: e.target.value })} /><Button className="sm:col-span-2" disabled={createForecast.isPending}>{tr("Create draft forecast")}</Button></form><div className="mt-5 space-y-2">{forecasts.data?.length ? forecasts.data.slice(0, 4).map(item => <div key={item.id} className="flex justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>{item.productName} · {item.method}</span><b>{item.forecastValue}</b></div>) : <Empty message={tr("No forecast records for this tenant yet.")} />}</div></Section>
-      <Section eyebrow={tr("Procurement")} title={tr("Simple purchase requests")} icon={PackagePlus}><form className="mt-5 grid gap-3" onSubmit={event => { event.preventDefault(); submitRequest.mutate({ productName: request.productName, requestedQuantity: Number(request.quantity), rationale: request.rationale }); }}><Input placeholder={tr("Product or sample name")} value={request.productName} onChange={e => setRequest({ ...request, productName: e.target.value })} /><Input type="number" min="1" placeholder={tr("Requested quantity")} value={request.quantity} onChange={e => setRequest({ ...request, quantity: e.target.value })} /><Textarea placeholder={tr("Operational rationale")} value={request.rationale} onChange={e => setRequest({ ...request, rationale: e.target.value })} /><Button disabled={submitRequest.isPending}>{tr("Submit purchase request")}</Button></form><div className="mt-5 space-y-2">{procurement.data?.length ? procurement.data.slice(0, 4).map(item => <div key={item.id} className="flex justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>{item.productName} × {item.requestedQuantity}</span><b className="capitalize">{item.status}</b></div>) : <Empty message={tr("No procurement requests for this tenant yet.")} />}</div></Section>
-      <Section eyebrow={tr("Fleet")} title={tr("Vehicle maintenance & fuel")} icon={Car}><form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); createVehicle.mutate(vehicle); }}><Input placeholder={tr("Registration")} value={vehicle.registrationNumber} onChange={e => setVehicle({ ...vehicle, registrationNumber: e.target.value })} /><Input placeholder={tr("Make / model")} value={vehicle.makeModel} onChange={e => setVehicle({ ...vehicle, makeModel: e.target.value })} /><Button className="sm:col-span-2" disabled={createVehicle.isPending}>{tr("Register vehicle")}</Button></form><form className="mt-4 grid gap-3 sm:grid-cols-3" onSubmit={event => { event.preventDefault(); scheduleMaintenance.mutate({ vehicleId: maintenanceForm.vehicleId, maintenanceType: maintenanceForm.type, dueDate: new Date(maintenanceForm.dueDate) }); }}><Input placeholder={tr("Vehicle ID")} value={maintenanceForm.vehicleId} onChange={e => setMaintenanceForm({ ...maintenanceForm, vehicleId: e.target.value })} /><Input placeholder={tr("Maintenance type")} value={maintenanceForm.type} onChange={e => setMaintenanceForm({ ...maintenanceForm, type: e.target.value })} /><Input type="date" value={maintenanceForm.dueDate} onChange={e => setMaintenanceForm({ ...maintenanceForm, dueDate: e.target.value })} /><Button className="sm:col-span-3" disabled={scheduleMaintenance.isPending}>{tr("Schedule maintenance")}</Button></form><div className="mt-5 space-y-2">{vehicles.data?.length ? vehicles.data.slice(0, 3).map(item => <div key={item.id} className="rounded-lg bg-slate-50 p-3 text-sm"><b>{item.registrationNumber}</b> · {item.makeModel} · {item.status}</div>) : <Empty message={tr("Register a vehicle before recording maintenance or fuel.")} />}{maintenance.data?.slice(0, 2).map(item => <div key={item.id} className="rounded-lg border border-amber-100 bg-amber-50 p-3 text-sm">{tr("Maintenance")}: {item.maintenanceType} · {item.status}</div>)}</div></Section>
-      <Section eyebrow={tr("Fuel log")} title={tr("Manual refueling records")} icon={Fuel}><form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); recordFuel.mutate({ vehicleId: fuelForm.vehicleId, filledAt: new Date(), odometerKm: Number(fuelForm.odometer), liters: Number(fuelForm.liters), totalCost: Number(fuelForm.totalCost) }); }}><Input placeholder={tr("Vehicle ID")} value={fuelForm.vehicleId} onChange={e => setFuelForm({ ...fuelForm, vehicleId: e.target.value })} /><Input type="number" placeholder={tr("Odometer km")} value={fuelForm.odometer} onChange={e => setFuelForm({ ...fuelForm, odometer: e.target.value })} /><Input type="number" step="0.01" placeholder={tr("Liters")} value={fuelForm.liters} onChange={e => setFuelForm({ ...fuelForm, liters: e.target.value })} /><Input type="number" step="0.01" placeholder={tr("Total cost")} value={fuelForm.totalCost} onChange={e => setFuelForm({ ...fuelForm, totalCost: e.target.value })} /><Button className="sm:col-span-2" disabled={recordFuel.isPending}>{tr("Record fuel")}</Button></form><div className="mt-5 space-y-2">{fuel.data?.length ? fuel.data.slice(0, 4).map(item => <div key={item.id} className="flex justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>{item.liters} L · {item.odometerKm} km</span><b>{item.totalCost} {item.currency}</b></div>) : <Empty message={tr("No manual fuel entries yet.")} />}</div></Section>
-      <Section eyebrow={tr("Events")} title={tr("Medical events, webinars & launches")} icon={CalendarDays}><form className="mt-5 grid gap-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); createEvent.mutate({ name: eventForm.name, eventType: "webinar", startsAt: new Date(eventForm.startsAt), endsAt: new Date(eventForm.endsAt), locationOrUrl: eventForm.locationOrUrl || undefined }); }}><Input placeholder={tr("Event name")} value={eventForm.name} onChange={e => setEventForm({ ...eventForm, name: e.target.value })} /><Input placeholder={tr("Venue or webinar URL")} value={eventForm.locationOrUrl} onChange={e => setEventForm({ ...eventForm, locationOrUrl: e.target.value })} /><Input type="date" value={eventForm.startsAt} onChange={e => setEventForm({ ...eventForm, startsAt: e.target.value })} /><Input type="date" value={eventForm.endsAt} onChange={e => setEventForm({ ...eventForm, endsAt: e.target.value })} /><Button className="sm:col-span-2" disabled={createEvent.isPending}>{tr("Create webinar event")}</Button></form><div className="mt-5 space-y-2">{events.data?.length ? events.data.slice(0, 4).map(item => <div key={item.id} className="rounded-lg bg-slate-50 p-3 text-sm"><b>{item.name}</b> · {item.eventType} · {item.status}</div>) : <Empty message={tr("No events scheduled for this tenant yet.")} />}</div></Section>
-      <Section eyebrow={tr("Manager coaching")} title={tr("Visit feedback, ride-alongs & scorecards")} icon={ClipboardCheck}><form className="mt-5 grid gap-3" onSubmit={event => { event.preventDefault(); addCoaching.mutate({ visitLogId: coach.visitLogId, coachingNote: coach.note, complianceFlag: coach.flag }); }}><Input placeholder={tr("Visit log ID")} value={coach.visitLogId} onChange={e => setCoach({ ...coach, visitLogId: e.target.value })} /><Textarea placeholder={tr("Specific coaching feedback")} value={coach.note} onChange={e => setCoach({ ...coach, note: e.target.value })} /><label className="flex gap-2 text-sm"><input type="checkbox" checked={coach.flag} onChange={e => setCoach({ ...coach, flag: e.target.checked })} /> {tr("Flag for compliance follow-up")}</label><Button disabled={addCoaching.isPending}>{tr("Record coaching note")}</Button></form><form className="mt-5 grid gap-2 border-t pt-5" onSubmit={event => { event.preventDefault(); scheduleRideAlong.mutate({ repUserId: Number(rideAlong.repUserId), scheduledFor: new Date(rideAlong.scheduledFor), objective: rideAlong.objective || undefined }); }}><p className="text-sm font-semibold">Schedule ride-along</p><Input required type="number" min="1" placeholder="Representative user ID" value={rideAlong.repUserId} onChange={e=>setRideAlong({...rideAlong,repUserId:e.target.value})}/><Input required type="date" value={rideAlong.scheduledFor} onChange={e=>setRideAlong({...rideAlong,scheduledFor:e.target.value})}/><Input placeholder="Objective" value={rideAlong.objective} onChange={e=>setRideAlong({...rideAlong,objective:e.target.value})}/><Button disabled={scheduleRideAlong.isPending}>Schedule ride-along</Button></form><div className="mt-4 space-y-2">{rideAlongs.data?.slice(0,3).map(item=><div key={item.id} className="rounded-lg bg-slate-50 p-3 text-sm"><b>Ride-along · rep {item.repUserId}</b> · {item.status}{item.status==="planned"&&<Button className="ml-2" size="sm" variant="outline" onClick={()=>completeRideAlong.mutate({id:item.id,completionNote:"Ride-along observation completed"})}>Complete</Button>}</div>)}</div><form className="mt-5 grid gap-2 border-t pt-5" onSubmit={event=>{event.preventDefault();const score=Number(scorecard.score);createScorecard.mutate({rideAlongId:scorecard.rideAlongId||undefined,repUserId:Number(scorecard.repUserId),preparationScore:score,productKnowledgeScore:score,callQualityScore:score,complianceScore:score,followUpScore:score,summary:scorecard.summary,actionPlan:scorecard.actionPlan||undefined})}}><p className="text-sm font-semibold">Manager scorecard</p><Input required type="number" min="1" placeholder="Representative user ID" value={scorecard.repUserId} onChange={e=>setScorecard({...scorecard,repUserId:e.target.value})}/><Input placeholder="Completed ride-along ID (optional)" value={scorecard.rideAlongId} onChange={e=>setScorecard({...scorecard,rideAlongId:e.target.value})}/><Input required type="number" min="1" max="5" placeholder="Score 1–5" value={scorecard.score} onChange={e=>setScorecard({...scorecard,score:e.target.value})}/><Textarea required placeholder="Scorecard summary" value={scorecard.summary} onChange={e=>setScorecard({...scorecard,summary:e.target.value})}/><Textarea placeholder="Action plan" value={scorecard.actionPlan} onChange={e=>setScorecard({...scorecard,actionPlan:e.target.value})}/><Button disabled={createScorecard.isPending}>Record scorecard</Button></form><div className="mt-4 space-y-2">{scorecards.data?.slice(0,3).map(item=><div key={item.id} className="rounded-lg bg-emerald-50 p-3 text-sm"><b>Scorecard · rep {item.repUserId}</b> · compliance {item.complianceScore}/5 · {item.acknowledgementStatus}</div>)}</div><div className="mt-5 space-y-2">{coaching.data?.length ? coaching.data.slice(0, 4).map(item => <div key={item.id} className="rounded-lg bg-slate-50 p-3 text-sm"><b>{item.complianceFlag ? tr("Compliance flag") : tr("Coaching")}</b> · {item.acknowledgementStatus}</div>) : <Empty message={tr("No coaching notes visible for this user yet.")} />}</div></Section></div></div>;
+  const { user } = useAuth();
+  const { tr } = useLanguage();
+  if (!user) return <Empty message="Loading…" />;
+  const canManage = managers.includes(user.role);
+  return (
+    <div className="space-y-6">
+      <section className="rounded-3xl bg-[#10203d] p-7 text-white">
+        <h2 className="text-3xl font-bold">
+          {tr("Forecast, procure, operate, engage, coach")}
+        </h2>
+      </section>
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <PurchasingSection role={user.role} />
+        {(canManage || user.role === "exec") && (
+          <Forecasts canManage={canManage} />
+        )}
+        <Fleet canManage={canManage} />
+        <FuelLog />
+        <Events canManage={canManage} />
+        {(canManage || user.role === "rep") && (
+          <Coaching canManage={canManage} />
+        )}
+      </div>
+    </div>
+  );
 }

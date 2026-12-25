@@ -9,7 +9,6 @@ import {
   cyclePlans,
   opportunities,
   plannedVisits,
-  tenants,
   territories,
   users,
   visitLogs,
@@ -23,6 +22,7 @@ import {
 } from "../../shared/accountImport";
 import { appendAuditEvent, getDb, getTenantUserById } from "../db";
 import { resolveTenantScope } from "../security/access";
+import { inCompanyLock } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managerRoles = ["admin", "manager"] as const;
@@ -218,13 +218,7 @@ export const crmRouter = router({
         if (unknownTerritoryRows.length)
           return { created: 0, skipped: 0, unknownTerritoryRows };
 
-        const created = await db.transaction(async tx => {
-          // Two imports of the same file must not both see an empty list.
-          await tx
-            .select({ id: tenants.id })
-            .from(tenants)
-            .where(eq(tenants.id, scope.tenantId))
-            .for("update");
+        const created = await inCompanyLock(scope.tenantId, async tx => {
           const existing = await tx
             .select({ name: accounts.name, accountType: accounts.accountType })
             .from(accounts)

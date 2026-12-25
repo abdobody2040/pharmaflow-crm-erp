@@ -79,9 +79,11 @@ function caller(user: typeof rep | typeof manager) {
 }
 
 harness.db = {
+  transaction: (work: (tx: unknown) => unknown) => work(harness.db),
   select: () => ({
     from: (_table: unknown) => ({
       where: () => ({
+        for: async () => [],
         limit: async () => harness.selectQueue.shift() ?? [],
         orderBy: async () => harness.selectQueue.shift() ?? [],
       }),

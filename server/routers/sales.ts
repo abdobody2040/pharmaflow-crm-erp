@@ -22,6 +22,7 @@ import {
   lineAmounts,
   toCents,
 } from "../services/sales";
+import { inCompanyLock, type Transaction } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
@@ -30,9 +31,6 @@ const readers = ["admin", "manager", "rep", "exec"] as const;
 const id = z.string().uuid();
 const price = z.number().min(0).max(9_999_999).multipleOf(0.01);
 const percent = z.number().min(0).max(100).multipleOf(0.01);
-
-type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const fail = (
   message: string,
@@ -43,24 +41,6 @@ async function database() {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db;
-}
-
-/**
- * Locking the tenant row makes sales changes in one company run one at a time. That keeps
- * document numbers in sequence and stops two invoices from taking the same stock.
- */
-async function inCompanyLock<T>(
-  scope: TenantScope,
-  work: (tx: Transaction) => Promise<T>
-) {
-  return (await database()).transaction(async tx => {
-    await tx
-      .select({ id: tenants.id })
-      .from(tenants)
-      .where(eq(tenants.id, scope.tenantId))
-      .for("update");
-    return work(tx);
-  });
 }
 
 // Written after the transaction commits, because it uses its own connection.
@@ -150,7 +130,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const productId = randomUUID();
-        await inCompanyLock(scope, async tx => {
+        await inCompanyLock(scope.tenantId, async tx => {
           const [existing] = await tx
             .select({ id: products.id })
             .from(products)
@@ -284,7 +264,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const orderId = randomUUID();
-        const created = await inCompanyLock(scope, async tx => {
+        const created = await inCompanyLock(scope.tenantId, async tx => {
           const [account] = await tx
             .select({ id: accounts.id })
             .from(accounts)
@@ -367,7 +347,7 @@ export const salesRouter = router({
       .input(z.object({ id }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
-        await inCompanyLock(scope, async tx => {
+        await inCompanyLock(scope.tenantId, async tx => {
           const [result] = await tx
             .update(salesOrders)
             .set({ status: "cancelled" })
@@ -484,7 +464,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const invoiceId = randomUUID();
-        const issued = await inCompanyLock(scope, async tx => {
+        const issued = await inCompanyLock(scope.tenantId, async tx => {
           const [order] = await tx
             .select()
             .from(salesOrders)
@@ -604,7 +584,7 @@ export const salesRouter = router({
       .input(z.object({ id, reason: z.string().trim().min(5).max(500) }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
-        await inCompanyLock(scope, async tx => {
+        await inCompanyLock(scope.tenantId, async tx => {
           const invoice = await findInvoice(tx, scope, input.id);
           if (invoice.status !== "issued")
             throw fail("The invoice is already voided");
@@ -664,7 +644,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const paymentId = randomUUID();
-        await inCompanyLock(scope, async tx => {
+        await inCompanyLock(scope.tenantId, async tx => {
           const invoice = await findInvoice(tx, scope, input.invoiceId);
           if (invoice.status !== "issued") throw fail("The invoice is voided");
           const outstanding =
@@ -697,7 +677,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const reversalId = randomUUID();
-        await inCompanyLock(scope, async tx => {
+        await inCompanyLock(scope.tenantId, async tx => {
           const related = await tx
             .select()
             .from(salesPayments)
