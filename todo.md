@@ -241,3 +241,5 @@
 - [x] Clear synced web visits from the queue without waiting for the route plan to refresh, with Playwright coverage.
 - [x] Resolve high-severity production dependency advisories.
 - [x] Add GitHub Actions for types, unit tests, build, browser tests, Docker deployment, and dependency audit.
+- [x] Let Nginx start without a map tile server.
+- [x] Add one-command HTTPS installation, first-administrator creation, encrypted backup, and restore check, rehearsed from an empty server state and in CI.

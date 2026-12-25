@@ -54,21 +54,20 @@ jobs:
       - run: pnpm test:e2e
 
   deployment:
-    name: Docker deployment starts
+    name: Docker deployment and backup
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE_ENV_FILES: deploy/env.template
+      ADMIN_PASSWORD: throwaway-ci-password
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up -d --build --wait mysql app
-      - run: docker compose exec -T app pnpm drizzle-kit migrate
-      - name: Wait for the app to answer
-        run: >-
-          docker compose exec -T app node -e
-          "fetch('http://127.0.0.1:3000/', { signal: AbortSignal.timeout(10000) }).then(r => { console.log(r.status); process.exit(r.ok ? 0 : 1) })"
+      - run: deploy/setup.sh localhost ci@example.com
+      - name: The app answers over HTTPS
+        run: curl --fail --silent --show-error --insecure --output /dev/null https://localhost/
+      - run: deploy/backup.sh
+      - run: deploy/check-backup.sh
       - if: failure()
-        run: docker compose logs app mysql
+        run: docker compose logs
 
   audit:
     name: Production dependency audit
