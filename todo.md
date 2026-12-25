@@ -251,4 +251,5 @@
 - [x] Add customer editing, search, and all-or-nothing Excel import with a template.
 - [x] Add purchase approval, supplier orders, and receiving into stock, and replace typed IDs with lists on the operations screen.
 - [x] Add partial returns with printable credit notes, restocking of sellable goods, refunds, and cancellation.
+- [x] Add password-confirmed visit signing for representatives and managers, with signature status in the visit log.
 - [x] Keep values that change on screen, instead of restoring their first text while translating the page.

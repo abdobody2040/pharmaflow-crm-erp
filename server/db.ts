@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   auditEvents,
@@ -400,7 +400,10 @@ export async function createSampleTransaction(scope: TenantScope, input: {
 export async function listSignatures(scope: TenantScope) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(electronicSignatures).where(eq(electronicSignatures.tenantId, scope.tenantId)).orderBy(desc(electronicSignatures.signedAt));
+  return db.select({ ...getTableColumns(electronicSignatures), signerName: users.name, accountName: visitLogs.accountName }).from(electronicSignatures)
+    .innerJoin(users, eq(electronicSignatures.signerUserId, users.id))
+    .leftJoin(visitLogs, and(eq(electronicSignatures.subjectId, visitLogs.id), eq(electronicSignatures.tenantId, visitLogs.tenantId)))
+    .where(eq(electronicSignatures.tenantId, scope.tenantId)).orderBy(desc(electronicSignatures.signedAt));
 }
 
 export async function createSignature(scope: TenantScope, input: {

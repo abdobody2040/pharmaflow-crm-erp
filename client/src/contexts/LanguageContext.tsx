@@ -26,6 +26,31 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Visit signed.": "تم توقيع الزيارة.",
+  "I made this visit and confirm that this record is correct.":
+    "قمت بهذه الزيارة وأقر بأن بياناتها صحيحة.",
+  "I reviewed this visit record.": "راجعت سجل هذه الزيارة.",
+  "Your password": "كلمة السر الخاصة بك",
+  "A signature cannot be removed.": "لا يمكن حذف التوقيع بعد تسجيله.",
+  Sign: "توقيع",
+  "Visit logs": "سجل الزيارات",
+  "Recorded visits cannot be edited. The representative signs the visit, then the manager signs that it was reviewed.":
+    "لا يمكن تعديل الزيارات المسجلة. المندوب يوقع الزيارة، ثم يوقع المدير بأنه راجعها.",
+  "Only visits waiting for my signature": "الزيارات التي تنتظر توقيعي فقط",
+  Signatures: "التوقيعات",
+  "Signed by": "وقّعها",
+  "Reviewed by": "راجعها",
+  "Not signed": "غير موقعة",
+  "Corrected by a newer record": "تم تصحيحها بسجل أحدث",
+  "Sign visit": "توقيع الزيارة",
+  "Sign review": "توقيع المراجعة",
+  "No visits are waiting for your signature.": "لا توجد زيارات تنتظر توقيعك.",
+  "No visits recorded yet.": "لا توجد زيارات مسجلة بعد.",
+  "The password is not correct": "كلمة السر غير صحيحة",
+  "You already signed this visit": "وقّعت هذه الزيارة من قبل",
+  "This visit was corrected. Sign the newer record":
+    "تم تصحيح هذه الزيارة. وقّع السجل الأحدث",
+  "Visit not found": "الزيارة غير موجودة",
   "Refund recorded.": "تم تسجيل رد المبلغ.",
   "Save refund": "حفظ رد المبلغ",
   Refund: "رد مبلغ",

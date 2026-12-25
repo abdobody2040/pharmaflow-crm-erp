@@ -33,7 +33,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
   ] },
   { title: "Field Records", items: [
     { label: "Employee Directory", path: "/directory", icon: UsersRound, roles: ["admin", "manager", "hr", "exec"] },
-    { label: "Visit Logs", path: "/visits", icon: ClipboardList, roles: ["admin", "manager", "exec"] },
+    { label: "Visit Logs", path: "/visits", icon: ClipboardList, roles: ["admin", "manager", "rep", "exec"] },
     { label: "Log Visit", path: "/visits/new", icon: ClipboardList, roles: ["admin", "manager", "rep"] },
     { label: "Sample Transactions", path: "/samples", icon: Activity, roles: ["admin", "manager", "exec"] },
     { label: "E-Signatures", path: "/signatures", icon: FileSignature, roles: ["admin", "manager", "exec"] },
