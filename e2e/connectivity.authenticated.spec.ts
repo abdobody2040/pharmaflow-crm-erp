@@ -72,4 +72,42 @@ test.describe("rep synchronization connection status", () => {
       page.getByText(/all queued visit data is now synced|تمت الآن مزامنة/i)
     ).toBeVisible();
   });
+
+  test("clears a synced visit from the queue even when the route plan cannot refresh", async ({
+    authenticatedPage: page,
+  }) => {
+    await page.addInitScript(queued => {
+      localStorage.setItem("pharmaflow-rep-web-queue", JSON.stringify(queued));
+    }, [
+      {
+        clientMutationId: "00000000-0000-4000-8000-000000000002",
+        accountId: account.id,
+        accountName: account.name,
+        objective: "Confirm slow refresh",
+        productsDiscussed: [],
+        occurredAt: "2026-01-01T09:00:00.000Z",
+      },
+    ]);
+    await page.route("**/api/trpc/**", async route => {
+      const url = route.request().url();
+      if (url.includes("rep.syncVisit")) {
+        await route.fulfill({
+          contentType: "application/json",
+          body: trpcSuccess({ id: "visit-synced" }),
+        });
+      } else if (url.includes("rep.dailyPlan")) {
+        await route.abort();
+      } else {
+        await route.fallback();
+      }
+    });
+
+    await page.goto("/rep");
+    await page
+      .getByRole("button", { name: /Retry sync|إعادة محاولة المزامنة/i })
+      .click();
+    await expect(page.getByTestId("sync-connection-status")).toContainText(
+      /no visit data|لا توجد بيانات زيارة/i
+    );
+  });
 });

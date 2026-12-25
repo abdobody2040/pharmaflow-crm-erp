@@ -10,6 +10,8 @@ This repository includes a **three-service Docker Compose stack**: the Node.js a
 
 ## First Deployment
 
+The quickest path is `deploy/setup.sh <domain> <admin-email>` on a server with Docker Compose 2.24 or later, after pointing the domain's DNS record at the server and opening ports 80 and 443. It generates the secrets, starts the core services with automatic HTTPS through Caddy, applies the migrations, and creates the first platform administrator. `deploy/backup.sh` writes an encrypted backup and `deploy/check-backup.sh` proves it can be restored. The manual equivalent follows.
+
 Copy the repository to the VPS, then create the runtime environment file with `cp deploy/env.template .env`. Replace every placeholder with strong, unique values. In particular, generate a random `JWT_SECRET` with at least 32 characters, and use separate long random credentials for the application database user and MySQL root account. Passwords used in `DATABASE_URL` must be URL-safe or percent-encoded.
 
 Start the environment with `docker compose up -d --build`. Once MySQL is healthy, apply the reviewed Drizzle migrations from the application container using `docker compose exec app pnpm drizzle-kit migrate`. The included migration creates the tenant, workforce, audit, visit, sample, and electronic-signature tables. It also creates MySQL triggers that reject `UPDATE` and `DELETE` statements against immutable compliance evidence.
@@ -18,7 +20,7 @@ Start the environment with `docker compose up -d --build`. Once MySQL is healthy
 
 ## TLS and VPS Hardening
 
-The supplied Nginx configuration intentionally listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and perform encrypted, restore-tested backups of the `mysql_data` volume.
+With `deploy/compose.https.yml`, which `deploy/setup.sh` enables, Caddy obtains and renews the HTTPS certificate and redirects HTTP. Without it, the supplied Nginx configuration listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and perform encrypted, restore-tested backups of the `mysql_data` volume.
 
 The application disables Express fingerprinting, caps JSON/form requests at 1 MB, applies production security headers, disables API caching, and uses an in-process 300-request-per-minute application API limit. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 6 MB, which accommodates the 5 MB receipt-photo policy while limiting oversized request exposure. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
 

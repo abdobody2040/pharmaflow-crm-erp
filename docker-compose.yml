@@ -7,7 +7,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: ${APP_PORT:-3000}
-      DATABASE_URL: mysql://${MYSQL_USER:?set MYSQL_USER}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:?set MYSQL_DATABASE}
+      # MySQL is reached only over the private Compose network, without TLS, so the driver
+      # must be allowed to fetch the server key. Use TLS instead for a remote database.
+      DATABASE_URL: mysql://${MYSQL_USER:?set MYSQL_USER}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:?set MYSQL_DATABASE}?allowPublicKeyRetrieval=true
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       APP_URL: ${APP_URL:-http://localhost}
       TRUST_PROXY: ${TRUST_PROXY:-true}
@@ -31,6 +33,8 @@ services:
       - --default-time-zone=+00:00
       - --transaction-isolation=READ-COMMITTED
       - --skip-name-resolve
+      # Lets the non-root app user create the append-only audit triggers in the migrations.
+      - --log-bin-trust-function-creators=1
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:?set MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER:?set MYSQL_USER}
@@ -38,8 +42,9 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
+    # Uses TCP: the socket also answers during first-time setup, just before MySQL restarts.
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
       timeout: 5s
       retries: 12

@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import {
   accounts,
@@ -49,18 +49,50 @@ async function recordSync(
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
+  await db.insert(repSyncOperations).values({
+    id: randomUUID(),
+    tenantId: scope.tenantId,
+    repUserId: scope.userId,
+    clientMutationId,
+    operationType,
+    operationPayload,
+    status: "applied",
+    createdBy: scope.userId,
+  });
+}
+
+async function ownPlannedVisit(
+  scope: ReturnType<typeof resolveTenantScope>,
+  id: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [plan] = await db
+    .select({ id: plannedVisits.id, cyclePlanId: plannedVisits.cyclePlanId })
+    .from(plannedVisits)
+    .where(
+      and(
+        eq(plannedVisits.tenantId, scope.tenantId),
+        eq(plannedVisits.repUserId, scope.userId),
+        eq(plannedVisits.id, id)
+      )
+    )
+    .limit(1);
+  return plan;
+}
+
+async function completePlannedVisit(
+  scope: ReturnType<typeof resolveTenantScope>,
+  id: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
   await db
-    .insert(repSyncOperations)
-    .values({
-      id: randomUUID(),
-      tenantId: scope.tenantId,
-      repUserId: scope.userId,
-      clientMutationId,
-      operationType,
-      operationPayload,
-      status: "applied",
-      createdBy: scope.userId,
-    });
+    .update(plannedVisits)
+    .set({ status: "completed" })
+    .where(
+      and(eq(plannedVisits.tenantId, scope.tenantId), eq(plannedVisits.id, id))
+    );
 }
 
 export const repRouter = router({
@@ -86,7 +118,7 @@ export const repRouter = router({
     .input(
       z.object({ query: z.string().trim().max(255).optional() }).optional()
     )
-    .query(async ({ ctx }) => {
+    .query(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
       const db = await getDb();
       if (!db) return [];
@@ -96,7 +128,8 @@ export const repRouter = router({
         .where(
           and(
             eq(accounts.tenantId, scope.tenantId),
-            eq(accounts.status, "active")
+            eq(accounts.status, "active"),
+            input?.query ? like(accounts.name, `%${input.query}%`) : undefined
           )
         )
         .orderBy(desc(accounts.updatedAt))
@@ -135,17 +168,15 @@ export const repRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(repLocationConsents)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            repUserId: scope.userId,
-            ...input,
-            status: "consented",
-            consentedAt: new Date(),
-            createdBy: scope.userId,
-          });
+        await db.insert(repLocationConsents).values({
+          id,
+          tenantId: scope.tenantId,
+          repUserId: scope.userId,
+          ...input,
+          status: "consented",
+          consentedAt: new Date(),
+          createdBy: scope.userId,
+        });
         await appendAuditEvent({
           tenantId: scope.tenantId,
           actorUserId: scope.userId,
@@ -196,17 +227,15 @@ export const repRouter = router({
         )[0];
         if (existing) return { id: existing.id, alreadyActive: true };
         const id = randomUUID();
-        await db
-          .insert(repShifts)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            repUserId: scope.userId,
-            consentId: input.consentId,
-            startedAt: new Date(),
-            status: "active",
-            createdBy: scope.userId,
-          });
+        await db.insert(repShifts).values({
+          id,
+          tenantId: scope.tenantId,
+          repUserId: scope.userId,
+          consentId: input.consentId,
+          startedAt: new Date(),
+          status: "active",
+          createdBy: scope.userId,
+        });
         await appendAuditEvent({
           tenantId: scope.tenantId,
           actorUserId: scope.userId,
@@ -295,21 +324,19 @@ export const repRouter = router({
         );
       const cadenceSeconds = cadenceFor(input.nearPlannedStop);
       const id = randomUUID();
-      await db
-        .insert(repLocationEvents)
-        .values({
-          id,
-          tenantId: scope.tenantId,
-          shiftId: input.shiftId,
-          repUserId: scope.userId,
-          latitude: input.latitude,
-          longitude: input.longitude,
-          accuracyMeters: input.accuracyMeters ?? null,
-          cadenceSeconds,
-          nearPlannedStop: input.nearPlannedStop ? 1 : 0,
-          capturedAt: input.capturedAt,
-          createdBy: scope.userId,
-        });
+      await db.insert(repLocationEvents).values({
+        id,
+        tenantId: scope.tenantId,
+        shiftId: input.shiftId,
+        repUserId: scope.userId,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        accuracyMeters: input.accuracyMeters ?? null,
+        cadenceSeconds,
+        nearPlannedStop: input.nearPlannedStop ? 1 : 0,
+        capturedAt: input.capturedAt,
+        createdBy: scope.userId,
+      });
       const geofenceEventIds = await evaluateLocationGeofences(scope, {
         id,
         shiftId: input.shiftId,
@@ -361,6 +388,7 @@ export const repRouter = router({
         clientMutationId: z.string().uuid(),
         accountName: z.string().min(2),
         accountId: z.string().uuid().optional(),
+        plannedVisitId: z.string().uuid().optional(),
         objective: z.string().min(2),
         productsDiscussed: z.array(z.string().min(1)).min(1),
         sampleTransactionIds: z.array(z.string().uuid()).optional(),
@@ -372,7 +400,16 @@ export const repRouter = router({
       const scope = resolveTenantScope(ctx.user!);
       const prior = await appliedSync(scope, input.clientMutationId);
       if (prior) return { applied: false, idempotent: true };
-      const visit = await createVisit(scope, input);
+      const plan = input.plannedVisitId
+        ? await ownPlannedVisit(scope, input.plannedVisitId)
+        : undefined;
+      // An unknown plan must not block a visit that already happened offline.
+      const visit = await createVisit(scope, {
+        ...input,
+        plannedVisitId: plan?.id,
+        cyclePlanId: plan?.cyclePlanId,
+      });
+      if (plan) await completePlannedVisit(scope, plan.id);
       await recordSync(scope, input.clientMutationId, "visit", {
         visitId: visit.id,
       });
@@ -395,21 +432,19 @@ export const repRouter = router({
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
       const id = randomUUID();
-      await db
-        .insert(sampleTransactions)
-        .values({
-          id,
-          tenantId: scope.tenantId,
-          transactionType: "allocation",
-          productName: input.productName,
-          lotNumber: input.lotNumber,
-          expiryDate: input.expiryDate,
-          quantity: input.quantity,
-          toUserId: scope.userId,
-          occurredAt: new Date(),
-          status: "recorded",
-          createdBy: scope.userId,
-        });
+      await db.insert(sampleTransactions).values({
+        id,
+        tenantId: scope.tenantId,
+        transactionType: "allocation",
+        productName: input.productName,
+        lotNumber: input.lotNumber,
+        expiryDate: input.expiryDate,
+        quantity: input.quantity,
+        toUserId: scope.userId,
+        occurredAt: new Date(),
+        status: "recorded",
+        createdBy: scope.userId,
+      });
       await recordSync(scope, input.clientMutationId, "sample", {
         sampleTransactionId: id,
       });

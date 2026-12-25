@@ -15,6 +15,7 @@ const operationalRoutes = [
   "/",
   "/operations",
   "/inventory",
+  "/sales",
   "/documents",
   "/integrations",
   "/terminology",

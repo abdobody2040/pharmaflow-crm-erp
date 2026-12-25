@@ -50,7 +50,7 @@ corepack enable
 pnpm install
 
 # بعد توفير MySQL 8.4 وبيئة تطوير منفصلة
-export DATABASE_URL='mysql://user:password@127.0.0.1:3306/pharmaflow'
+export DATABASE_URL='mysql://user:password@127.0.0.1:3306/pharmaflow?allowPublicKeyRetrieval=true'
 export JWT_SECRET='random-secret-at-least-32-characters'
 export APP_URL='http://localhost:3000'
 export OSRM_BASE_URL='http://127.0.0.1:5000'

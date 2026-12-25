@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   accountAffiliations,
@@ -10,10 +10,19 @@ import {
   opportunities,
   plannedVisits,
   territories,
+  users,
   visitLogs,
 } from "../../drizzle/schema";
-import { appendAuditEvent, getDb } from "../db";
+import {
+  accountKey,
+  accountTiers,
+  accountTypes,
+  importedAccount,
+  maxImportRows,
+} from "../../shared/accountImport";
+import { appendAuditEvent, getDb, getTenantUserById } from "../db";
 import { resolveTenantScope } from "../security/access";
+import { inCompanyLock } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managerRoles = ["admin", "manager"] as const;
@@ -30,16 +39,10 @@ export function opportunityStatusForStage(
   return stage === "won" ? "won" : stage === "lost" ? "lost" : "open";
 }
 const accountInput = z.object({
-  accountType: z.enum([
-    "hcp",
-    "pharmacy",
-    "hospital",
-    "distributor",
-    "organization",
-  ]),
+  accountType: z.enum(accountTypes),
   name: z.string().trim().min(2).max(255),
   specialty: z.string().trim().max(160).optional(),
-  tier: z.enum(["a", "b", "c", "unclassified"]).default("unclassified"),
+  tier: z.enum(accountTiers).default("unclassified"),
   territoryId: z.string().uuid().optional(),
   email: z.string().email().optional(),
   phone: z.string().max(64).optional(),
@@ -58,6 +61,48 @@ async function accountForTenant(tenantId: string, accountId: string) {
   return row;
 }
 
+async function assertTerritory(tenantId: string, territoryId?: string) {
+  if (!territoryId) return;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [row] = await db
+    .select({ id: territories.id })
+    .from(territories)
+    .where(
+      and(eq(territories.tenantId, tenantId), eq(territories.id, territoryId))
+    )
+    .limit(1);
+  if (!row) throw new Error("Choose a territory from your company");
+}
+
+const accountValues = (input: z.infer<typeof accountInput>) => ({
+  ...input,
+  specialty: input.specialty || null,
+  territoryId: input.territoryId ?? null,
+  email: input.email ?? null,
+  phone: input.phone || null,
+  address: input.address || null,
+});
+
+async function planForTenant(tenantId: string, cyclePlanId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [row] = await db
+    .select({ id: cyclePlans.id })
+    .from(cyclePlans)
+    .where(
+      and(eq(cyclePlans.tenantId, tenantId), eq(cyclePlans.id, cyclePlanId))
+    )
+    .limit(1);
+  if (!row) throw new Error("Cycle plan not found in the active tenant");
+}
+
+async function assertActiveRep(tenantId: string, userId: number) {
+  const employee = await getTenantUserById(tenantId, userId);
+  if (employee?.role !== "rep" || employee.status !== "active")
+    throw new Error("Choose an active representative from your company");
+}
+
 export const crmRouter = router({
   accounts: router({
     list: tenantRoleProcedure(readableRoles).query(async ({ ctx }) => {
@@ -68,7 +113,7 @@ export const crmRouter = router({
         .from(accounts)
         .where(eq(accounts.tenantId, resolveTenantScope(ctx.user!).tenantId))
         .orderBy(desc(accounts.updatedAt))
-        .limit(200);
+        .limit(10_000);
     }),
     create: tenantRoleProcedure(managerRoles)
       .input(accountInput)
@@ -76,20 +121,14 @@ export const crmRouter = router({
         const scope = resolveTenantScope(ctx.user!);
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
+        await assertTerritory(scope.tenantId, input.territoryId);
         const id = randomUUID();
-        await db
-          .insert(accounts)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            specialty: input.specialty ?? null,
-            territoryId: input.territoryId ?? null,
-            email: input.email ?? null,
-            phone: input.phone ?? null,
-            address: input.address ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(accounts).values({
+          id,
+          tenantId: scope.tenantId,
+          ...accountValues(input),
+          createdBy: scope.userId,
+        });
         await appendAuditEvent({
           tenantId: scope.tenantId,
           actorUserId: scope.userId,
@@ -102,6 +141,133 @@ export const crmRouter = router({
           reason: "CRM account created",
         });
         return { id };
+      }),
+    update: tenantRoleProcedure(managerRoles)
+      .input(
+        accountInput.extend({
+          id: z.string().uuid(),
+          status: z.enum(["active", "inactive", "archived"]),
+        })
+      )
+      .mutation(async ({ ctx, input: { id, status, ...input } }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const before = await accountForTenant(scope.tenantId, id);
+        await assertTerritory(scope.tenantId, input.territoryId);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const values = { ...accountValues(input), status };
+        await db
+          .update(accounts)
+          .set(values)
+          .where(
+            and(eq(accounts.tenantId, scope.tenantId), eq(accounts.id, id))
+          );
+        const fields = Object.keys(values) as (keyof typeof values)[];
+        await appendAuditEvent({
+          tenantId: scope.tenantId,
+          actorUserId: scope.userId,
+          entityType: "account",
+          entityId: id,
+          eventType: "account.updated",
+          operation: "status_change",
+          oldValue: Object.fromEntries(fields.map(key => [key, before[key]])),
+          newValue: values,
+          reason: "CRM account updated",
+        });
+        return { success: true } as const;
+      }),
+    /** Saves the whole file or nothing; customers already registered are skipped. */
+    import: tenantRoleProcedure(managerRoles)
+      .input(
+        z.object({
+          accounts: z.array(importedAccount).min(1).max(maxImportRows),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const codes = Array.from(
+          new Set(
+            input.accounts.flatMap(row =>
+              row.territoryCode ? [row.territoryCode.toLowerCase()] : []
+            )
+          )
+        );
+        const found = codes.length
+          ? await db
+              .select({ id: territories.id, code: territories.code })
+              .from(territories)
+              .where(
+                and(
+                  eq(territories.tenantId, scope.tenantId),
+                  inArray(territories.code, codes)
+                )
+              )
+          : [];
+        const territoryIds = new Map(
+          found.map(row => [row.code.toLowerCase(), row.id])
+        );
+        const unknownTerritoryRows = input.accounts
+          .filter(
+            row =>
+              row.territoryCode &&
+              !territoryIds.has(row.territoryCode.toLowerCase())
+          )
+          .map(row => row.row);
+        if (unknownTerritoryRows.length)
+          return { created: 0, skipped: 0, unknownTerritoryRows };
+
+        const created = await inCompanyLock(scope.tenantId, async tx => {
+          const existing = await tx
+            .select({ name: accounts.name, accountType: accounts.accountType })
+            .from(accounts)
+            .where(eq(accounts.tenantId, scope.tenantId));
+          const known = new Set(existing.map(accountKey));
+          const rows = input.accounts.flatMap(
+            ({ row: _row, territoryCode, ...account }) => {
+              const key = accountKey(account);
+              if (known.has(key)) return [];
+              known.add(key);
+              return [
+                {
+                  id: randomUUID(),
+                  tenantId: scope.tenantId,
+                  ...accountValues({
+                    ...account,
+                    territoryId: territoryIds.get(
+                      territoryCode?.toLowerCase() ?? ""
+                    ),
+                  }),
+                  createdBy: scope.userId,
+                },
+              ];
+            }
+          );
+          for (let start = 0; start < rows.length; start += 500)
+            await tx.insert(accounts).values(rows.slice(start, start + 500));
+          return rows;
+        });
+        if (created.length)
+          await appendAuditEvent({
+            tenantId: scope.tenantId,
+            actorUserId: scope.userId,
+            entityType: "account_import",
+            entityId: randomUUID(),
+            eventType: "account.imported",
+            operation: "create",
+            oldValue: null,
+            newValue: {
+              count: created.length,
+              accountIds: created.map(row => row.id),
+            },
+            reason: "CRM accounts imported from a spreadsheet",
+          });
+        return {
+          created: created.length,
+          skipped: input.accounts.length - created.length,
+          unknownTerritoryRows,
+        };
       }),
   }),
   contacts: router({
@@ -145,17 +311,15 @@ export const crmRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(contacts)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            title: input.title ?? null,
-            email: input.email ?? null,
-            phone: input.phone ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(contacts).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          title: input.title ?? null,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
+          createdBy: scope.userId,
+        });
         return { id };
       }),
   }),
@@ -220,17 +384,15 @@ export const crmRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(accountAffiliations)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            startDate: input.startDate ?? null,
-            endDate: input.endDate ?? null,
-            notes: input.notes ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(accountAffiliations).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          startDate: input.startDate ?? null,
+          endDate: input.endDate ?? null,
+          notes: input.notes ?? null,
+          createdBy: scope.userId,
+        });
         await appendAuditEvent({
           tenantId: scope.tenantId,
           actorUserId: scope.userId,
@@ -443,15 +605,13 @@ export const crmRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(territories)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            region: input.region ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(territories).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          region: input.region ?? null,
+          createdBy: scope.userId,
+        });
         return { id };
       }),
   }),
@@ -484,15 +644,13 @@ export const crmRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(cyclePlans)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            description: input.description ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(cyclePlans).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          description: input.description ?? null,
+          createdBy: scope.userId,
+        });
         return { id };
       }),
     schedule: tenantRoleProcedure(managerRoles)
@@ -511,19 +669,82 @@ export const crmRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         await accountForTenant(scope.tenantId, input.accountId);
+        await planForTenant(scope.tenantId, input.cyclePlanId);
+        await assertActiveRep(scope.tenantId, input.repUserId);
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(plannedVisits)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            objective: input.objective ?? null,
-            createdBy: scope.userId,
-          });
+        await db.insert(plannedVisits).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          objective: input.objective ?? null,
+          createdBy: scope.userId,
+        });
         return { id };
+      }),
+    visits: tenantRoleProcedure(managerRoles)
+      .input(z.object({ cyclePlanId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) return [];
+        return db
+          .select({
+            id: plannedVisits.id,
+            accountName: accounts.name,
+            repName: users.name,
+            repEmail: users.email,
+            plannedStartAt: plannedVisits.plannedStartAt,
+            priority: plannedVisits.priority,
+            objective: plannedVisits.objective,
+            status: plannedVisits.status,
+          })
+          .from(plannedVisits)
+          .innerJoin(accounts, eq(plannedVisits.accountId, accounts.id))
+          .innerJoin(users, eq(plannedVisits.repUserId, users.id))
+          .where(
+            and(
+              eq(plannedVisits.tenantId, scope.tenantId),
+              eq(plannedVisits.cyclePlanId, input.cyclePlanId)
+            )
+          )
+          .orderBy(plannedVisits.plannedStartAt)
+          .limit(500);
+      }),
+    cancelVisit: tenantRoleProcedure(managerRoles)
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const mine = and(
+          eq(plannedVisits.tenantId, scope.tenantId),
+          eq(plannedVisits.id, input.id),
+          eq(plannedVisits.status, "planned")
+        );
+        const [visit] = await db
+          .select({ id: plannedVisits.id })
+          .from(plannedVisits)
+          .where(mine)
+          .limit(1);
+        if (!visit)
+          throw new Error(
+            "Only a visit that is still planned can be cancelled"
+          );
+        await db.update(plannedVisits).set({ status: "skipped" }).where(mine);
+        await appendAuditEvent({
+          tenantId: scope.tenantId,
+          actorUserId: scope.userId,
+          entityType: "planned_visit",
+          entityId: input.id,
+          eventType: "planned_visit.cancelled",
+          operation: "status_change",
+          oldValue: { status: "planned" },
+          newValue: { status: "skipped" },
+          reason: "Planned visit cancelled by a manager",
+        });
+        return { success: true } as const;
       }),
   }),
   opportunities: router({
@@ -559,17 +780,15 @@ export const crmRouter = router({
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
-        await db
-          .insert(opportunities)
-          .values({
-            id,
-            tenantId: scope.tenantId,
-            ...input,
-            accountId: input.accountId ?? null,
-            expectedCloseDate: input.expectedCloseDate ?? null,
-            ownerUserId: scope.userId,
-            createdBy: scope.userId,
-          });
+        await db.insert(opportunities).values({
+          id,
+          tenantId: scope.tenantId,
+          ...input,
+          accountId: input.accountId ?? null,
+          expectedCloseDate: input.expectedCloseDate ?? null,
+          ownerUserId: scope.userId,
+          createdBy: scope.userId,
+        });
         return { id };
       }),
     moveStage: tenantRoleProcedure(managerRoles)

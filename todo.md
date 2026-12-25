@@ -237,3 +237,19 @@
 - [x] Extend Android/iOS sync-outage harness documentation and retain physical-device execution as staging-dependent.
 - [x] Create and publish the verified Project Handoff / Context file for continuation by another AI engine.
 - [x] Add a direct PROJECT_HANDOFF.md link to the main README.md and publish the documentation update.
+- [x] Fix the first-time Docker deployment (MySQL trigger creation and server-key retrieval) and verify it from an empty database.
+- [x] Clear synced web visits from the queue without waiting for the route plan to refresh, with Playwright coverage.
+- [x] Resolve high-severity production dependency advisories.
+- [x] Add GitHub Actions for types, unit tests, build, browser tests, Docker deployment, and dependency audit.
+- [x] Let Nginx start without a map tile server.
+- [x] Add one-command HTTPS installation, first-administrator creation, encrypted backup, and restore check, rehearsed from an empty server state and in CI.
+- [x] Add employee account creation, password reset, and password change, with procedure and browser tests.
+- [x] Stop returning password hashes from the HR employee list, and reserve administrator accounts for administrators.
+- [x] Add a screen for scheduling a representative's visits from a cycle plan.
+- [x] Complete planned visits when the representative records them, and clear the visit form to prevent duplicates.
+- [x] Add sales: product catalogue with prices, orders, invoices with stock issue, printing, collections, and customer balances.
+- [x] Add customer editing, search, and all-or-nothing Excel import with a template.
+- [x] Add purchase approval, supplier orders, and receiving into stock, and replace typed IDs with lists on the operations screen.
+- [x] Add partial returns with printable credit notes, restocking of sellable goods, refunds, and cancellation.
+- [x] Add password-confirmed visit signing for representatives and managers, with signature status in the visit log.
+- [x] Keep values that change on screen, instead of restoring their first text while translating the page.

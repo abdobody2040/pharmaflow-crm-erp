@@ -1,5 +1,11 @@
 limit_req_zone $binary_remote_addr zone=api_limit:10m rate=20r/s;
 
+# Keep the visitor's scheme when a TLS proxy sits in front of Nginx.
+map $http_x_forwarded_proto $client_scheme {
+  default $scheme;
+  https https;
+}
+
 server {
   listen 80;
   server_name _;
@@ -22,13 +28,16 @@ server {
     proxy_set_header Host $proxy_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $client_scheme;
     proxy_read_timeout 60s;
     proxy_send_timeout 60s;
   }
 
-  location /tiles/ {
-    proxy_pass ${OSM_TILE_BACKEND};
+  location ~ ^/tiles/(.*)$ {
+    # Resolved per request, so Nginx still starts when no tile server is running.
+    resolver 127.0.0.11 valid=30s;
+    set $tile_backend ${OSM_TILE_BACKEND};
+    proxy_pass $tile_backend$1;
     proxy_http_version 1.1;
     proxy_set_header Host $proxy_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -41,7 +50,7 @@ server {
     proxy_set_header Host $proxy_host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $client_scheme;
     proxy_read_timeout 60s;
     proxy_send_timeout 60s;
   }

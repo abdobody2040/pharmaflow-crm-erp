@@ -1,25 +1,12 @@
-import {
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatTime,
-} from "@/lib/locale";
+import { formatDate, formatDateTime } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
-import { ClipboardList, FileSignature, PackageCheck } from "lucide-react";
+import { FileSignature, PackageCheck } from "lucide-react";
 import { AccessDenied } from "./Tenants";
 
-type RegistryKind = "visits" | "samples" | "signatures";
-type VisitRow = {
-  id: string;
-  accountName: string;
-  objective: string;
-  repUserId: number;
-  occurredAt: Date;
-  status: string;
-};
+type RegistryKind = "samples" | "signatures";
 type SampleRow = {
   id: string;
   productName: string;
@@ -33,19 +20,13 @@ type SignatureRow = {
   id: string;
   subjectType: string;
   subjectId: string;
-  signerUserId: number;
+  signerName: string | null;
+  accountName: string | null;
   meaning: string;
   signedAt: Date;
   status: string;
 };
 const config = {
-  visits: {
-    eyebrow: "Immutable field evidence",
-    title: "Visit logs",
-    description:
-      "Visit entries are inserted as regulated evidence. Corrections require a new superseding entry rather than editing history.",
-    icon: ClipboardList,
-  },
   samples: {
     eyebrow: "Chain of custody",
     title: "Sample transactions",
@@ -65,9 +46,6 @@ export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
   const { user } = useAuth();
   const allowed = !!user && ["admin", "manager", "exec"].includes(user.role);
   const item = config[kind];
-  const visits = trpc.compliance.visits.list.useQuery(undefined, {
-    enabled: allowed && kind === "visits",
-  });
   const samples = trpc.compliance.samples.list.useQuery(undefined, {
     enabled: allowed && kind === "samples",
   });
@@ -75,18 +53,8 @@ export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
     enabled: allowed && kind === "signatures",
   });
   if (!allowed) return <AccessDenied />;
-  const records =
-    kind === "visits"
-      ? visits.data
-      : kind === "samples"
-        ? samples.data
-        : signatures.data;
-  const loading =
-    kind === "visits"
-      ? visits.isLoading
-      : kind === "samples"
-        ? samples.isLoading
-        : signatures.isLoading;
+  const { data: records, isLoading: loading } =
+    kind === "samples" ? samples : signatures;
   return (
     <div className="space-y-6">
       <div className="flex gap-4">
@@ -108,12 +76,7 @@ export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
       <Card className="overflow-hidden border-slate-200/80 bg-white">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            {kind === "visits" ? (
-              <VisitTable
-                records={records as VisitRow[] | undefined}
-                loading={loading}
-              />
-            ) : kind === "samples" ? (
+            {kind === "samples" ? (
               <SampleTable
                 records={records as SampleRow[] | undefined}
                 loading={loading}
@@ -155,59 +118,6 @@ function Empty({
         {loading ? "Reading immutable registry…" : text}
       </td>
     </tr>
-  );
-}
-function VisitTable({
-  records,
-  loading,
-}: {
-  records: VisitRow[] | undefined;
-  loading: boolean;
-}) {
-  return (
-    <table className="w-full min-w-[760px] text-left">
-      <TableHead>
-        <th className="px-6 py-4">Account</th>
-        <th className="px-4 py-4">Rep ID</th>
-        <th className="px-4 py-4">Occurred</th>
-        <th className="px-4 py-4">Status</th>
-        <th className="px-6 py-4">Evidence</th>
-      </TableHead>
-      <tbody className="divide-y divide-slate-100">
-        {!records?.length ? (
-          <Empty
-            colSpan={5}
-            loading={loading}
-            text="No visit evidence has been recorded for this tenant."
-          />
-        ) : (
-          records.map(record => (
-            <tr key={record.id}>
-              <td className="px-6 py-4">
-                <p className="text-sm font-semibold text-slate-700">
-                  {record.accountName}
-                </p>
-                <p className="mt-0.5 max-w-[260px] truncate text-xs text-slate-400">
-                  {record.objective}
-                </p>
-              </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
-                {record.repUserId}
-              </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
-                {formatDateTime(record.occurredAt)}
-              </td>
-              <td className="px-4 py-4">
-                <ImmutableStatus status={record.status} />
-              </td>
-              <td className="px-6 py-4 font-mono text-xs text-slate-400">
-                {record.id.slice(0, 12)}…
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
   );
 }
 function SampleTable({
@@ -291,14 +201,14 @@ function SignatureTable({
             <tr key={record.id}>
               <td className="px-6 py-4">
                 <p className="text-sm font-semibold capitalize text-slate-700">
-                  {record.subjectType}
+                  {record.accountName ?? record.subjectType}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-slate-400">
                   {record.subjectId.slice(0, 12)}…
                 </p>
               </td>
               <td className="px-4 py-4 text-sm text-slate-600">
-                {record.signerUserId}
+                {record.signerName}
               </td>
               <td className="px-4 py-4 text-sm capitalize text-slate-600">
                 {record.meaning}

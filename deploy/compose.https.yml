@@ -1,0 +1,25 @@
+# Adds automatic HTTPS in front of Nginx. deploy/setup.sh enables it through COMPOSE_FILE in .env.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN} --to nginx:80
+    depends_on:
+      - nginx
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+    networks:
+      - private
+
+  nginx:
+    # Only Caddy is public, so forwarded client addresses can be trusted.
+    ports: !reset []
+    volumes:
+      - ./nginx/real-ip.conf:/etc/nginx/conf.d/real-ip.conf:ro
+
+volumes:
+  caddy_data:

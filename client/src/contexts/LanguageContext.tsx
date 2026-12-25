@@ -26,6 +26,330 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Visit signed.": "تم توقيع الزيارة.",
+  "I made this visit and confirm that this record is correct.":
+    "قمت بهذه الزيارة وأقر بأن بياناتها صحيحة.",
+  "I reviewed this visit record.": "راجعت سجل هذه الزيارة.",
+  "Your password": "كلمة السر الخاصة بك",
+  "A signature cannot be removed.": "لا يمكن حذف التوقيع بعد تسجيله.",
+  Sign: "توقيع",
+  "Visit logs": "سجل الزيارات",
+  "Recorded visits cannot be edited. The representative signs the visit, then the manager signs that it was reviewed.":
+    "لا يمكن تعديل الزيارات المسجلة. المندوب يوقع الزيارة، ثم يوقع المدير بأنه راجعها.",
+  "Only visits waiting for my signature": "الزيارات التي تنتظر توقيعي فقط",
+  Signatures: "التوقيعات",
+  "Signed by": "وقّعها",
+  "Reviewed by": "راجعها",
+  "Not signed": "غير موقعة",
+  "Corrected by a newer record": "تم تصحيحها بسجل أحدث",
+  "Sign visit": "توقيع الزيارة",
+  "Sign review": "توقيع المراجعة",
+  "No visits are waiting for your signature.": "لا توجد زيارات تنتظر توقيعك.",
+  "No visits recorded yet.": "لا توجد زيارات مسجلة بعد.",
+  "The password is not correct": "كلمة السر غير صحيحة",
+  "You already signed this visit": "وقّعت هذه الزيارة من قبل",
+  "This visit was corrected. Sign the newer record":
+    "تم تصحيح هذه الزيارة. وقّع السجل الأحدث",
+  "Visit not found": "الزيارة غير موجودة",
+  "Refund recorded.": "تم تسجيل رد المبلغ.",
+  "Save refund": "حفظ رد المبلغ",
+  Refund: "رد مبلغ",
+  "Owed to the customer": "مستحق للعميل",
+  "Record a return": "تسجيل مرتجع",
+  Returned: "المرتجع",
+  Returns: "المرتجعات",
+  "Credit note": "إشعار خصم",
+  "Cancel return": "إلغاء المرتجع",
+  "Back to stock": "رجع للمخزون",
+  "Damaged, not returned to stock": "تالف ولم يرجع للمخزون",
+  "Return not found": "المرتجع غير موجود",
+  "Print credit note": "طباعة إشعار الخصم",
+  "Back to invoice": "العودة للفاتورة",
+  "Quantity returned": "الكمية المرتجعة",
+  Condition: "الحالة",
+  "Sellable, back to stock": "سليم ويرجع للمخزون",
+  Damaged: "تالف",
+  Batch: "التشغيلة",
+  "Save return": "حفظ المرتجع",
+  "Return saved.": "تم حفظ المرتجع.",
+  "Enter the quantity of at least one product.":
+    "اكتب كمية صنف واحد على الأقل.",
+  "can be returned": "يمكن إرجاعه",
+  "The amount is more than what the customer is owed":
+    "المبلغ أكبر من المستحق للعميل",
+  "The quantity is more than what was sold and not returned":
+    "الكمية أكبر من المباع الذي لم يُرجع",
+  "An invoice with returned goods cannot be voided":
+    "لا يمكن إلغاء فاتورة لها مرتجع",
+  "The returned goods have already left the warehouse":
+    "البضاعة المرتجعة خرجت من المخزن بالفعل",
+  "This return is already cancelled": "المرتجع ملغي بالفعل",
+  "Choose a product and batch from this invoice":
+    "اختر صنفاً وتشغيلة من هذه الفاتورة",
+  "Visit feedback, ride-alongs & scorecards":
+    "ملاحظات الزيارات والمرافقة الميدانية والتقييم",
+  "New forecast": "توقع جديد",
+  "Forecast published": "تم نشر التوقع",
+  Publish: "نشر",
+  published: "منشور",
+  From: "من",
+  To: "إلى",
+  "Vehicles & maintenance": "السيارات والصيانة",
+  "New vehicle": "سيارة جديدة",
+  "New maintenance": "صيانة جديدة",
+  Vehicle: "السيارة",
+  "Choose a vehicle": "اختر السيارة",
+  "No vehicles registered yet.": "لا توجد سيارات مسجلة بعد.",
+  km: "كم",
+  L: "لتر",
+  "New refuelling": "تموين جديد",
+  "Medical conference": "مؤتمر طبي",
+  Webinar: "ندوة عبر الإنترنت",
+  "Product launch": "إطلاق منتج",
+  Training: "تدريب",
+  "New event": "فعالية جديدة",
+  "Create event": "إنشاء الفعالية",
+  "New attendee": "مدعو جديد",
+  "Choose an event": "اختر الفعالية",
+  "Add attendee": "إضافة مدعو",
+  "Attendee added": "تمت إضافة المدعو",
+  Compliance: "الالتزام",
+  "Marked as read": "تم تسجيل القراءة",
+  "Ride-along scheduled.": "تم تحديد الزيارة المشتركة.",
+  "Ride-along completed.": "تم إنهاء الزيارة المشتركة.",
+  "Scorecard recorded.": "تم حفظ التقييم.",
+  "I have read this": "قرأت الملاحظة",
+  "Not read yet": "لم تُقرأ بعد",
+  Read: "تمت القراءة",
+  "Visit feedback": "ملاحظات على زيارة",
+  "Choose a visit": "اختر الزيارة",
+  "What did you observe?": "ماذا لاحظت؟",
+  planned: "مخططة",
+  completed: "مكتملة",
+  "Completed ride-along (optional)": "زيارة مشتركة مكتملة (اختياري)",
+  None: "لا يوجد",
+  "1 to 5": "من 1 إلى 5",
+  "Scorecard summary": "ملخص التقييم",
+  "Action plan": "خطة العمل",
+  "Waiting for approval": "في انتظار الموافقة",
+  Approved: "تمت الموافقة",
+  Rejected: "مرفوض",
+  "Ordered from supplier": "تم الطلب من المورد",
+  Received: "تم الاستلام",
+  "Waiting for delivery": "في انتظار التوريد",
+  "Partly received": "تم استلام جزء",
+  "Decision recorded": "تم تسجيل القرار",
+  "Decision note": "ملاحظة القرار",
+  "Purchase order issued": "تم إصدار أمر الشراء",
+  Supplier: "المورد",
+  "Unit cost": "تكلفة الوحدة",
+  "Expected delivery": "التوريد المتوقع",
+  "Issue purchase order": "إصدار أمر الشراء",
+  "Added to stock": "تمت الإضافة للمخزون",
+  Warehouse: "المخزن",
+  "Quantity received": "الكمية المستلمة",
+  "Batch number": "رقم التشغيلة",
+  "Add to stock": "إضافة للمخزون",
+  "Purchase requests & orders": "طلبات وأوامر الشراء",
+  "Reason for the request": "سبب الطلب",
+  "Purchase orders": "أوامر الشراء",
+  Receive: "استلام",
+  "The quantity is more than what is left on the order":
+    "الكمية أكبر من المتبقي في أمر الشراء",
+  "Only submitted requests can be reviewed": "تمت مراجعة هذا الطلب من قبل",
+  "Only approved requests can receive purchase orders":
+    "صدر أمر شراء لهذا الطلب من قبل",
+  "This purchase order cannot be received": "لا يمكن استلام أمر الشراء هذا",
+  "Event end must follow start": "نهاية الفعالية يجب أن تكون بعد بدايتها",
+  "Customer name": "اسم العميل",
+  "Customer saved.": "تم حفظ بيانات العميل.",
+  "Save customer": "حفظ العميل",
+  Class: "التصنيف",
+  Specialty: "التخصص",
+  "No territory": "بدون منطقة",
+  Phone: "التليفون",
+  Address: "العنوان",
+  Unclassified: "غير مصنف",
+  Active: "نشط",
+  Inactive: "غير نشط",
+  Archived: "مؤرشف",
+  Customers: "العملاء",
+  "Search customers": "بحث في العملاء",
+  "Search by name, phone, specialty or address":
+    "ابحث بالاسم أو التليفون أو التخصص أو العنوان",
+  "No customers found.": "لا يوجد عملاء.",
+  "Showing the first 100. Search to find the others.":
+    "معروض أول 100 عميل. استخدم البحث للوصول إلى الباقي.",
+  "Import from Excel": "استيراد من Excel",
+  "Download template": "تحميل النموذج",
+  "Customer file": "ملف العملاء",
+  "Download the template, fill it in, then choose it here. Customers already registered with the same name and type are skipped.":
+    "حمّل النموذج واملأه ثم اختره هنا. العملاء المسجلون من قبل بنفس الاسم والنوع لن يتكرروا.",
+  "Choose an .xlsx file with no more than 2,000 customers.":
+    "اختر ملف ‎.xlsx لا يزيد عن 2000 عميل.",
+  "Missing column": "عمود ناقص",
+  Row: "صف",
+  "check the column": "راجع عمود",
+  "The file has no customers.": "الملف لا يحتوي على عملاء.",
+  "this territory code is not registered": "كود المنطقة غير مسجل",
+  "Customers added": "عملاء تمت إضافتهم",
+  "Already registered": "مسجلون من قبل",
+  "Import failed": "تعذر الاستيراد",
+  "Nothing was saved. Correct the file and choose it again.":
+    "لم يُحفظ شيء. صحح الملف واختره مرة أخرى.",
+  "Territory code": "كود المنطقة",
+  "Choose a territory from your company": "اختر منطقة من شركتك",
+  Sales: "المبيعات",
+  "Not enough valid stock": "الرصيد الصالح غير كافٍ",
+  missing: "ناقص",
+  "Sales & Collections": "المبيعات والتحصيل",
+  Orders: "الطلبات",
+  Invoices: "الفواتير",
+  "Customer balances": "أرصدة العملاء",
+  "Products & prices": "الأصناف والأسعار",
+  "New order": "طلب جديد",
+  Order: "الطلب",
+  Customer: "العميل",
+  Products: "الأصناف",
+  Total: "الإجمالي",
+  "No orders yet.": "لا توجد طلبات بعد.",
+  "Waiting for invoice": "في انتظار الفاتورة",
+  Invoiced: "تمت فوترته",
+  Note: "ملاحظة",
+  "Choose a product": "اختر الصنف",
+  "Discount %": "الخصم %",
+  "Remove line": "حذف السطر",
+  "Add another product": "إضافة صنف آخر",
+  "Total with tax": "الإجمالي شامل الضريبة",
+  "Send order": "إرسال الطلب",
+  "Order sent.": "تم إرسال الطلب.",
+  "Order cancelled.": "تم إلغاء الطلب.",
+  "Cancel order": "إلغاء الطلب",
+  "Create invoice": "إنشاء فاتورة",
+  "Issue invoice": "إصدار الفاتورة",
+  "Take stock from": "الصرف من مخزن",
+  "Choose a warehouse": "اختر المخزن",
+  "Payment due": "تاريخ الاستحقاق",
+  "Invoice issued and stock deducted.": "تم إصدار الفاتورة وخصم المخزون.",
+  "Left to pay": "المتبقي",
+  Due: "الاستحقاق",
+  "No invoices yet.": "لا توجد فواتير بعد.",
+  Voided: "ملغاة",
+  Paid: "مدفوع",
+  Late: "متأخرة",
+  Collect: "تحصيل",
+  Open: "فتح",
+  "Payment method": "طريقة الدفع",
+  Cash: "نقدي",
+  Cheque: "شيك",
+  "Bank transfer": "تحويل بنكي",
+  "Receipt or cheque number": "رقم الإيصال أو الشيك",
+  "Save payment": "حفظ التحصيل",
+  "Payment recorded.": "تم تسجيل التحصيل.",
+  "Open invoices": "فواتير مفتوحة",
+  "Late amount": "المبلغ المتأخر",
+  "No customer owes anything.": "لا توجد مبالغ مستحقة على العملاء.",
+  "Product code": "كود الصنف",
+  "Unit price": "سعر الوحدة",
+  "Tax %": "الضريبة %",
+  Tax: "الضريبة",
+  "Add product": "إضافة صنف",
+  "Product added.": "تمت إضافة الصنف.",
+  "Product updated.": "تم تحديث الصنف.",
+  "Use the same product name in Warehouse Inventory, so invoices can deduct its stock.":
+    "استخدم نفس اسم الصنف في مخزون المستودعات حتى تخصم الفواتير رصيده.",
+  Code: "الكود",
+  "No products yet.": "لا توجد أصناف بعد.",
+  "On sale": "متاح للبيع",
+  Stopped: "موقوف",
+  "Change price": "تغيير السعر",
+  "Stop selling": "إيقاف البيع",
+  "Sell again": "إعادة للبيع",
+  "Loading\u2026": "جارٍ التحميل…",
+  "Invoice not found": "الفاتورة غير موجودة",
+  Confirm: "تأكيد",
+  "Correction recorded.": "تم تسجيل التصحيح.",
+  "Print invoice": "طباعة الفاتورة",
+  "Back to sales": "العودة للمبيعات",
+  "Void invoice": "إلغاء الفاتورة",
+  Date: "التاريخ",
+  Net: "الصافي",
+  "Batches supplied": "التشغيلات المصروفة",
+  Payments: "التحصيلات",
+  Reversal: "عكس تحصيل",
+  "Reverse payment": "عكس التحصيل",
+  "Choose an active account": "اختر عميلاً نشطاً",
+  "Choose an active product": "اختر صنفاً متاحاً",
+  "Choose an active warehouse": "اختر مخزناً نشطاً",
+  "A product with this code or name already exists":
+    "يوجد صنف بنفس الكود أو الاسم",
+  "Only an order that is not invoiced can be cancelled":
+    "لا يمكن إلغاء طلب صدرت له فاتورة",
+  "Only a submitted order can be invoiced": "لا يمكن فوترة هذا الطلب",
+  "The amount is more than what is left on the invoice":
+    "المبلغ أكبر من المتبقي في الفاتورة",
+  "Reverse the invoice's payments before voiding it":
+    "اعكس تحصيلات الفاتورة قبل إلغائها",
+  "The invoice is already voided": "الفاتورة ملغاة بالفعل",
+  "The invoice is voided": "الفاتورة ملغاة",
+  "This payment is already reversed": "تم عكس هذا التحصيل من قبل",
+  "Plan visits": "تخطيط الزيارات",
+  "Choose a representative": "اختر المندوب",
+  "Doctor or account": "الطبيب أو العميل",
+  "Choose an account": "اختر العميل",
+  "Visit date and time": "تاريخ ووقت الزيارة",
+  Priority: "الأولوية",
+  Critical: "حرجة",
+  High: "عالية",
+  Normal: "عادية",
+  Low: "منخفضة",
+  "Objective of the visit": "هدف الزيارة",
+  "Add visit": "إضافة زيارة",
+  "Visit added to the representative's plan.":
+    "أُضيفت الزيارة إلى خطة المندوب.",
+  "Add a representative in Employee Directory first.":
+    "أضف مندوباً من دليل الموظفين أولاً.",
+  "No visits planned yet.": "لا توجد زيارات مخططة بعد.",
+  Planned: "مخططة",
+  Completed: "تمت",
+  Cancelled: "ملغاة",
+  Rescheduled: "أُعيدت جدولتها",
+  "Cancel visit": "إلغاء الزيارة",
+  "Choose an active representative from your company":
+    "اختر مندوباً نشطاً من شركتك",
+  "Only a visit that is still planned can be cancelled":
+    "يمكن إلغاء الزيارة المخططة فقط",
+  "Add employee": "إضافة موظف",
+  "Create employee": "إنشاء حساب الموظف",
+  "Full name": "الاسم بالكامل",
+  "Work email": "بريد العمل",
+  "Hire date": "تاريخ التعيين",
+  "First password (14 characters or more)":
+    "كلمة المرور الأولى (14 حرفاً على الأقل)",
+  "Medical representative": "مندوب طبي",
+  Manager: "مدير",
+  HR: "الموارد البشرية",
+  Executive: "إدارة تنفيذية",
+  Administrator: "مسؤول النظام",
+  "Employee account created. Give them the email, password and tenant slug to sign in.":
+    "تم إنشاء حساب الموظف. أعطه البريد وكلمة المرور ومعرّف العميل ليسجّل الدخول.",
+  "An employee with this email already exists.":
+    "يوجد موظف مسجّل بهذا البريد بالفعل.",
+  "Only an administrator can manage administrator accounts.":
+    "مسؤول النظام فقط يمكنه إدارة حسابات المسؤولين.",
+  "Reset password": "إعادة تعيين كلمة المرور",
+  "Password reset.": "تمت إعادة تعيين كلمة المرور.",
+  Save: "حفظ",
+  "Use Add employee to create the first account.":
+    "استخدم «إضافة موظف» لإنشاء أول حساب.",
+  "Change your password": "تغيير كلمة المرور",
+  "New password (14 characters or more)":
+    "كلمة المرور الجديدة (14 حرفاً على الأقل)",
+  "Repeat the new password": "تكرار كلمة المرور الجديدة",
+  "Change password": "تغيير كلمة المرور",
+  "Your password was changed.": "تم تغيير كلمة المرور.",
+  "The new passwords do not match.": "كلمتا المرور الجديدتان غير متطابقتين.",
+  "The current password is incorrect.": "كلمة المرور الحالية غير صحيحة.",
   "Compliance control plane": "منصة التحكم بالامتثال",
   "Self-hosted by design": "مصمم للاستضافة الذاتية",
   "Trusted operations, engineered for proof.": "عمليات موثوقة مصممة لإثباتها.",
@@ -746,7 +1070,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem("pharmaflow-language") === "ar" ? "ar" : "en"
   );
-  const originals = useRef(new WeakMap<Text, string>());
+  // What each node said before translation, and what this provider last wrote
+  // there. Any other text was written by React, so it is the new original.
+  const seen = useRef(
+    new WeakMap<Node, { original: string; written: string }>()
+  );
   const auth = trpc.auth.me.useQuery();
   const terminology = trpc.terminology.list.useQuery(undefined, {
     enabled: Boolean(auth.data),
@@ -772,6 +1100,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("pharmaflow-language", language);
   }, [language]);
   useEffect(() => {
+    const translate = (node: Node, current: string) => {
+      const last = seen.current.get(node);
+      const original = last?.written === current ? last.original : current;
+      const written = original.trim() ? resolve(original) : original;
+      seen.current.set(node, { original, written });
+      return written;
+    };
     const translateTree = () => {
       const walker = document.createTreeWalker(
         document.body,
@@ -786,10 +1121,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           parent.closest("[data-i18n-dynamic]")
         )
           continue;
-        const original = originals.current.get(node) ?? node.textContent ?? "";
-        if (!original.trim()) continue;
-        if (!originals.current.has(node)) originals.current.set(node, original);
-        const translated = resolve(original);
+        const translated = translate(node, node.textContent ?? "");
         if (node.textContent !== translated) node.textContent = translated;
       }
       document
@@ -797,10 +1129,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           HTMLInputElement | HTMLTextAreaElement
         >("input[placeholder], textarea[placeholder]")
         .forEach(element => {
-          const original =
-            element.dataset.pharmaflowPlaceholder ?? element.placeholder;
-          element.dataset.pharmaflowPlaceholder = original;
-          element.placeholder = resolve(original);
+          element.placeholder = translate(element, element.placeholder);
         });
     };
     translateTree();
@@ -811,7 +1140,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       characterData: true,
     });
     return () => observer.disconnect();
-  }, [language]);
+  }, [language, termOverrides]);
   return (
     <LanguageContext.Provider
       value={{

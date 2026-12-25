@@ -49,8 +49,19 @@ export const hrRouter = router({
       const scope = resolveTenantScope(ctx.user!);
       const db = await getDb();
       if (!db) return [];
+      // Explicit columns keep password hashes out of the response.
       return db
-        .select()
+        .select({
+          id: users.id,
+          name: users.name,
+          email: users.email,
+          role: users.role,
+          department: users.department,
+          territory: users.territory,
+          hireDate: users.hireDate,
+          status: users.status,
+          createdAt: users.createdAt,
+        })
         .from(users)
         .where(eq(users.tenantId, scope.tenantId))
         .orderBy(desc(users.createdAt))
@@ -77,6 +88,10 @@ export const hrRouter = router({
           )
           .limit(1);
         if (!employee) throw new Error("Employee not found in active tenant");
+        if (employee.role === "admin" && scope.role !== "admin")
+          throw new Error(
+            "Only an administrator can manage administrator accounts."
+          );
         const changes = {
           ...(input.department !== undefined
             ? { department: input.department }

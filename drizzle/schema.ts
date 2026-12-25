@@ -3175,6 +3175,237 @@ export const webhookDeliveryLogs = mysqlTable(
   ]
 );
 
+const restrict = { onDelete: "restrict", onUpdate: "restrict" } as const;
+const tenantRef = () =>
+  varchar("tenantId", { length: 36 })
+    .notNull()
+    .references(() => tenants.id, restrict);
+const createdByRef = () =>
+  int("createdBy")
+    .notNull()
+    .references(() => users.id, restrict);
+const money = (name: string) => decimal(name, { precision: 14, scale: 2 });
+
+export const products = mysqlTable(
+  "products",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    code: varchar("code", { length: 64 }).notNull(),
+    /** Matches inventoryStockLedger.productName, so it cannot change once created. */
+    name: varchar("name", { length: 255 }).notNull(),
+    unitPrice: money("unitPrice").notNull(),
+    taxRate: decimal("taxRate", { precision: 5, scale: 2 }).notNull(),
+    status: mysqlEnum("status", ["active", "archived"])
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("products_tenant_code_unique").on(table.tenantId, table.code),
+    uniqueIndex("products_tenant_name_unique").on(table.tenantId, table.name),
+  ]
+);
+
+export const salesOrders = mysqlTable(
+  "salesOrders",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    orderNumber: int("orderNumber").notNull(),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    status: mysqlEnum("status", ["submitted", "invoiced", "cancelled"])
+      .notNull()
+      .default("submitted"),
+    note: text("note"),
+    netTotal: money("netTotal").notNull(),
+    taxTotal: money("taxTotal").notNull(),
+    total: money("total").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("sales_orders_tenant_number_unique").on(
+      table.tenantId,
+      table.orderNumber
+    ),
+    index("sales_orders_tenant_creator_idx").on(
+      table.tenantId,
+      table.createdBy,
+      table.createdAt
+    ),
+  ]
+);
+
+/** Prices are copied from the product, so later price changes never alter an order. */
+export const salesOrderLines = mysqlTable(
+  "salesOrderLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    orderId: varchar("orderId", { length: 36 })
+      .notNull()
+      .references(() => salesOrders.id, restrict),
+    productId: varchar("productId", { length: 36 })
+      .notNull()
+      .references(() => products.id, restrict),
+    productName: varchar("productName", { length: 255 }).notNull(),
+    quantity: int("quantity").notNull(),
+    unitPrice: money("unitPrice").notNull(),
+    discountPercent: decimal("discountPercent", {
+      precision: 5,
+      scale: 2,
+    }).notNull(),
+    taxRate: decimal("taxRate", { precision: 5, scale: 2 }).notNull(),
+    netAmount: money("netAmount").notNull(),
+    taxAmount: money("taxAmount").notNull(),
+  },
+  table => [
+    index("sales_order_lines_tenant_order_idx").on(
+      table.tenantId,
+      table.orderId
+    ),
+  ]
+);
+
+export const salesInvoices = mysqlTable(
+  "salesInvoices",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    invoiceNumber: int("invoiceNumber").notNull(),
+    orderId: varchar("orderId", { length: 36 })
+      .notNull()
+      .references(() => salesOrders.id, restrict),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    siteId: varchar("siteId", { length: 36 })
+      .notNull()
+      .references(() => inventorySites.id, restrict),
+    dueDate: date("dueDate", { mode: "string" }).notNull(),
+    netTotal: money("netTotal").notNull(),
+    taxTotal: money("taxTotal").notNull(),
+    total: money("total").notNull(),
+    status: mysqlEnum("status", ["issued", "voided"])
+      .notNull()
+      .default("issued"),
+    voidReason: text("voidReason"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("sales_invoices_tenant_number_unique").on(
+      table.tenantId,
+      table.invoiceNumber
+    ),
+    uniqueIndex("sales_invoices_order_unique").on(table.orderId),
+    index("sales_invoices_tenant_account_idx").on(
+      table.tenantId,
+      table.accountId
+    ),
+  ]
+);
+
+/** A credit note for goods a customer sent back from one invoice. */
+export const salesReturns = mysqlTable(
+  "salesReturns",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    returnNumber: int("returnNumber").notNull(),
+    invoiceId: varchar("invoiceId", { length: 36 })
+      .notNull()
+      .references(() => salesInvoices.id, restrict),
+    reason: text("reason").notNull(),
+    netTotal: money("netTotal").notNull(),
+    taxTotal: money("taxTotal").notNull(),
+    total: money("total").notNull(),
+    status: mysqlEnum("status", ["issued", "voided"])
+      .notNull()
+      .default("issued"),
+    voidReason: text("voidReason"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("sales_returns_tenant_number_unique").on(
+      table.tenantId,
+      table.returnNumber
+    ),
+    index("sales_returns_tenant_invoice_idx").on(
+      table.tenantId,
+      table.invoiceId
+    ),
+  ]
+);
+
+export const salesReturnLines = mysqlTable(
+  "salesReturnLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    returnId: varchar("returnId", { length: 36 })
+      .notNull()
+      .references(() => salesReturns.id, restrict),
+    orderLineId: varchar("orderLineId", { length: 36 })
+      .notNull()
+      .references(() => salesOrderLines.id, restrict),
+    productName: varchar("productName", { length: 255 }).notNull(),
+    lotNumber: varchar("lotNumber", { length: 128 }),
+    expiryDate: date("expiryDate"),
+    quantity: int("quantity").notNull(),
+    /** Only sellable goods go back into stock. */
+    condition: mysqlEnum("condition", ["sellable", "damaged"]).notNull(),
+    netAmount: money("netAmount").notNull(),
+    taxAmount: money("taxAmount").notNull(),
+  },
+  table => [
+    index("sales_return_lines_tenant_return_idx").on(
+      table.tenantId,
+      table.returnId
+    ),
+  ]
+);
+
+/**
+ * Append-only: a mistake is corrected by a second row with the opposite amount.
+ * A negative row that reverses nothing is money given back to the customer.
+ */
+export const salesPayments = mysqlTable(
+  "salesPayments",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    invoiceId: varchar("invoiceId", { length: 36 })
+      .notNull()
+      .references(() => salesInvoices.id, restrict),
+    amount: money("amount").notNull(),
+    method: mysqlEnum("method", [
+      "cash",
+      "cheque",
+      "bank_transfer",
+      "other",
+    ]).notNull(),
+    reference: varchar("reference", { length: 160 }),
+    reversesPaymentId: varchar("reversesPaymentId", { length: 36 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("sales_payments_tenant_invoice_idx").on(
+      table.tenantId,
+      table.invoiceId
+    ),
+    uniqueIndex("sales_payments_reverses_unique").on(table.reversesPaymentId),
+  ]
+);
+
 export type Tenant = typeof tenants.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;

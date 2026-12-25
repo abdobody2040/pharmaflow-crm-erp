@@ -61,7 +61,7 @@ docker compose version
 يتطلب هذا المسار MySQL متاحاً ومتغيرات بيئة مصدّرة في جلسة الطرفية. يمكن استخدام MySQL محلي أو قاعدة مخصصة للتطوير؛ لا تستخدم قاعدة إنتاجية لأوامر التطوير أو الاختبارات.
 
 ```bash
-export DATABASE_URL='mysql://pharmaflow_app:CHANGE_ME@127.0.0.1:3306/pharmaflow'
+export DATABASE_URL='mysql://pharmaflow_app:CHANGE_ME@127.0.0.1:3306/pharmaflow?allowPublicKeyRetrieval=true'
 export JWT_SECRET='استبدل_هذه_القيمة_بسلسلة_عشوائية_لا_تقل_عن_32_حرفاً'
 export APP_URL='http://localhost:3000'
 export OSRM_BASE_URL='http://127.0.0.1:5000'
@@ -92,6 +92,18 @@ pnpm test:e2e
 > لا تشغّل `drizzle-kit generate` أو `drizzle-kit migrate` على قاعدة تشغيلية قبل مراجعة ملف SQL الناتج، وأخذ نسخة احتياطية، وتوثيق تغيير الإصدار.
 
 ## 4. النشر الذاتي باستخدام Docker Compose
+
+### 4.0 التثبيت بأمر واحد (الطريقة الموصى بها)
+
+على سيرفر عليه Docker Compose 2.24 أو أحدث، ووجّه سجل DNS للنطاق إلى عنوان السيرفر وافتح المنفذين 80 و443، ثم نفّذ من مجلد المشروع:
+
+```bash
+deploy/setup.sh crm.example.com you@example.com
+```
+
+ينشئ الأمر `.env` بأسرار عشوائية، ويشغّل MySQL والتطبيق وNginx، ويفعّل HTTPS تلقائياً عبر Caddy، ويطبّق migrations، ثم ينشئ أول حساب `super_admin` بكلمة المرور التي تكتبها. يمكن تشغيله مرة أخرى بأمان: لا يغيّر `.env` أو الحساب الموجود. احفظ قيمة `BACKUP_PASSPHRASE` خارج السيرفر، ثم انتقل إلى القسم 6.2.
+
+الأقسام 4.1 إلى 4.3 و6.1 تشرح الخطوات اليدوية نفسها.
 
 ### 4.1 تجهيز ملف البيئة
 
@@ -392,14 +404,18 @@ docker compose ps
 
 ### 9.2 النسخ الاحتياطي والاستعادة
 
-احتفظ بنسخ MySQL مشفرة خارج الـ VPS واختبر الاستعادة دورياً في بيئة منفصلة. مثال تصدير يدوي؛ عدّل الاسم والوجهة وفق سياسة العميل:
-
 ```bash
-mkdir -p backups
-docker compose exec -T mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" \
-  --single-transaction --routines --triggers "$MYSQL_DATABASE"' \
-  > "backups/pharmaflow-$(date -u +%Y%m%dT%H%M%SZ).sql"
+deploy/backup.sh        # نسخة مشفّرة داخل backups/
+deploy/check-backup.sh  # يستعيد آخر نسخة في MySQL مؤقت ويتحقق منها دون لمس القاعدة الحية
 ```
+
+للتشغيل اليومي أضف إلى `crontab -e`:
+
+```cron
+0 2 * * * /path/to/pharmaflow-crm-erp/deploy/backup.sh
+```
+
+انقل النسخ إلى مكان خارج السيرفر، واحفظ `BACKUP_PASSPHRASE` منفصلة عنها؛ لا يمكن فتح النسخ بدونها. لا يحذف السكربت النسخ القديمة، فراقب مساحة القرص واحذفها وفق سياسة الاحتفاظ لديك.
 
 لا تنفذ استعادة على قاعدة إنتاجية حية. اختبر الاستعادة على قاعدة منفصلة ووثق الوقت والنتيجة ونسخة image واسم المشغل. هذا الدليل لا يدعي تنفيذ drill فعلياً.
 

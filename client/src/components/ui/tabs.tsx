@@ -1,14 +1,18 @@
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 
 function Tabs({
   className,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  const { language } = useLanguage();
   return (
     <TabsPrimitive.Root
+      // Without this, Radix lays its content out left to right in Arabic.
+      dir={language === "ar" ? "rtl" : "ltr"}
       data-slot="tabs"
       className={cn("flex flex-col gap-2", className)}
       {...props}
