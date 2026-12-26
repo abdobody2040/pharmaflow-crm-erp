@@ -44,7 +44,7 @@ export default function CompanyCurrencyCard() {
         <h2 className="text-base font-medium">{tr("Company currency")}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {tr(
-            "New expenses, purchase orders and fuel records use this currency. Amounts already recorded keep the currency they were entered in and are not converted."
+            "New orders, invoices, expenses, purchase orders and fuel records use this currency. Amounts already recorded are not converted. After a change, set each product's price again before selling it."
           )}
         </p>
       </div>

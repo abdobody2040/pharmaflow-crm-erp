@@ -79,7 +79,7 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
   await returnGoods("2", "sellable");
   await returnGoods("1", "damaged");
   await expect(page.getByText("Owed to the customer")).toBeVisible();
-  await expect(page.getByText("342.00", { exact: true })).toBeVisible();
+  await expect(page.getByText("EGP 342.00", { exact: true })).toBeVisible();
   expect(await stock()).toBe(7);
 
   const lines = (
@@ -109,7 +109,7 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
   await page.goto("/sales");
   await page.getByRole("tab", { name: "Invoices" }).click();
   const row = page.getByRole("row", { name: /El Nour Pharmacy/ });
-  await expect(row).toContainText("Owed to the customer 342.00");
+  await expect(row).toContainText("Owed to the customer EGP 342.00");
   await row.getByRole("button", { name: "Refund" }).click();
   await row.getByRole("button", { name: "Save refund" }).click();
   await expect(row).toContainText("Paid");
@@ -133,12 +133,12 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText(/Credit note #1 .* Cancelled/)).toBeVisible();
   // 570 invoiced, 114 still returned, 228 kept after the refund.
-  await expect(page.getByText("228.00", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("EGP 228.00", { exact: true })).toHaveCount(2);
   expect(await stock()).toBe(5);
 
   await page.getByRole("link", { name: "Open" }).last().click();
   await expect(
     page.getByRole("heading", { name: "Credit note #2" })
   ).toBeVisible();
-  await expect(page.getByText("Total with tax: 114.00")).toBeVisible();
+  await expect(page.getByText("Total with tax: EGP 114.00")).toBeVisible();
 });

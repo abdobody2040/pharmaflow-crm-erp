@@ -25,6 +25,7 @@ import {
   returnCredit,
   toCents,
 } from "../services/sales";
+import { companyCurrency } from "../services/currency";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
@@ -205,6 +206,7 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const productId = randomUUID();
+        const currency = await companyCurrency(scope.tenantId);
         await inCompanyLock(scope.tenantId, async tx => {
           const [existing] = await tx
             .select({ id: products.id })
@@ -227,6 +229,7 @@ export const salesRouter = router({
             code: input.code,
             name: input.name,
             unitPrice: input.unitPrice.toFixed(2),
+            currency,
             taxRate: input.taxRate.toFixed(2),
             createdBy: scope.userId,
           });
@@ -236,7 +239,7 @@ export const salesRouter = router({
           "product",
           productId,
           "product.created",
-          input,
+          { ...input, currency },
           "Product created"
         );
         return { id: productId };
@@ -245,7 +248,8 @@ export const salesRouter = router({
       .input(
         z.object({
           id,
-          unitPrice: price,
+          /** Left out when only the tax or status changes, so the price keeps its currency. */
+          unitPrice: price.optional(),
           taxRate: percent,
           status: z.enum(["active", "archived"]),
         })
@@ -253,10 +257,17 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const db = await database();
+        const newPrice =
+          input.unitPrice === undefined
+            ? {}
+            : {
+                unitPrice: input.unitPrice.toFixed(2),
+                currency: await companyCurrency(scope.tenantId),
+              };
         const [result] = await db
           .update(products)
           .set({
-            unitPrice: input.unitPrice.toFixed(2),
+            ...newPrice,
             taxRate: input.taxRate.toFixed(2),
             status: input.status,
           })
@@ -272,7 +283,7 @@ export const salesRouter = router({
           "product",
           input.id,
           "product.updated",
-          input,
+          { ...input, ...newPrice },
           "Product price, tax or status changed",
           "status_change"
         );
@@ -293,6 +304,7 @@ export const salesRouter = router({
           status: salesOrders.status,
           note: salesOrders.note,
           total: salesOrders.total,
+          currency: salesOrders.currency,
           createdAt: salesOrders.createdAt,
         })
         .from(salesOrders)
@@ -351,6 +363,7 @@ export const salesRouter = router({
               id: salesOrders.id,
               orderNumber: salesOrders.orderNumber,
               total: salesOrders.total,
+              currency: salesOrders.currency,
             })
             .from(salesOrders)
             .where(
@@ -387,6 +400,14 @@ export const salesRouter = router({
                 )
               )
             );
+          const [{ currency }] = await tx
+            .select({ currency: tenants.currency })
+            .from(tenants)
+            .where(eq(tenants.id, scope.tenantId));
+          if (catalogue.some(product => product.currency !== currency))
+            throw fail(
+              "A product's price is in another currency. A manager must set its price again first."
+            );
           let net = 0;
           let tax = 0;
           const lines = input.lines.map(line => {
@@ -422,6 +443,7 @@ export const salesRouter = router({
             orderNumber,
             accountId: input.accountId,
             note: input.note || null,
+            currency,
             netTotal: fromCents(net),
             taxTotal: fromCents(tax),
             total: fromCents(net + tax),
@@ -429,7 +451,12 @@ export const salesRouter = router({
             requestId: input.requestId,
           });
           await tx.insert(salesOrderLines).values(lines);
-          return { id: orderId, orderNumber, total: fromCents(net + tax) };
+          return {
+            id: orderId,
+            orderNumber,
+            total: fromCents(net + tax),
+            currency,
+          };
         });
         if (created.id !== orderId) return created;
         await audit(
@@ -486,6 +513,7 @@ export const salesRouter = router({
           accountName: accounts.name,
           dueDate: salesInvoices.dueDate,
           total: salesInvoices.total,
+          currency: salesInvoices.currency,
           status: salesInvoices.status,
           createdAt: salesInvoices.createdAt,
           paid: sql<string>`COALESCE((SELECT SUM(p.amount) FROM salesPayments p WHERE p.invoiceId = ${salesInvoices.id}), 0)`,
@@ -689,6 +717,7 @@ export const salesRouter = router({
             accountId: order.accountId,
             siteId: site.id,
             dueDate: input.dueDate,
+            currency: order.currency,
             netTotal: order.netTotal,
             taxTotal: order.taxTotal,
             total: order.total,
@@ -699,7 +728,12 @@ export const salesRouter = router({
             .update(salesOrders)
             .set({ status: "invoiced" })
             .where(eq(salesOrders.id, order.id));
-          return { id: invoiceId, invoiceNumber, total: order.total };
+          return {
+            id: invoiceId,
+            invoiceNumber,
+            total: order.total,
+            currency: order.currency,
+          };
         });
         await audit(
           scope,

@@ -460,10 +460,12 @@ export const arabicScreens: Record<string, string> = {
   "Company currency": "عملة الشركة",
   Currency: "العملة",
   currency: "العملة",
-  "New expenses, purchase orders and fuel records use this currency. Amounts already recorded keep the currency they were entered in and are not converted.":
-    "تُسجل المصروفات وأوامر الشراء وسجلات الوقود الجديدة بهذه العملة. المبالغ المسجلة من قبل تبقى بعملتها ولا تُحوَّل.",
+  "New orders, invoices, expenses, purchase orders and fuel records use this currency. Amounts already recorded are not converted. After a change, set each product's price again before selling it.":
+    "تُسجل الطلبات والفواتير والمصروفات وأوامر الشراء وسجلات الوقود الجديدة بهذه العملة. المبالغ المسجلة من قبل لا تُحوَّل. بعد تغيير العملة، حدد سعر كل صنف من جديد قبل بيعه.",
   "Egyptian pound (EGP)": "جنيه مصري (EGP)",
   "US dollar (USD)": "دولار أمريكي (USD)",
+  "A product's price is in another currency. A manager must set its price again first.":
+    "سعر أحد الأصناف بعملة أخرى. يجب أن يحدد المدير سعره من جديد أولاً.",
   "Save currency": "حفظ العملة",
   "The company currency was saved.": "تم حفظ عملة الشركة.",
   delivered: "تم التسليم",

@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatDate, formatMoney, formatNumber } from "@/lib/locale";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 import { AccessDenied } from "./Tenants";
 
@@ -113,6 +113,7 @@ function NewOrder({ onDone }: { onDone: () => void }) {
   const refresh = useSalesRefresh();
   const accounts = trpc.crm.accounts.list.useQuery();
   const products = trpc.sales.products.list.useQuery();
+  const currency = trpc.company.settings.useQuery().data?.currency;
   const [accountId, setAccountId] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState([newLine()]);
@@ -211,7 +212,8 @@ function NewOrder({ onDone }: { onDone: () => void }) {
                       value={product.id}
                       data-i18n-dynamic="true"
                     >
-                      {product.name} ({formatMoney(product.unitPrice)})
+                      {product.name} (
+                      {formatCurrency(product.unitPrice, product.currency)})
                     </option>
                   ))}
                 </select>
@@ -266,7 +268,8 @@ function NewOrder({ onDone }: { onDone: () => void }) {
               {tr("Add another product")}
             </Button>
             <p className="font-medium">
-              {tr("Total with tax")}: {formatMoney(total)}
+              {tr("Total with tax")}:{" "}
+              {currency && formatCurrency(total, currency)}
             </p>
             <div className="flex gap-2">
               <Button disabled={create.isPending}>{tr("Send order")}</Button>
@@ -397,7 +400,7 @@ function Orders({ role }: { role: string }) {
               )}
             </td>
             <td className="px-4 py-3 font-medium">
-              {formatMoney(order.total)}
+              {formatCurrency(order.total, order.currency)}
             </td>
             <td className="px-4 py-3">{tr(orderStatuses[order.status])}</td>
             <td className="px-4 py-3">
@@ -547,14 +550,16 @@ function Invoices({ role }: { role: string }) {
             <td className="px-4 py-3">
               <Name>{invoice.accountName}</Name>
             </td>
-            <td className="px-4 py-3">{formatMoney(invoice.total)}</td>
+            <td className="px-4 py-3">
+              {formatCurrency(invoice.total, invoice.currency)}
+            </td>
             <td className="px-4 py-3 font-medium">
               {invoice.status === "voided"
                 ? tr("Voided")
                 : open
-                  ? formatMoney(invoice.outstanding)
+                  ? formatCurrency(invoice.outstanding, invoice.currency)
                   : credit > 0
-                    ? `${tr("Owed to the customer")} ${formatMoney(credit)}`
+                    ? `${tr("Owed to the customer")} ${formatCurrency(credit, invoice.currency)}`
                     : tr("Paid")}
             </td>
             <td
@@ -605,13 +610,23 @@ function Balances() {
   const today = isoDay(0);
   const customers = new Map<
     string,
-    { name: string; owed: number; late: number; credit: number; count: number }
+    {
+      name: string;
+      currency: string;
+      owed: number;
+      late: number;
+      credit: number;
+      count: number;
+    }
   >();
   for (const invoice of invoices.data ?? []) {
     const owed = Number(invoice.outstanding);
     if (!owed) continue;
-    const row = customers.get(invoice.accountId) ?? {
+    // Different currencies are never added together, so each has its own row.
+    const key = `${invoice.accountId}:${invoice.currency}`;
+    const row = customers.get(key) ?? {
       name: invoice.accountName,
+      currency: invoice.currency,
       owed: 0,
       late: 0,
       credit: 0,
@@ -622,7 +637,7 @@ function Balances() {
       row.count += 1;
       if (invoice.dueDate < today) row.late += owed;
     } else row.credit -= owed;
-    customers.set(invoice.accountId, row);
+    customers.set(key, row);
   }
   const rows = Array.from(customers.entries()).sort(
     (a, b) => b[1].owed - a[1].owed
@@ -638,17 +653,21 @@ function Balances() {
       ]}
       empty={!!invoices.data && !rows.length && "No customer owes anything."}
     >
-      {rows.map(([accountId, row]) => (
-        <tr key={accountId}>
+      {rows.map(([key, row]) => (
+        <tr key={key}>
           <td className="px-4 py-3 font-medium">
             <Name>{row.name}</Name>
           </td>
           <td className="px-4 py-3">{formatNumber(row.count)}</td>
-          <td className="px-4 py-3 font-medium">{formatMoney(row.owed)}</td>
-          <td className={`px-4 py-3 ${row.late ? "text-destructive" : ""}`}>
-            {formatMoney(row.late)}
+          <td className="px-4 py-3 font-medium">
+            {formatCurrency(row.owed, row.currency)}
           </td>
-          <td className="px-4 py-3">{formatMoney(row.credit)}</td>
+          <td className={`px-4 py-3 ${row.late ? "text-destructive" : ""}`}>
+            {formatCurrency(row.late, row.currency)}
+          </td>
+          <td className="px-4 py-3">
+            {formatCurrency(row.credit, row.currency)}
+          </td>
         </tr>
       ))}
     </DataTable>
@@ -661,6 +680,7 @@ function Products({ role }: { role: string }) {
   const { tr } = useLanguage();
   const refresh = useSalesRefresh();
   const products = trpc.sales.products.list.useQuery();
+  const currency = trpc.company.settings.useQuery().data?.currency;
   const [form, setForm] = useState(emptyProduct);
   const [editing, setEditing] = useState<{
     id: string;
@@ -721,6 +741,7 @@ function Products({ role }: { role: string }) {
                   type="number"
                   min="0"
                   step="0.01"
+                  placeholder={currency}
                   value={form.unitPrice}
                   onChange={set("unitPrice")}
                 />
@@ -755,7 +776,7 @@ function Products({ role }: { role: string }) {
           const save = (patch: { status?: "active" | "archived" }) =>
             update.mutate({
               id: product.id,
-              unitPrice: Number(edit?.unitPrice ?? product.unitPrice),
+              unitPrice: edit ? Number(edit.unitPrice) : undefined,
               taxRate: Number(edit?.taxRate ?? product.taxRate),
               status: patch.status ?? product.status,
             });
@@ -769,18 +790,21 @@ function Products({ role }: { role: string }) {
               </td>
               <td className="px-4 py-3">
                 {edit ? (
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    aria-label={tr("Unit price")}
-                    value={edit.unitPrice}
-                    onChange={event =>
-                      setEditing({ ...edit, unitPrice: event.target.value })
-                    }
-                  />
+                  <span className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      aria-label={tr("Unit price")}
+                      value={edit.unitPrice}
+                      onChange={event =>
+                        setEditing({ ...edit, unitPrice: event.target.value })
+                      }
+                    />
+                    {currency}
+                  </span>
                 ) : (
-                  formatMoney(product.unitPrice)
+                  formatCurrency(product.unitPrice, product.currency)
                 )}
               </td>
               <td className="px-4 py-3">

@@ -22,7 +22,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatDate, formatMoney, formatNumber } from "@/lib/locale";
+import {
+  formatCurrency,
+  formatDate,
+  formatMoney,
+  formatNumber,
+} from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 
 const managers = ["admin", "manager"];
@@ -349,7 +354,7 @@ function FuelLog() {
               · {formatNumber(item.liters)} {tr("L")} ·{" "}
               {formatNumber(item.odometerKm)} {tr("km")}
             </span>
-            <b>{formatMoney(item.totalCost)}</b>
+            <b>{formatCurrency(item.totalCost, item.currency)}</b>
           </Record>
         )}
       </Records>
