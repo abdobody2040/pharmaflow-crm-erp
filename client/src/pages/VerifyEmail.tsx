@@ -21,9 +21,7 @@ export default function VerifyEmailPage() {
       <h2 className="text-xl font-bold">{tr("Confirm your email")}</h2>
       <Button
         disabled={verify.isPending}
-        onClick={() =>
-          verify.mutate({ token: window.location.hash.slice(1) })
-        }
+        onClick={() => verify.mutate({ token: window.location.hash.slice(1) })}
         className="bg-[#147d66] hover:bg-[#0f6956] md:w-fit"
       >
         {tr("Confirm this email")}
