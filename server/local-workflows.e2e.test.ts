@@ -134,14 +134,13 @@ describe("local workflow end-to-end evidence", () => {
       supplierName: "Approved Supplier",
       orderedQuantity: 24,
       unitCost: 18.5,
-      currency: "USD",
     });
     expect(harness.orders).toHaveLength(1);
     expect(harness.orders[0]).toMatchObject({
       id: order.id,
       requestId: request.id,
       tenantId: "tenant-a",
-      currency: "USD",
+      currency: "EGP",
     });
     expect(persisted.status).toBe("ordered");
     expect(harness.audits.map(event => event.eventType)).toEqual(

@@ -120,7 +120,7 @@ export default function BI() {
           <div className="grid gap-4 md:grid-cols-3">
             {data?.kpis.map(kpi => (
               <Stat
-                key={kpi.label}
+                key={`${kpi.label}${kpi.unit ?? ""}`}
                 label={kpi.label}
                 value={`${kpi.value}${kpi.unit ?? ""}`}
               />

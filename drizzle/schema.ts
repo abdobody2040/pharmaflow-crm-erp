@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
+import { companyCurrencies } from "../shared/currency";
 
 const tenantRecordId = (name: string) =>
   varchar(name, { length: 36 }).$defaultFn(() => randomUUID());
@@ -60,6 +61,7 @@ export const tenants = mysqlTable(
     dataRetentionDays: varchar("dataRetentionDays", { length: 10 })
       .notNull()
       .default("2555"),
+    currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     statusReason: text("statusReason"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

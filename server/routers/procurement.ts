@@ -10,6 +10,7 @@ import {
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope, type TenantScope } from "../security/access";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
+import { companyCurrency } from "../services/currency";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const staff = ["admin", "manager", "rep", "hr", "exec"] as const;
@@ -180,13 +181,13 @@ export const procurementRouter = router({
         supplierName: z.string().trim().min(2).max(255),
         orderedQuantity: quantity,
         unitCost: z.number().nonnegative(),
-        currency: z.string().length(3).toUpperCase().default("EGP"),
         expectedDeliveryDate: z.coerce.date().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
       const orderId = randomUUID();
+      const currency = await companyCurrency(scope.tenantId);
       await inCompanyLock(scope.tenantId, async tx => {
         const request = await requestForTenant(
           tx,
@@ -199,6 +200,7 @@ export const procurementRouter = router({
           id: orderId,
           tenantId: scope.tenantId,
           ...input,
+          currency,
           unitCost: String(input.unitCost),
           expectedDeliveryDate: input.expectedDeliveryDate ?? null,
           createdBy: scope.userId,
@@ -214,7 +216,7 @@ export const procurementRouter = router({
         orderId,
         "procurement.order_issued",
         "create",
-        input,
+        { ...input, currency },
         "Approved procurement request converted to purchase order"
       );
       return { id: orderId };

@@ -1,0 +1,1 @@
+ALTER TABLE `tenants` ADD `currency` enum('EGP','USD') DEFAULT 'EGP' NOT NULL;

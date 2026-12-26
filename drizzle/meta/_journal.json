@@ -183,6 +183,13 @@
       "when": 1798247528550,
       "tag": "0025_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1798303452260,
+      "tag": "0026_company_currency",
+      "breakpoints": true
     }
   ]
 }

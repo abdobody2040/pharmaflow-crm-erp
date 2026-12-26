@@ -16,11 +16,11 @@ describe("daily deterministic anomaly thresholds", () => {
     expect(alerts).toHaveLength(1); expect(alerts[0]).toMatchObject({ anomalyType: "sample_distribution", subjectId: "3" });
   });
   it("flags a category expense above its configured peer-median multiplier", () => {
-    const alerts = detectExpenseOutliers([{ id: "a", employeeUserId: 1, category: "travel", amount: 100 }, { id: "b", employeeUserId: 2, category: "travel", amount: 120 }, { id: "c", employeeUserId: 3, category: "travel", amount: 700 }], 2);
+    const alerts = detectExpenseOutliers([{ id: "a", employeeUserId: 1, category: "travel", currency: "EGP", amount: 100 }, { id: "b", employeeUserId: 2, category: "travel", currency: "EGP", amount: 120 }, { id: "c", employeeUserId: 3, category: "travel", currency: "EGP", amount: 700 }], 2);
     expect(alerts).toHaveLength(1); expect(alerts[0]).toMatchObject({ anomalyType: "expense_outlier", subjectId: "c" });
   });
   it("produces the same dedupe key on repeated evaluation of identical evidence", () => {
-    const evidence = [{ id: "a", employeeUserId: 1, category: "travel", amount: 100 }, { id: "b", employeeUserId: 2, category: "travel", amount: 120 }, { id: "c", employeeUserId: 3, category: "travel", amount: 700 }];
+    const evidence = [{ id: "a", employeeUserId: 1, category: "travel", currency: "EGP", amount: 100 }, { id: "b", employeeUserId: 2, category: "travel", currency: "EGP", amount: 120 }, { id: "c", employeeUserId: 3, category: "travel", currency: "EGP", amount: 700 }];
     expect(detectExpenseOutliers(evidence, 2)[0]?.dedupeKey).toBe(detectExpenseOutliers(evidence, 2)[0]?.dedupeKey);
   });
 });
