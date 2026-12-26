@@ -69,14 +69,14 @@ export function SalesReturnForm({
     <form
       aria-label={tr("Record a return")}
       onSubmit={submit}
-      className="space-y-4 rounded-xl border bg-slate-50 p-5 print:hidden"
+      className="space-y-4 rounded-lg border bg-muted p-5 print:hidden"
     >
       {open.map(line => (
         <fieldset
           key={line.id}
           className="grid items-end gap-3 border-b pb-4 sm:grid-cols-3"
         >
-          <legend className="mb-2 font-bold">
+          <legend className="mb-2 font-medium">
             <span data-i18n-dynamic="true">{line.productName}</span> ·{" "}
             {formatNumber(line.left)} {tr("can be returned")}
           </legend>

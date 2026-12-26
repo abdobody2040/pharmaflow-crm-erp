@@ -31,7 +31,7 @@ export default function ChangePasswordCard() {
     autoComplete: string,
     minLength?: number
   ) => (
-    <label className="grid gap-1.5 text-sm font-semibold text-slate-600">
+    <label className="grid gap-1.5 text-sm font-medium text-secondary-foreground">
       {tr(label)}
       <Input
         required
@@ -49,9 +49,9 @@ export default function ChangePasswordCard() {
   return (
     <form
       onSubmit={submit}
-      className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-7 md:col-span-2 md:grid-cols-3"
+      className="grid gap-4 rounded-xl border border-border bg-card p-5 md:col-span-2 md:grid-cols-3"
     >
-      <h2 className="text-xl font-bold md:col-span-3">
+      <h2 className="text-base font-medium md:col-span-3">
         {tr("Change your password")}
       </h2>
       {field("current", "Current password", "current-password")}
@@ -62,10 +62,7 @@ export default function ChangePasswordCard() {
         14
       )}
       {field("confirm", "Repeat the new password", "new-password", 14)}
-      <Button
-        disabled={change.isPending}
-        className="bg-[#147d66] hover:bg-[#0f6956] md:w-fit"
-      >
+      <Button disabled={change.isPending} className="md:w-fit">
         {tr("Change password")}
       </Button>
     </form>

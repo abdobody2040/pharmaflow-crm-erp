@@ -1,5 +1,5 @@
+import { PageHeader } from "@/components/Page";
 import { FormEvent, useState } from "react";
-import { ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Field } from "@/components/FormField";
@@ -42,7 +42,7 @@ function SignForm({
   };
   return (
     <form onSubmit={submit} className="grid min-w-64 gap-3">
-      <p className="font-semibold">
+      <p className="font-medium">
         {tr(
           own
             ? "I made this visit and confirm that this record is correct."
@@ -57,7 +57,7 @@ function SignForm({
           required
         />
       </Field>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted-foreground">
         {tr("A signature cannot be removed.")}
       </p>
       <div className="flex gap-2">
@@ -90,21 +90,14 @@ export default function VisitRecordsPage() {
   );
   return (
     <section className="space-y-6">
-      <div className="flex gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e9f8f2] text-[#178066]">
-          <ClipboardList className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold">{tr("Visit logs")}</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            {tr(
-              "Recorded visits cannot be edited. The representative signs the visit, then the manager signs that it was reviewed."
-            )}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={tr("Visit logs")}
+        description={tr(
+          "Recorded visits cannot be edited. The representative signs the visit, then the manager signs that it was reviewed."
+        )}
+      />
       {canSign && (
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
             checked={unsignedOnly}
@@ -116,7 +109,7 @@ export default function VisitRecordsPage() {
       <Card>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full min-w-[720px] text-start text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
                 {["Customer", "Representative", "Date", "Signatures", ""].map(
                   (header, index) => (
@@ -133,7 +126,7 @@ export default function VisitRecordsPage() {
                   <td className="max-w-xs px-4 py-3">
                     <Name>
                       <b>{visit.accountName}</b>
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs text-muted-foreground">
                         {visit.objective}
                       </span>
                     </Name>
@@ -154,14 +147,14 @@ export default function VisitRecordsPage() {
                                 : "Reviewed by"
                             )}{" "}
                             <Name>{row.signerName}</Name>
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-xs text-muted-foreground">
                               {formatDateTime(row.signedAt)}
                             </span>
                           </p>
                         ))
                       : tr("Not signed")}
                     {visit.corrected && (
-                      <p className="text-xs text-amber-700">
+                      <p className="text-xs text-warning">
                         {tr("Corrected by a newer record")}
                       </p>
                     )}
@@ -195,7 +188,7 @@ export default function VisitRecordsPage() {
             </tbody>
           </table>
           {visits.data && !shown.length && (
-            <p className="p-10 text-center text-sm text-slate-400">
+            <p className="p-10 text-center text-sm text-muted-foreground">
               {tr(
                 unsignedOnly
                   ? "No visits are waiting for your signature."

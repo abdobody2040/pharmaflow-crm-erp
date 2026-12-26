@@ -18,14 +18,12 @@ export function Section({
   const { tr } = useLanguage();
   return (
     <Card>
-      <CardContent className="px-6">
+      <CardContent>
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-50 p-2 text-[#147d66]">
-            <Icon className="h-5 w-5" />
-          </div>
           <div>
-            <p className="text-xs font-bold text-[#147d66]">{tr(eyebrow)}</p>
-            <h3 className="font-bold text-slate-900">{tr(title)}</h3>
+            <h3 className="text-base font-medium text-foreground">
+              {tr(title)}
+            </h3>
           </div>
         </div>
         {children}
@@ -37,7 +35,7 @@ export function Section({
 export function Empty({ message }: { message: string }) {
   const { tr } = useLanguage();
   return (
-    <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+    <p className="rounded-lg bg-muted p-5 text-sm text-muted-foreground">
       {tr(message)}
     </p>
   );
@@ -62,7 +60,7 @@ export function Records<Items extends readonly unknown[]>({
 }
 
 export const Record = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted p-3 text-sm">
     {children}
   </div>
 );

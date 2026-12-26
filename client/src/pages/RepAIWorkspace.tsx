@@ -1,10 +1,10 @@
+import { PageHeader } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
-import { Bot, Mic, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Mic, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -147,33 +147,14 @@ export default function RepAIWorkspace() {
   };
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-6 text-white sm:p-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.15em] text-[#63e1ba]">
-              Rep intelligence
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-[-.04em]">
-              Call assistant and account priorities
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-              Dictate or type your note, review every AI-filled field, then
-              explicitly record the visit through the normal immutable workflow.
-            </p>
-          </div>
-          <Badge className="h-fit border border-[#5ee1bb]/25 bg-[#173357] px-3 py-2 text-[#b9f4df]">
-            <ShieldCheck className="mr-2 h-4 w-4" />
-            Human review required
-          </Badge>
-        </div>
-      </section>
+      <PageHeader
+        title="Call assistant and account priorities"
+        description="Dictate or type your note, review every AI-filled field, then explicitly record the visit through the normal immutable workflow."
+      />
       <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <Search className="h-5 w-5 text-[#178066]" />
-              <h3 className="font-bold">Select an HCP</h3>
-            </div>
+            <h3 className="text-base font-medium">Select an HCP</h3>
             <Input
               value={query}
               onChange={event => setQuery(event.target.value)}
@@ -185,23 +166,19 @@ export default function RepAIWorkspace() {
                 <button
                   key={item.id}
                   onClick={() => choose({ id: item.id, name: item.name })}
-                  className={`w-full rounded-xl border p-3 text-left ${account?.id === item.id ? "border-[#35a98a] bg-[#effcf6]" : "border-slate-100 hover:bg-slate-50"}`}
+                  className={`w-full rounded-lg border p-3 text-start ${account?.id === item.id ? "border-primary bg-success-soft" : "border-border hover:bg-muted"}`}
                 >
-                  <p className="text-sm font-semibold">{item.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="text-sm font-medium">{item.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {item.accountType} · {item.specialty ?? "General"}
                   </p>
                 </button>
               ))}
             </div>
             <div className="mt-6 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-[#5865cf]" />
-                <h3 className="font-bold">This week’s priorities</h3>
-              </div>
+              <h3 className="text-base font-medium">This week’s priorities</h3>
               <Button
                 size="sm"
-                className="bg-[#5865cf] hover:bg-[#474fa7]"
                 disabled={generatePriorities.isPending}
                 onClick={() => generatePriorities.mutate()}
               >
@@ -212,19 +189,19 @@ export default function RepAIWorkspace() {
               {priorities.data?.slice(0, 4).map(item => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-100 p-3"
+                  className="rounded-lg border border-border p-3"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-xs leading-5 text-slate-600">
+                    <p className="text-xs leading-5 text-secondary-foreground">
                       {item.recommendation}
                     </p>
-                    <Badge className="border-0 bg-[#eef0ff] text-[#5865cf]">
+                    <span className="text-sm font-medium tabular-nums">
                       {item.score}
-                    </Badge>
+                    </span>
                   </div>
                 </div>
               )) ?? (
-                <p className="py-4 text-center text-sm text-slate-400">
+                <p className="py-4 text-center text-sm text-muted-foreground">
                   Refresh priorities to rank current accounts.
                 </p>
               )}
@@ -233,11 +210,8 @@ export default function RepAIWorkspace() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5 text-[#5865cf]" />
-              <h3 className="font-bold">AI call assistant</h3>
-            </div>
-            <p className="mt-2 text-sm text-slate-500">
+            <h3 className="text-base font-medium">AI call assistant</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
               {account
                 ? `Drafting for ${account.name}.`
                 : "Select an HCP before structuring a note."}
@@ -245,7 +219,7 @@ export default function RepAIWorkspace() {
             <textarea
               value={note}
               onChange={event => setNote(event.target.value)}
-              className="mt-4 min-h-32 w-full rounded-xl border border-slate-200 p-3 text-sm"
+              className="mt-4 min-h-32 w-full rounded-lg border border-border p-3 text-sm"
               placeholder="Type freeform discussion notes or start dictation…"
             />
             <div className="mt-3 flex flex-wrap gap-2">
@@ -256,11 +230,11 @@ export default function RepAIWorkspace() {
                 disabled={transcribe.isPending}
                 className={
                   recording
-                    ? "border-red-300 bg-red-50 text-red-700"
-                    : "border-[#bac5fc] text-[#4e59b4]"
+                    ? "border-destructive/25 bg-danger-soft text-destructive"
+                    : undefined
                 }
               >
-                <Mic className="mr-2 h-4 w-4" />
+                <Mic className="h-4 w-4" />
                 {recording
                   ? "Stop dictation"
                   : transcribe.isPending
@@ -272,7 +246,6 @@ export default function RepAIWorkspace() {
                 disabled={
                   !account || note.trim().length < 10 || generate.isPending
                 }
-                className="bg-[#5865cf] hover:bg-[#474fa7]"
                 onClick={() =>
                   account && generate.mutate({ note, accountId: account.id })
                 }
@@ -281,55 +254,55 @@ export default function RepAIWorkspace() {
               </Button>
             </div>
             {draft && (
-              <div className="mt-5 rounded-2xl border border-[#d6dcff] bg-[#f7f8ff] p-4">
+              <div className="mt-5 rounded-lg border bg-muted p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="font-semibold">Reviewable draft</p>
-                  <Badge className="border-0 bg-[#e7ebff] text-[#4e59b4]">
+                  <p className="font-medium">Reviewable draft</p>
+                  <span className="text-sm text-muted-foreground">
                     {draft.confidence}% confidence
-                  </Badge>
+                  </span>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <label className="grid gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Objective
                     <textarea
                       value={objective}
                       onChange={event => setObjective(event.target.value)}
-                      className="min-h-20 rounded-lg border bg-white p-3 text-sm font-normal normal-case tracking-normal text-slate-700"
+                      className="min-h-20 rounded-lg border bg-card p-3 text-sm font-normal text-secondary-foreground"
                     />
                   </label>
-                  <label className="grid gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Products discussed
                     <Input
                       value={products}
                       onChange={event => setProducts(event.target.value)}
-                      className="bg-white text-sm font-normal normal-case tracking-normal text-slate-700"
+                      className="bg-card text-sm font-normal text-secondary-foreground"
                     />
                   </label>
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  <div className="rounded-lg border border-warning/25 bg-warning-soft p-3">
+                    <p className="text-xs font-medium text-warning">
                       Sample mentions
                     </p>
-                    <p className="mt-1 text-sm text-amber-950">
+                    <p className="mt-1 text-sm text-warning">
                       {draft.samplesGiven.length
                         ? draft.samplesGiven.join(", ")
                         : "No samples mentioned."}
                     </p>
-                    <p className="mt-1 text-xs text-amber-800">
+                    <p className="mt-1 text-xs text-warning">
                       Record actual product, lot, and quantity in Sample
                       Inventory; AI mentions never create sample transactions.
                     </p>
                   </div>
-                  <label className="grid gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Next steps
                     <textarea
                       value={nextSteps}
                       onChange={event => setNextSteps(event.target.value)}
-                      className="min-h-20 rounded-lg border bg-white p-3 text-sm font-normal normal-case tracking-normal text-slate-700"
+                      className="min-h-20 rounded-lg border bg-card p-3 text-sm font-normal text-secondary-foreground"
                     />
                   </label>
                 </div>
                 <Button
-                  className="mt-4 bg-[#147d66] hover:bg-[#0f6956]"
+                  className="mt-4"
                   disabled={accept.isPending || visit.isPending}
                   onClick={recordReviewedVisit}
                 >

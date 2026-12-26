@@ -18,8 +18,8 @@ const statuses = {
   skipped: "Cancelled",
   rescheduled: "Rescheduled",
 } as const;
-const selectClass = "h-9 rounded-md border bg-white px-3 text-sm font-normal";
-const fieldClass = "grid gap-1.5 text-sm font-semibold text-slate-600";
+const selectClass = "h-9 rounded-md border bg-card px-3 text-sm font-normal";
+const fieldClass = "grid gap-1.5 text-sm font-medium text-secondary-foreground";
 
 export default function VisitScheduler({
   cyclePlanId,
@@ -137,21 +137,18 @@ export default function VisitScheduler({
             onChange={event => setObjective(event.target.value)}
           />
         </label>
-        <Button
-          className="self-end bg-[#147d66] hover:bg-[#0f6956]"
-          disabled={schedule.isPending}
-        >
+        <Button className="self-end" disabled={schedule.isPending}>
           {tr("Add visit")}
         </Button>
       </form>
       {employees.data && !reps?.length && (
-        <p className="mt-3 text-sm text-amber-700">
+        <p className="mt-3 text-sm text-warning">
           {tr("Add a representative in Employee Directory first.")}
         </p>
       )}
       <ul className="mt-4 divide-y">
         {visits.data?.length === 0 && (
-          <li className="py-3 text-sm text-slate-400">
+          <li className="py-3 text-sm text-muted-foreground">
             {tr("No visits planned yet.")}
           </li>
         )}
@@ -161,14 +158,14 @@ export default function VisitScheduler({
             className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
           >
             <div data-i18n-dynamic="true">
-              <p className="font-semibold">{visit.accountName}</p>
-              <p className="text-xs text-slate-500">
+              <p className="font-medium">{visit.accountName}</p>
+              <p className="text-xs text-muted-foreground">
                 {visit.repName ?? visit.repEmail} ·{" "}
                 {formatDateTime(visit.plannedStartAt)}
                 {visit.objective ? ` · ${visit.objective}` : ""}
               </p>
             </div>
-            <div className="flex items-center gap-3 text-xs font-semibold text-slate-600">
+            <div className="flex items-center gap-3 text-xs font-medium text-secondary-foreground">
               {tr(statuses[visit.status])}
               {visit.status === "planned" && (
                 <Button

@@ -1,3 +1,5 @@
+import { useLanguage } from "@/contexts/LanguageContext";
+import { PageHeader, Stat, badgeTone } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,21 +16,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate, formatNumber } from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
-import {
-  ArrowDownUp,
-  Building2,
-  ClipboardList,
-  PackageCheck,
-  Plus,
-  RefreshCw,
-  TriangleAlert,
-  Warehouse,
-} from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 const isManager = (role?: string) => role === "admin" || role === "manager";
 
 export default function InventoryPage() {
+  const { tr } = useLanguage();
   const { user } = useAuth();
   const canManage = isManager(user?.role);
   const utils = trpc.useUtils();
@@ -110,70 +104,25 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#178066]">
-            General warehouse
-          </p>
-          <h2 className="mt-2 text-3xl font-bold tracking-[-.04em] text-[#172033]">
-            Inventory control
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Tenant-scoped warehouse locations, append-only movements, stock
-            position, and replenishment thresholds. Regulated sample custody
-            remains in its dedicated compliance chain.
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => refresh()}>
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
-      </div>
+      <PageHeader
+        title="Inventory control"
+        description="Tenant-scoped warehouse locations, append-only movements, stock position, and replenishment thresholds. Regulated sample custody remains in its dedicated compliance chain."
+        actions={
+          <Button variant="outline" onClick={() => refresh()}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+        }
+      />
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-              <Warehouse className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Active sites
-              </p>
-              <p className="mt-1 text-2xl font-bold">
-                {sites.data?.filter(site => site.status === "active").length ??
-                  0}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
-              <PackageCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Stock positions
-              </p>
-              <p className="mt-1 text-2xl font-bold">
-                {balances.data?.length ?? 0}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
-              <TriangleAlert className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Reorder attention
-              </p>
-              <p className="mt-1 text-2xl font-bold">{alerts.length}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <Stat
+          label="Active sites"
+          value={
+            sites.data?.filter(site => site.status === "active").length ?? 0
+          }
+        />
+        <Stat label="Stock positions" value={balances.data?.length ?? 0} />
+        <Stat label="Reorder attention" value={alerts.length} />
       </div>
       <Tabs defaultValue="balances">
         <TabsList className="grid w-full grid-cols-4 sm:w-[560px]">
@@ -185,14 +134,13 @@ export default function InventoryPage() {
         <TabsContent value="balances" className="mt-5">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <PackageCheck className="h-5 w-5 text-emerald-600" />
+              <CardTitle className="text-base">
                 Current stock position
               </CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-b text-xs uppercase tracking-wide text-slate-500">
+              <table className="w-full min-w-[640px] text-start text-sm">
+                <thead className="border-b text-xs text-muted-foreground">
                   <tr>
                     <th className="pb-3">Site</th>
                     <th className="pb-3">Product</th>
@@ -220,20 +168,20 @@ export default function InventoryPage() {
                           {siteNameById.get(row.siteId) ?? row.siteId}
                         </td>
                         <td className="py-4">{row.productName}</td>
-                        <td className="py-4 text-slate-500">
+                        <td className="py-4 text-muted-foreground">
                           {row.lotNumber ?? "—"}{" "}
                           {row.expiryDate
                             ? `· ${formatDate(row.expiryDate)}`
                             : ""}
                         </td>
                         <td className="py-4">
-                          <Badge variant={low ? "destructive" : "secondary"}>
+                          <Badge className={badgeTone(low ? "critical" : "")}>
                             {formatNumber(row.quantity)}
                           </Badge>
                         </td>
-                        <td className="py-4 text-slate-500">
+                        <td className="py-4 text-muted-foreground">
                           {level
-                            ? `${formatNumber(level.minimumQuantity)} min / ${formatNumber(level.reorderQuantity)} reorder`
+                            ? `${tr("Reorder below")} ${formatNumber(level.minimumQuantity)} · ${tr("order quantity")} ${formatNumber(level.reorderQuantity)}`
                             : "Not set"}
                         </td>
                       </tr>
@@ -242,7 +190,7 @@ export default function InventoryPage() {
                   {!balances.data?.length && (
                     <tr>
                       <td
-                        className="py-10 text-center text-slate-500"
+                        className="py-10 text-center text-muted-foreground"
                         colSpan={5}
                       >
                         No warehouse ledger movements have been recorded yet.
@@ -258,8 +206,7 @@ export default function InventoryPage() {
           {canManage && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <ArrowDownUp className="h-5 w-5 text-emerald-600" />
+                <CardTitle className="text-base">
                   Record compensating movement
                 </CardTitle>
               </CardHeader>
@@ -358,7 +305,7 @@ export default function InventoryPage() {
                     })
                   }
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Append movement
                 </Button>
               </CardContent>
@@ -366,14 +313,11 @@ export default function InventoryPage() {
           )}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <ClipboardList className="h-5 w-5 text-emerald-600" />
-                Movement ledger
-              </CardTitle>
+              <CardTitle className="text-base">Movement ledger</CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="border-b text-xs uppercase tracking-wide text-slate-500">
+              <table className="w-full min-w-[700px] text-start text-sm">
+                <thead className="border-b text-xs text-muted-foreground">
                   <tr>
                     <th className="pb-3">When</th>
                     <th className="pb-3">Site</th>
@@ -386,7 +330,7 @@ export default function InventoryPage() {
                 <tbody>
                   {(ledger.data ?? []).map(row => (
                     <tr key={row.id} className="border-b last:border-0">
-                      <td className="py-4 text-slate-500">
+                      <td className="py-4 text-muted-foreground">
                         {formatDate(row.occurredAt)}
                       </td>
                       <td className="py-4">
@@ -398,16 +342,18 @@ export default function InventoryPage() {
                           {row.transactionType.replaceAll("_", " ")}
                         </Badge>
                       </td>
-                      <td className="py-4 font-semibold">
+                      <td className="py-4 font-medium">
                         {formatNumber(row.quantityDelta)}
                       </td>
-                      <td className="py-4 text-slate-500">{row.reason}</td>
+                      <td className="py-4 text-muted-foreground">
+                        {row.reason}
+                      </td>
                     </tr>
                   ))}
                   {!ledger.data?.length && (
                     <tr>
                       <td
-                        className="py-10 text-center text-slate-500"
+                        className="py-10 text-center text-muted-foreground"
                         colSpan={6}
                       >
                         The ledger is intentionally empty until the first
@@ -424,8 +370,7 @@ export default function InventoryPage() {
           {canManage && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Building2 className="h-5 w-5 text-emerald-600" />
+                <CardTitle className="text-base">
                   Add an inventory site
                 </CardTitle>
               </CardHeader>
@@ -477,7 +422,7 @@ export default function InventoryPage() {
                     })
                   }
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Create site
                 </Button>
               </CardContent>
@@ -488,32 +433,28 @@ export default function InventoryPage() {
               {(sites.data ?? []).map(site => (
                 <div
                   key={site.id}
-                  className="rounded-2xl border border-slate-200 p-4"
+                  className="rounded-lg border border-border p-4"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="font-semibold">{site.name}</p>
-                      <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
+                      <p className="font-medium">{site.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {site.code} · {site.siteType.replaceAll("_", " ")}
                       </p>
                     </div>
-                    <Badge
-                      variant={
-                        site.status === "active" ? "secondary" : "outline"
-                      }
-                    >
+                    <Badge className={`capitalize ${badgeTone(site.status)}`}>
                       {site.status}
                     </Badge>
                   </div>
                   {site.address && (
-                    <p className="mt-4 text-sm text-slate-500">
+                    <p className="mt-4 text-sm text-muted-foreground">
                       {site.address}
                     </p>
                   )}
                 </div>
               ))}
               {!sites.data?.length && (
-                <p className="col-span-full py-8 text-center text-sm text-slate-500">
+                <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
                   No inventory sites have been configured.
                 </p>
               )}
@@ -524,8 +465,7 @@ export default function InventoryPage() {
           {canManage && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <TriangleAlert className="h-5 w-5 text-amber-600" />
+                <CardTitle className="text-base">
                   Set reorder threshold
                 </CardTitle>
               </CardHeader>
@@ -599,7 +539,7 @@ export default function InventoryPage() {
                     })
                   }
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Save threshold
                 </Button>
               </CardContent>
@@ -607,8 +547,8 @@ export default function InventoryPage() {
           )}
           <Card>
             <CardContent className="overflow-x-auto p-5">
-              <table className="w-full min-w-[620px] text-left text-sm">
-                <thead className="border-b text-xs uppercase tracking-wide text-slate-500">
+              <table className="w-full min-w-[620px] text-start text-sm">
+                <thead className="border-b text-xs text-muted-foreground">
                   <tr>
                     <th className="pb-3">Site</th>
                     <th className="pb-3">Product</th>
@@ -627,14 +567,18 @@ export default function InventoryPage() {
                       <td className="py-4">{row.minimumQuantity}</td>
                       <td className="py-4">{row.reorderQuantity}</td>
                       <td className="py-4">
-                        <Badge variant="secondary">{row.status}</Badge>
+                        <Badge
+                          className={`capitalize ${badgeTone(row.status)}`}
+                        >
+                          {row.status}
+                        </Badge>
                       </td>
                     </tr>
                   ))}
                   {!reorder.data?.length && (
                     <tr>
                       <td
-                        className="py-10 text-center text-slate-500"
+                        className="py-10 text-center text-muted-foreground"
                         colSpan={5}
                       >
                         No reorder thresholds have been configured.

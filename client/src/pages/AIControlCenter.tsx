@@ -1,9 +1,10 @@
+import { PageHeader } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
-import { BrainCircuit, LockKeyhole, Network, ShieldCheck } from "lucide-react";
+import { BrainCircuit, LockKeyhole, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -21,7 +22,6 @@ const Select = ({
   <select
     value={value}
     onChange={event => onChange(event.target.value as Provider)}
-    className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
   >
     {providers.map(item => (
       <option key={item} value={item}>
@@ -95,29 +95,17 @@ export default function AIControlCenter() {
   };
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-6 text-white sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[.15em] text-[#63e1ba]">
-          AI governance layer
-        </p>
-        <h2 className="mt-2 text-3xl font-bold tracking-[-.04em]">
-          Tenant model control center
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-          Select built-in, OpenAI, Claude, Gemini, or a private local route per
-          tenant or task. Sensitive tenants are always constrained to the
-          private local-model route.
-        </p>
-      </section>
+      <PageHeader
+        title="Tenant model control center"
+        description="Select built-in, OpenAI, Claude, Gemini, or a private local route per tenant or task. Sensitive tenants are always constrained to the private local-model route."
+      />
       <div className="grid gap-5 xl:grid-cols-[1.1fr_.9fr]">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <Network className="h-5 w-5 text-[#21836c]" />
-              <h3 className="font-bold">Routing policy</h3>
-            </div>
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">Routing policy</h3>
             <form onSubmit={submit} className="mt-5 space-y-5">
               <div className="grid gap-4 md:grid-cols-2">
-                <label className="grid gap-2 text-sm font-semibold">
+                <label className="grid gap-2 text-sm font-medium">
                   Data sensitivity
                   <select
                     value={sensitivity}
@@ -126,18 +114,17 @@ export default function AIControlCenter() {
                         event.target.value as "standard" | "sensitive"
                       )
                     }
-                    className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
                   >
                     <option value="standard">Standard</option>
                     <option value="sensitive">Highly sensitive</option>
                   </select>
                 </label>
-                <label className="grid gap-2 text-sm font-semibold">
+                <label className="grid gap-2 text-sm font-medium">
                   Default provider
                   <Select value={provider} onChange={setProvider} />
                 </label>
               </div>
-              <label className="grid gap-2 text-sm font-semibold">
+              <label className="grid gap-2 text-sm font-medium">
                 Default model
                 <Input
                   required
@@ -145,9 +132,9 @@ export default function AIControlCenter() {
                   onChange={event => setModel(event.target.value)}
                 />
               </label>
-              <label className="grid gap-2 text-sm font-semibold">
+              <label className="grid gap-2 text-sm font-medium">
                 Private local model{" "}
-                <span className="font-normal text-slate-500">
+                <span className="font-normal text-muted-foreground">
                   Required for sensitive data
                 </span>
                 <Input
@@ -156,12 +143,12 @@ export default function AIControlCenter() {
                   placeholder="Qwen/Qwen2.5-7B-Instruct"
                 />
               </label>
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="rounded-lg border border-border bg-muted p-4">
+                <p className="text-xs font-medium text-muted-foreground">
                   Optional per-task overrides
                 </p>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <label className="grid gap-2 text-sm font-semibold">
+                  <label className="grid gap-2 text-sm font-medium">
                     Call assistant
                     <Select value={callProvider} onChange={setCallProvider} />
                     <Input
@@ -170,7 +157,7 @@ export default function AIControlCenter() {
                       placeholder="Uses default when empty"
                     />
                   </label>
-                  <label className="grid gap-2 text-sm font-semibold">
+                  <label className="grid gap-2 text-sm font-medium">
                     Next-best-action
                     <Select value={nbaProvider} onChange={setNbaProvider} />
                     <Input
@@ -181,10 +168,7 @@ export default function AIControlCenter() {
                   </label>
                 </div>
               </div>
-              <Button
-                disabled={update.isPending || policy.isLoading}
-                className="bg-[#147d66] hover:bg-[#0f6956]"
-              >
+              <Button disabled={update.isPending || policy.isLoading}>
                 Save routing policy
               </Button>
             </form>
@@ -192,10 +176,10 @@ export default function AIControlCenter() {
         </Card>
         <div className="space-y-5">
           <Card>
-            <CardContent className="p-6">
-              <LockKeyhole className="h-5 w-5 text-[#b96b22]" />
-              <h3 className="mt-3 font-bold">Fail-closed privacy</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+            <CardContent className="p-5">
+              <LockKeyhole className="h-[18px] w-[18px] text-muted-foreground" />
+              <h3 className="mt-3 font-medium">Fail-closed privacy</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 An unavailable private route blocks a sensitive request; the
                 gateway never falls back from a sensitive tenant to a hosted
                 provider.
@@ -203,10 +187,10 @@ export default function AIControlCenter() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-6">
-              <BrainCircuit className="h-5 w-5 text-[#5865cf]" />
-              <h3 className="mt-3 font-bold">Reviewable assistance</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+            <CardContent className="p-5">
+              <BrainCircuit className="h-[18px] w-[18px] text-muted-foreground" />
+              <h3 className="mt-3 font-medium">Reviewable assistance</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Inputs and outputs are hashed into immutable invocation
                 evidence. A rep must review a draft before the normal visit
                 workflow can use its fields.
@@ -214,10 +198,10 @@ export default function AIControlCenter() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-6">
-              <ShieldCheck className="h-5 w-5 text-[#178066]" />
-              <h3 className="mt-3 font-bold">Customer-key activation</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+            <CardContent className="p-5">
+              <ShieldCheck className="h-[18px] w-[18px] text-primary" />
+              <h3 className="mt-3 font-medium">Customer-key activation</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Add only the customer-approved provider key in deployment
                 secrets, then select that route in this tenant policy.
                 Unconfigured providers remain unavailable.

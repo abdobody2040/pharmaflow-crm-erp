@@ -1,9 +1,10 @@
+import { PageHeader } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
-import { ClipboardPenLine, ContactRound, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -41,27 +42,18 @@ export function ContactsPage() {
   };
   return (
     <section className="space-y-6">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-            Account relationships
-          </p>
-          <h2 className="mt-1 text-2xl font-bold">Contacts</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            People associated with each HCP, pharmacy, hospital, or B2B
-            organization.
-          </p>
-        </div>
-        {writeRoles.includes(user.role) && (
-          <Button
-            onClick={() => setOpen(!open)}
-            className="bg-[#147d66] hover:bg-[#0f6956]"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Add contact
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Contacts"
+        description="People associated with each HCP, pharmacy, hospital, or B2B organization."
+        actions={
+          writeRoles.includes(user.role) && (
+            <Button onClick={() => setOpen(!open)}>
+              <Plus className="h-4 w-4" />
+              Add contact
+            </Button>
+          )
+        }
+      />
       {open && (
         <Card>
           <CardContent className="p-5">
@@ -70,7 +62,6 @@ export function ContactsPage() {
                 required
                 value={accountId}
                 onChange={e => setAccountId(e.target.value)}
-                className="h-10 rounded-md border px-3 text-sm"
               >
                 <option value="">Select account</option>
                 {accounts.data?.map(a => (
@@ -98,11 +89,11 @@ export function ContactsPage() {
       )}
       <Card className="overflow-hidden">
         <CardContent className="p-0">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-400">
+          <table className="w-full text-start">
+            <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
                 <th className="p-4">Contact</th>
-                <th className="p-4">Account ID</th>
+                <th className="p-4">Account</th>
                 <th className="p-4">Channel</th>
                 <th className="p-4">Status</th>
               </tr>
@@ -111,19 +102,20 @@ export function ContactsPage() {
               {contacts.data?.length ? (
                 contacts.data.map(c => (
                   <tr key={c.id} className="border-t">
-                    <td className="p-4 font-semibold">
+                    <td className="p-4 font-medium">
                       {c.firstName} {c.lastName}
-                      <p className="text-xs font-normal text-slate-400">
+                      <p className="text-xs font-normal text-muted-foreground">
                         {c.title ?? c.email ?? "—"}
                       </p>
                     </td>
-                    <td className="p-4 font-mono text-xs text-slate-500">
-                      {c.accountId.slice(0, 10)}…
+                    <td className="p-4" data-i18n-dynamic="true">
+                      {accounts.data?.find(a => a.id === c.accountId)?.name ??
+                        "—"}
                     </td>
                     <td className="p-4 capitalize">
                       {c.preferredChannel.replace("_", " ")}
                     </td>
-                    <td className="p-4 capitalize text-slate-500">
+                    <td className="p-4 capitalize text-muted-foreground">
                       {c.status}
                     </td>
                   </tr>
@@ -132,7 +124,7 @@ export function ContactsPage() {
                 <tr>
                   <td
                     colSpan={4}
-                    className="p-12 text-center text-sm text-slate-400"
+                    className="p-12 text-center text-sm text-muted-foreground"
                   >
                     No contact relationships recorded.
                   </td>
@@ -189,31 +181,20 @@ export function VisitCapturePage() {
   };
   return (
     <section className="space-y-6">
-      <div className="flex gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#e9f8f2] text-[#178066]">
-          <ClipboardPenLine className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-            Immutable field evidence
-          </p>
-          <h2 className="mt-1 text-2xl font-bold">Log a completed visit</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Entries are create-only. Corrections are recorded as superseding
-            evidence rather than edits.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Log a completed visit"
+        description="Entries are create-only. Corrections are recorded as superseding evidence rather than edits."
+      />
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-semibold">
+            <label className="text-sm font-medium">
               Account
               <select
                 required
                 value={accountId}
                 onChange={e => setAccountId(e.target.value)}
-                className="mt-2 h-10 w-full rounded-md border px-3 font-normal"
+                className="mt-2 w-full"
               >
                 <option value="">Select account</option>
                 {accounts.data?.map(a => (
@@ -223,7 +204,7 @@ export function VisitCapturePage() {
                 ))}
               </select>
             </label>
-            <label className="text-sm font-semibold">
+            <label className="text-sm font-medium">
               Products discussed
               <Input
                 required
@@ -233,7 +214,7 @@ export function VisitCapturePage() {
                 placeholder="Product A, Product B"
               />
             </label>
-            <label className="text-sm font-semibold md:col-span-2">
+            <label className="text-sm font-medium md:col-span-2">
               Objective
               <textarea
                 required
@@ -243,7 +224,7 @@ export function VisitCapturePage() {
                 placeholder="Visit objective and key discussion points"
               />
             </label>
-            <label className="text-sm font-semibold md:col-span-2">
+            <label className="text-sm font-medium md:col-span-2">
               Next steps
               <textarea
                 value={nextSteps}
@@ -253,10 +234,7 @@ export function VisitCapturePage() {
               />
             </label>
             <div className="md:col-span-2 flex justify-end">
-              <Button
-                disabled={create.isPending}
-                className="bg-[#147d66] hover:bg-[#0f6956]"
-              >
+              <Button disabled={create.isPending}>
                 {create.isPending ? "Recording…" : "Record immutable visit"}
               </Button>
             </div>

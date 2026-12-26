@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,10 +61,10 @@ function EmployeeForm({
       hireDate: form.hireDate ? new Date(form.hireDate) : undefined,
     });
   };
-  const field = "grid gap-1.5 text-sm font-semibold text-slate-600";
+  const field = "grid gap-1.5 text-sm font-medium text-secondary-foreground";
   return (
-    <Card className="border-slate-200/80 bg-white">
-      <CardContent className="p-6">
+    <Card className="border-border bg-card">
+      <CardContent className="p-5">
         <form
           onSubmit={submit}
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -89,11 +90,7 @@ function EmployeeForm({
           </label>
           <label className={field}>
             {tr("Role")}
-            <select
-              value={form.role}
-              onChange={set("role")}
-              className="h-9 rounded-md border bg-white px-3 text-sm font-normal"
-            >
+            <select value={form.role} onChange={set("role")}>
               {Object.entries(roleLabels)
                 .filter(([role]) => role !== "admin" || canCreateAdmin)
                 .map(([role, label]) => (
@@ -131,12 +128,7 @@ function EmployeeForm({
             />
           </label>
           <div className="flex items-end gap-2">
-            <Button
-              disabled={create.isPending}
-              className="bg-[#147d66] hover:bg-[#0f6956]"
-            >
-              {tr("Create employee")}
-            </Button>
+            <Button disabled={create.isPending}>{tr("Create employee")}</Button>
             <Button type="button" variant="outline" onClick={onDone}>
               {tr("Cancel")}
             </Button>
@@ -221,56 +213,45 @@ export default function DirectoryPage() {
   const canManage = ["admin", "hr"].includes(user.role);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-            Tenant-scoped workforce
-          </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-[-.035em]">
-            Employee directory
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Every employee identity is scoped to the active tenant and retains
-            creation metadata. Status transitions are logged rather than
-            deleted.
-          </p>
-        </div>
-        {canManage && !adding && (
-          <Button
-            onClick={() => setAdding(true)}
-            className="bg-[#147d66] hover:bg-[#0f6956]"
-          >
-            <UserRoundPlus className="me-2 h-4 w-4" />
-            {tr("Add employee")}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Employee directory"
+        description="Every employee identity is scoped to the active tenant and retains creation metadata. Status transitions are logged rather than deleted."
+        actions={
+          canManage &&
+          !adding && (
+            <Button onClick={() => setAdding(true)}>
+              <UserRoundPlus className="h-4 w-4" />
+              {tr("Add employee")}
+            </Button>
+          )
+        }
+      />
       {adding && (
         <EmployeeForm
           canCreateAdmin={user.role === "admin"}
           onDone={() => setAdding(false)}
         />
       )}
-      <Card className="overflow-hidden border-slate-200/80 bg-white">
+      <Card className="overflow-hidden border-border bg-card">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] text-left">
-              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-[.12em] text-slate-400">
+            <table className="w-full min-w-[800px] text-start">
+              <thead className="bg-muted text-xs font-medium text-muted-foreground">
                 <tr>
                   <th className="px-6 py-4">Employee</th>
                   <th className="px-4 py-4">Role</th>
                   <th className="px-4 py-4">Department</th>
                   <th className="px-4 py-4">Territory</th>
                   <th className="px-4 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Action</th>
+                  <th className="px-6 py-4 text-end">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {query.isLoading && (
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-6 py-12 text-center text-sm text-slate-400"
+                      className="px-6 py-12 text-center text-sm text-muted-foreground"
                     >
                       Reading tenant directory…
                     </td>
@@ -279,45 +260,45 @@ export default function DirectoryPage() {
                 {!query.isLoading && query.data?.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-6 py-14 text-center">
-                      <UserRoundCheck className="mx-auto h-7 w-7 text-slate-300" />
-                      <p className="mt-3 text-sm font-semibold text-slate-600">
+                      <UserRoundCheck className="mx-auto h-7 w-7 text-muted-foreground" />
+                      <p className="mt-3 text-sm font-medium text-secondary-foreground">
                         No active workforce records
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Use Add employee to create the first account.
                       </p>
                     </td>
                   </tr>
                 )}
                 {query.data?.map(employee => (
-                  <tr key={employee.id} className="hover:bg-slate-50/60">
+                  <tr key={employee.id} className="hover:bg-muted">
                     <td className="px-6 py-4">
-                      <p className="text-sm font-semibold text-slate-700">
+                      <p className="text-sm font-medium text-secondary-foreground">
                         {employee.name ?? "Unnamed employee"}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {employee.email}
                       </p>
                     </td>
                     <td className="px-4 py-4">
-                      <Badge className="border-0 bg-[#eef2ff] text-[#5662c5] capitalize hover:bg-[#eef2ff]">
+                      <span className="text-sm capitalize">
                         {employee.role.replace("_", " ")}
-                      </Badge>
+                      </span>
                     </td>
-                    <td className="px-4 py-4 text-sm text-slate-600">
+                    <td className="px-4 py-4 text-sm text-secondary-foreground">
                       {employee.department ?? "—"}
                     </td>
-                    <td className="px-4 py-4 text-sm text-slate-600">
+                    <td className="px-4 py-4 text-sm text-secondary-foreground">
                       {employee.territory ?? "—"}
                     </td>
                     <td className="px-4 py-4">
                       <Badge
-                        className={`border-0 capitalize ${employee.status === "active" ? "bg-[#e9f8f2] text-[#188064]" : "bg-[#fff1ef] text-[#bf544b]"}`}
+                        className={`capitalize ${badgeTone(employee.status)}`}
                       >
                         {employee.status}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4 text-end">
                       {canManage &&
                         employee.id !== user.id &&
                         (employee.role !== "admin" || user.role === "admin") &&

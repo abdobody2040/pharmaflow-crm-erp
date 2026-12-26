@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import {
   formatDate,
   formatDateTime,
@@ -5,16 +6,7 @@ import {
   formatTime,
 } from "@/lib/locale";
 import { useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock3,
-  MessageSquareText,
-  Play,
-  Send,
-  ShieldAlert,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, Play, Send, ShieldAlert } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -49,10 +41,10 @@ function ResultChart({ result }: { result: any }) {
   if (!result.rows.length) return null;
   const Chart = result.plan.chart === "line" ? LineChart : BarChart;
   return (
-    <div className="mt-5 h-60 rounded-xl border border-slate-100 bg-white p-3">
+    <div className="mt-5 h-60 rounded-lg border border-border bg-card p-3">
       <ResponsiveContainer width="100%" height="100%">
         <Chart data={result.rows}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey={result.plan.xKey} tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
@@ -60,14 +52,15 @@ function ResultChart({ result }: { result: any }) {
             <Line
               type="monotone"
               dataKey={result.plan.yKey}
-              stroke="#147d66"
-              strokeWidth={3}
+              stroke="var(--primary)"
+              strokeWidth={2}
             />
           ) : (
             <Bar
               dataKey={result.plan.yKey}
-              fill="#147d66"
-              radius={[5, 5, 0, 0]}
+              fill="var(--primary)"
+              maxBarSize={48}
+              radius={[4, 4, 0, 0]}
             />
           )}
         </Chart>
@@ -102,25 +95,14 @@ export default function Analytics() {
   ) => review.mutate({ id, action, note: notes[id] || undefined });
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-6 text-white sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[.15em] text-[#63e1ba]">
-          Governed analytics
-        </p>
-        <h2 className="mt-2 text-3xl font-bold tracking-[-.04em]">
-          Ask your operational data
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-          Approved semantic metrics only; tenant data never reaches free-form
-          SQL.
-        </p>
-      </section>
+      <PageHeader
+        title="Ask your operational data"
+        description="Approved semantic metrics only; tenant data never reaches free-form SQL."
+      />
       <div className="grid gap-5 xl:grid-cols-[1.22fr_.78fr]">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <MessageSquareText className="h-5 w-5 text-[#147d66]" />
-              <h3 className="font-bold">Natural-language query</h3>
-            </div>
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">Natural-language query</h3>
             <div className="mt-4 flex gap-2">
               <Input
                 value={question}
@@ -128,11 +110,10 @@ export default function Analytics() {
                 onKeyDown={e => e.key === "Enter" && ask.mutate({ question })}
               />
               <Button
-                className="bg-[#147d66] hover:bg-[#0f6956]"
                 disabled={ask.isPending}
                 onClick={() => ask.mutate({ question })}
               >
-                <Send className="mr-2 h-4 w-4" />
+                <Send className="h-4 w-4" />
                 Ask
               </Button>
             </div>
@@ -141,28 +122,29 @@ export default function Analytics() {
                 <button
                   key={p}
                   onClick={() => setQuestion(p)}
-                  className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-secondary-foreground"
                 >
                   {p}
                 </button>
               ))}
             </div>
             {ask.error && (
-              <p className="mt-4 text-sm text-rose-600">{ask.error.message}</p>
+              <p className="mt-4 text-sm text-destructive">
+                {ask.error.message}
+              </p>
             )}
             {result && (
-              <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50 p-5">
+              <div className="mt-6 rounded-lg border border-border bg-muted p-5">
                 <div className="flex justify-between gap-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#147d66]">
-                      {result.plan.intent.replaceAll("_", " ")}
-                    </p>
-                    <h4 className="mt-1 font-bold">{result.plan.title}</h4>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <h4 className="text-base font-medium">
+                      {result.plan.title}
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {result.plan.explanation}
                     </p>
                   </div>
-                  <p className="text-2xl font-bold">{result.summary.value}</p>
+                  <p className="text-2xl font-medium">{result.summary.value}</p>
                 </div>
                 <ResultChart result={result} />
                 <div className="mt-5 overflow-x-auto">
@@ -172,7 +154,7 @@ export default function Analytics() {
                         {result.columns.map((c: string) => (
                           <th
                             key={c}
-                            className="border-b p-2 text-left capitalize"
+                            className="border-b p-2 text-start capitalize"
                           >
                             {c}
                           </th>
@@ -197,36 +179,32 @@ export default function Analytics() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <Clock3 className="h-5 w-5 text-[#b96b22]" />
-              <h3 className="font-bold">Daily anomaly monitor</h3>
-            </div>
-            <p className="mt-2 text-sm text-slate-500">
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">Daily anomaly monitor</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
               02:00 UTC after deployment; thresholds can be tuned after
               reviewing false positives.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Sample</p>
-                <p className="text-xl font-bold">
+              <div className="rounded-lg bg-muted p-3">
+                <p className="text-xs text-muted-foreground">Sample</p>
+                <p className="text-xl font-medium">
                   {monitor.data?.sampleMultiplier ?? 3}×
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Expense</p>
-                <p className="text-xl font-bold">
+              <div className="rounded-lg bg-muted p-3">
+                <p className="text-xs text-muted-foreground">Expense</p>
+                <p className="text-xl font-medium">
                   {monitor.data?.expenseMultiplier ?? 2}×
                 </p>
               </div>
             </div>
             <div className="mt-4 flex gap-2">
               <Button variant="outline" onClick={() => runNow.mutate()}>
-                <Play className="mr-2 h-4 w-4" />
+                <Play className="h-4 w-4" />
                 Run now
               </Button>
               <Button
-                className="bg-[#147d66]"
                 disabled={!monitor.data}
                 onClick={() =>
                   monitor.data &&
@@ -245,13 +223,13 @@ export default function Analytics() {
         </Card>
       </div>
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="flex justify-between gap-3">
             <div className="flex gap-2">
-              <ShieldAlert className="h-5 w-5 text-[#b96b22]" />
+              <ShieldAlert className="h-[18px] w-[18px] text-muted-foreground" />
               <div>
-                <h3 className="font-bold">Manager anomaly queue</h3>
-                <p className="text-sm text-slate-500">
+                <h3 className="text-base font-medium">Manager anomaly queue</h3>
+                <p className="text-sm text-muted-foreground">
                   Review evidence with an immutable lifecycle note.
                 </p>
               </div>
@@ -273,19 +251,20 @@ export default function Analytics() {
             {alerts.data?.map((alert: any) => (
               <div
                 key={alert.id}
-                className="rounded-2xl border border-slate-100 p-4"
+                className="rounded-lg border border-border p-4"
               >
                 <div className="flex flex-wrap justify-between gap-3">
                   <div className="flex gap-3">
-                    <AlertTriangle className="h-5 w-5 text-amber-500" />
                     <div>
-                      <p className="font-semibold capitalize">
+                      <p className="font-medium capitalize">
                         {alert.anomalyType.replaceAll("_", " ")}{" "}
-                        <Badge variant="outline" className="ml-2 capitalize">
+                        <Badge
+                          className={`ms-2 capitalize ${badgeTone(alert.severity)}`}
+                        >
                           {alert.severity}
                         </Badge>
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         Detected {formatDateTime(alert.detectedAt)}
                       </p>
                     </div>
@@ -302,10 +281,9 @@ export default function Analytics() {
                         </Button>
                         <Button
                           size="sm"
-                          className="bg-[#147d66]"
                           onClick={() => act(alert.id, "resolved")}
                         >
-                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5" />
                           Resolve
                         </Button>
                         <Button
@@ -340,9 +318,8 @@ export default function Analytics() {
               </div>
             ))}
             {!alerts.data?.length && (
-              <div className="rounded-2xl bg-slate-50 p-8 text-center">
-                <Sparkles className="mx-auto h-6 w-6 text-emerald-600" />
-                <p className="mt-2 font-medium">No {status} alerts</p>
+              <div className="rounded-lg bg-muted p-8 text-center">
+                <p className="mt-2 font-medium">No alerts in this state</p>
               </div>
             )}
           </div>

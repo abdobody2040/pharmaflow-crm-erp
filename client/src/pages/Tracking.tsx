@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import {
   formatDate,
   formatDateTime,
@@ -18,14 +19,7 @@ import {
   Popup,
   TileLayer,
 } from "react-leaflet";
-import {
-  AlertTriangle,
-  MapPinned,
-  Navigation,
-  Plus,
-  Route,
-  Timer,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { AccessDenied } from "./Tenants";
 
@@ -95,26 +89,18 @@ export default function TrackingPage() {
   };
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.15em] text-[#1e9274]">
-            Location operations
+      <PageHeader
+        title="GPS tracking & geofencing"
+        description="Live telemetry, territory/HCP proximity events, route mileage, and idle exceptions. The map requests only your own self-hosted tile path."
+        actions={
+          <p className="text-sm text-muted-foreground">
+            {points.length} recent location points
           </p>
-          <h2 className="mt-1 text-2xl font-bold">GPS tracking & geofencing</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Live telemetry, territory/HCP proximity events, route mileage, and
-            idle exceptions. The map requests only your own self-hosted tile
-            path.
-          </p>
-        </div>
-        <Badge className="h-fit border-0 bg-[#e9f8f2] px-3 py-2 text-[#168064]">
-          <Navigation className="mr-2 h-4 w-4" />
-          {points.length} recent location points
-        </Badge>
-      </section>
+        }
+      />
       <Card className="overflow-hidden">
         <CardContent className="p-0">
-          <div className="h-[440px] bg-slate-100">
+          <div className="h-[440px] bg-muted">
             <MapContainer
               center={center}
               zoom={points.length ? 12 : 2}
@@ -133,8 +119,8 @@ export default function TrackingPage() {
                   pathOptions={{
                     color:
                       fence.geofenceType === "territory"
-                        ? "#5865cf"
-                        : "#168064",
+                        ? "#6b6b6f"
+                        : "#147d66",
                     fillOpacity: 0.08,
                   }}
                 />
@@ -145,8 +131,8 @@ export default function TrackingPage() {
                   center={[point.latitude, point.longitude]}
                   radius={8}
                   pathOptions={{
-                    color: "#0f766e",
-                    fillColor: "#4fdbc0",
+                    color: "#147d66",
+                    fillColor: "#ffffff",
                     fillOpacity: 1,
                   }}
                 >
@@ -161,7 +147,7 @@ export default function TrackingPage() {
               ))}
             </MapContainer>
           </div>
-          <p className="border-t bg-slate-50 px-4 py-2 text-xs text-slate-500">
+          <p className="border-t bg-muted px-4 py-2 text-xs text-muted-foreground">
             Tiles:{" "}
             <code>/tiles/&#123;z&#125;/&#123;x&#125;/&#123;y&#125;.png</code> —
             configure this Nginx route to your self-hosted OpenStreetMap tile
@@ -172,10 +158,7 @@ export default function TrackingPage() {
       <div className="grid gap-5 xl:grid-cols-[1fr_.9fr]">
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <MapPinned className="h-5 w-5 text-[#178066]" />
-              <h3 className="font-bold">Create geofence</h3>
-            </div>
+            <h3 className="text-base font-medium">Create geofence</h3>
             <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
               <Input
                 required
@@ -190,7 +173,6 @@ export default function TrackingPage() {
                     event.target.value as "territory" | "hcp_stop"
                   )
                 }
-                className="h-10 rounded-md border px-3 text-sm"
               >
                 <option value="hcp_stop">HCP stop</option>
                 <option value="territory">Territory</option>
@@ -213,19 +195,16 @@ export default function TrackingPage() {
                 onChange={event => setRadiusMeters(event.target.value)}
                 placeholder="Radius metres"
               />
-              <Button
-                disabled={create.isPending}
-                className="bg-[#147d66] hover:bg-[#0f6956]"
-              >
-                <Plus className="mr-2 h-4 w-4" />
+              <Button disabled={create.isPending}>
+                <Plus className="h-4 w-4" />
                 Save geofence
               </Button>
             </form>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {fences.data?.map(fence => (
-                <div key={fence.id} className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-sm font-semibold">{fence.name}</p>
-                  <p className="mt-1 text-xs capitalize text-slate-500">
+                <div key={fence.id} className="rounded-lg bg-muted p-3">
+                  <p className="text-sm font-medium">{fence.name}</p>
+                  <p className="mt-1 text-xs first-letter:uppercase text-muted-foreground">
                     {fence.geofenceType.replace("_", " ")} ·{" "}
                     {fence.radiusMeters}m
                   </p>
@@ -236,33 +215,34 @@ export default function TrackingPage() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-[#bf7128]" />
-              <h3 className="font-bold">Recent geofence & idle events</h3>
-            </div>
+            <h3 className="text-base font-medium">
+              Recent geofence & idle events
+            </h3>
             <div className="mt-4 space-y-3">
               {alerts.data?.length ? (
                 alerts.data.map(alert => (
                   <div
                     key={alert.id}
-                    className="rounded-xl border border-slate-100 p-3"
+                    className="rounded-lg border border-border p-3"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-semibold capitalize">
+                      <p className="font-medium capitalize">
                         {alert.eventType.replace("_", " ")}
                       </p>
-                      <Badge variant="outline" className="capitalize">
+                      <Badge
+                        className={`capitalize ${badgeTone(alert.status)}`}
+                      >
                         {alert.status}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {alert.distanceMeters ?? "—"}m ·{" "}
                       {formatDateTime(alert.observedAt)}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="py-9 text-center text-sm text-slate-400">
+                <p className="py-9 text-center text-sm text-muted-foreground">
                   No geofence or idle events yet.
                 </p>
               )}
@@ -273,14 +253,11 @@ export default function TrackingPage() {
       <div className="grid gap-5 xl:grid-cols-[1fr_.9fr]">
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <Route className="h-5 w-5 text-[#5865cf]" />
-              <h3 className="font-bold">Trip history & mileage</h3>
-            </div>
+            <h3 className="text-base font-medium">Trip history & mileage</h3>
             <select
               value={selectedShiftId}
               onChange={event => setSelectedShiftId(event.target.value)}
-              className="mt-4 h-10 w-full rounded-md border px-3 text-sm"
+              className="mt-4 w-full"
             >
               <option value="">Choose observed shift</option>
               {shifts.map(shift => (
@@ -291,25 +268,23 @@ export default function TrackingPage() {
             </select>
             {selectedShiftId && (
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-[#eff8f5] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#168064]">
-                    Mileage
-                  </p>
-                  <p className="mt-2 text-2xl font-bold">
+                <div className="rounded-lg bg-success-soft p-4">
+                  <p className="text-xs font-medium text-primary">Mileage</p>
+                  <p className="mt-2 text-2xl font-medium">
                     {((trip.data?.mileageMeters ?? 0) / 1609.344).toFixed(2)} mi
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {trip.data?.points.length ?? 0} GPS points
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#fff8ed] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#b96b22]">
+                <div className="rounded-lg bg-warning-soft p-4">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Idle events
                   </p>
-                  <p className="mt-2 text-2xl font-bold">
+                  <p className="mt-2 text-2xl font-medium">
                     {trip.data?.idleEvents.length ?? 0}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     5 min / 25m threshold
                   </p>
                 </div>
@@ -319,28 +294,25 @@ export default function TrackingPage() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <Timer className="h-5 w-5 text-[#bf7128]" />
-              <h3 className="font-bold">Trip idle evidence</h3>
-            </div>
+            <h3 className="text-base font-medium">Trip idle evidence</h3>
             <div className="mt-4 space-y-2">
               {trip.data?.idleEvents.length ? (
                 trip.data.idleEvents.map(event => (
                   <div
                     key={event.id}
-                    className="rounded-xl bg-slate-50 p-3 text-sm"
+                    className="rounded-lg bg-muted p-3 text-sm"
                   >
-                    <p className="font-semibold capitalize">
+                    <p className="font-medium capitalize">
                       {event.eventType.replace("_", " ")}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {event.distanceMeters ?? "—"}m ·{" "}
                       {formatDateTime(event.observedAt)}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="py-8 text-center text-sm text-slate-400">
+                <p className="py-8 text-center text-sm text-muted-foreground">
                   Choose a shift to inspect its idle evidence.
                 </p>
               )}

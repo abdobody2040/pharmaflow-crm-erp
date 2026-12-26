@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import { FormEvent, ReactNode, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
@@ -16,7 +17,6 @@ import { AccessDenied } from "./Tenants";
 const readers = ["admin", "manager", "rep", "exec"];
 const sellers = ["admin", "manager", "rep"];
 const managers = ["admin", "manager"];
-const primary = "bg-[#147d66] hover:bg-[#0f6956]";
 export const paymentMethods = {
   cash: "Cash",
   cheque: "Cheque",
@@ -57,7 +57,7 @@ function DataTable({
     <Card>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full min-w-[720px] text-start text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500">
+          <thead className="bg-muted text-xs text-muted-foreground">
             <tr>
               {headers.map((header, index) => (
                 <th key={index} className="px-4 py-3 text-start">
@@ -69,7 +69,9 @@ function DataTable({
           <tbody className="divide-y">{children}</tbody>
         </table>
         {empty && (
-          <p className="p-8 text-center text-sm text-slate-400">{tr(empty)}</p>
+          <p className="p-8 text-center text-sm text-muted-foreground">
+            {tr(empty)}
+          </p>
         )}
       </CardContent>
     </Card>
@@ -263,13 +265,11 @@ function NewOrder({ onDone }: { onDone: () => void }) {
             >
               {tr("Add another product")}
             </Button>
-            <p className="font-bold">
+            <p className="font-medium">
               {tr("Total with tax")}: {formatMoney(total)}
             </p>
             <div className="flex gap-2">
-              <Button className={primary} disabled={create.isPending}>
-                {tr("Send order")}
-              </Button>
+              <Button disabled={create.isPending}>{tr("Send order")}</Button>
               <Button type="button" variant="outline" onClick={onDone}>
                 {tr("Cancel")}
               </Button>
@@ -334,9 +334,7 @@ function IssueInvoice({
           onChange={event => setDueDate(event.target.value)}
         />
       </Field>
-      <Button className={primary} disabled={issue.isPending}>
-        {tr("Issue invoice")}
-      </Button>
+      <Button disabled={issue.isPending}>{tr("Issue invoice")}</Button>
       <Button type="button" variant="outline" onClick={onDone}>
         {tr("Cancel")}
       </Button>
@@ -359,8 +357,8 @@ function Orders({ role }: { role: string }) {
         <NewOrder onDone={() => setAdding(false)} />
       ) : (
         sellers.includes(role) && (
-          <Button className={primary} onClick={() => setAdding(true)}>
-            <Plus className="me-2 h-4 w-4" />
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4" />
             {tr("New order")}
           </Button>
         )
@@ -371,15 +369,15 @@ function Orders({ role }: { role: string }) {
       >
         {orders.data?.map(order => (
           <tr key={order.id}>
-            <td className="px-4 py-3 font-semibold">
+            <td className="px-4 py-3 font-medium">
               #{order.orderNumber}
-              <p className="text-xs font-normal text-slate-400">
+              <p className="text-xs font-normal text-muted-foreground">
                 {formatDate(order.createdAt)}
               </p>
             </td>
             <td className="px-4 py-3">
               <Name>{order.accountName}</Name>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 <Name>{order.sellerName}</Name>
               </p>
             </td>
@@ -393,12 +391,12 @@ function Orders({ role }: { role: string }) {
                 </p>
               ))}
               {order.note && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   <Name>{order.note}</Name>
                 </p>
               )}
             </td>
-            <td className="px-4 py-3 font-semibold">
+            <td className="px-4 py-3 font-medium">
               {formatMoney(order.total)}
             </td>
             <td className="px-4 py-3">{tr(orderStatuses[order.status])}</td>
@@ -412,11 +410,7 @@ function Orders({ role }: { role: string }) {
                 ) : (
                   <div className="flex justify-end gap-2">
                     {managers.includes(role) && (
-                      <Button
-                        size="sm"
-                        className={primary}
-                        onClick={() => setInvoicing(order.id)}
-                      >
+                      <Button size="sm" onClick={() => setInvoicing(order.id)}>
                         {tr("Create invoice")}
                       </Button>
                     )}
@@ -518,10 +512,7 @@ function Collect({
           onChange={event => setReference(event.target.value)}
         />
       </Field>
-      <Button
-        className={primary}
-        disabled={record.isPending || giveBack.isPending}
-      >
+      <Button disabled={record.isPending || giveBack.isPending}>
         {tr(refund ? "Save refund" : "Save payment")}
       </Button>
       <Button type="button" variant="outline" onClick={onDone}>
@@ -547,9 +538,9 @@ function Invoices({ role }: { role: string }) {
         const late = open && invoice.dueDate < today;
         return (
           <tr key={invoice.id}>
-            <td className="px-4 py-3 font-semibold">
+            <td className="px-4 py-3 font-medium">
               #{invoice.invoiceNumber}
-              <p className="text-xs font-normal text-slate-400">
+              <p className="text-xs font-normal text-muted-foreground">
                 {formatDate(invoice.createdAt)}
               </p>
             </td>
@@ -557,7 +548,7 @@ function Invoices({ role }: { role: string }) {
               <Name>{invoice.accountName}</Name>
             </td>
             <td className="px-4 py-3">{formatMoney(invoice.total)}</td>
-            <td className="px-4 py-3 font-semibold">
+            <td className="px-4 py-3 font-medium">
               {invoice.status === "voided"
                 ? tr("Voided")
                 : open
@@ -566,7 +557,9 @@ function Invoices({ role }: { role: string }) {
                     ? `${tr("Owed to the customer")} ${formatMoney(credit)}`
                     : tr("Paid")}
             </td>
-            <td className={`px-4 py-3 ${late ? "font-bold text-red-700" : ""}`}>
+            <td
+              className={`px-4 py-3 ${late ? "font-medium text-destructive" : ""}`}
+            >
               {formatDate(`${invoice.dueDate}T12:00:00`)}
               {late && ` · ${tr("Late")}`}
             </td>
@@ -583,20 +576,12 @@ function Invoices({ role }: { role: string }) {
               ) : (
                 <div className="flex justify-end gap-2">
                   {open && sellers.includes(role) && (
-                    <Button
-                      size="sm"
-                      className={primary}
-                      onClick={() => setCollecting(invoice.id)}
-                    >
+                    <Button size="sm" onClick={() => setCollecting(invoice.id)}>
                       {tr("Collect")}
                     </Button>
                   )}
                   {credit > 0 && managers.includes(role) && (
-                    <Button
-                      size="sm"
-                      className={primary}
-                      onClick={() => setCollecting(invoice.id)}
-                    >
+                    <Button size="sm" onClick={() => setCollecting(invoice.id)}>
                       {tr("Refund")}
                     </Button>
                   )}
@@ -655,12 +640,12 @@ function Balances() {
     >
       {rows.map(([accountId, row]) => (
         <tr key={accountId}>
-          <td className="px-4 py-3 font-semibold">
+          <td className="px-4 py-3 font-medium">
             <Name>{row.name}</Name>
           </td>
           <td className="px-4 py-3">{formatNumber(row.count)}</td>
-          <td className="px-4 py-3 font-semibold">{formatMoney(row.owed)}</td>
-          <td className={`px-4 py-3 ${row.late ? "text-red-700" : ""}`}>
+          <td className="px-4 py-3 font-medium">{formatMoney(row.owed)}</td>
+          <td className={`px-4 py-3 ${row.late ? "text-destructive" : ""}`}>
             {formatMoney(row.late)}
           </td>
           <td className="px-4 py-3">{formatMoney(row.credit)}</td>
@@ -751,11 +736,9 @@ function Products({ role }: { role: string }) {
                   onChange={set("taxRate")}
                 />
               </Field>
-              <Button className={primary} disabled={create.isPending}>
-                {tr("Add product")}
-              </Button>
+              <Button disabled={create.isPending}>{tr("Add product")}</Button>
             </form>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               {tr(
                 "Use the same product name in Warehouse Inventory, so invoices can deduct its stock."
               )}
@@ -781,7 +764,7 @@ function Products({ role }: { role: string }) {
               <td className="px-4 py-3">
                 <Name>{product.code}</Name>
               </td>
-              <td className="px-4 py-3 font-semibold">
+              <td className="px-4 py-3 font-medium">
                 <Name>{product.name}</Name>
               </td>
               <td className="px-4 py-3">
@@ -873,7 +856,7 @@ export default function SalesPage() {
   if (!user || !readers.includes(user.role)) return <AccessDenied />;
   return (
     <section className="space-y-5">
-      <h2 className="text-2xl font-bold">{tr("Sales & Collections")}</h2>
+      <PageHeader title={tr("Sales & Collections")} />
       <Tabs defaultValue="orders">
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="orders">{tr("Orders")}</TabsTrigger>

@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
@@ -15,13 +16,10 @@ import {
 } from "@/lib/syncConnection";
 import { trpc } from "@/lib/trpc";
 import {
-  CalendarCheck2,
   CircleStop,
   CloudCog,
   CloudOff,
-  LibraryBig,
   MapPin,
-  PackageCheck,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -346,102 +344,77 @@ export default function RepWorkspace() {
   };
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-6 text-white sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.15em] text-[#63e1ba]">
-              Rep field workspace
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-[-.04em]">
-              Today’s route
-            </h2>
-            <p className="mt-2 max-w-xl text-sm text-slate-300">
-              Visit work is captured through immutable sync operations. Web
-              keeps a small browser queue; mobile uses its local encrypted
-              SQLite store.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[.08] p-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Tracking status
-            </p>
-            {shift.data ? (
-              <Button
-                variant="outline"
-                onClick={() => stop.mutate()}
-                className="mt-2 border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              >
-                <CircleStop className="mr-2 h-4 w-4" />
-                Stop shift
-              </Button>
-            ) : (
-              <Button
-                onClick={() =>
-                  consent.mutate({
-                    policyVersion: "rep-location-v1",
-                    retentionDays: 90,
-                  })
-                }
-                className="mt-2 bg-[#49d5a7] text-[#07152a] hover:bg-[#6ee5bf]"
-              >
-                <MapPin className="mr-2 h-4 w-4" />
-                Start shift
-              </Button>
-            )}
-          </div>
-        </div>
-        <div
-          aria-live="polite"
-          data-i18n-dynamic
-          data-testid="sync-connection-status"
-          className={`mt-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
-            connectionTone === "success"
-              ? "border-[#2b9b7c]/35 bg-[#123c3c] text-[#c4ecdf]"
-              : connectionTone === "warning"
-                ? "border-amber-200/30 bg-amber-400/10 text-amber-100"
-                : "border-sky-200/25 bg-sky-400/10 text-sky-100"
-          }`}
-        >
-          <ConnectionIcon
-            className={`h-5 w-5 shrink-0 ${
-              connectionStatus === "syncing" ||
-              connectionStatus === "reconnecting"
-                ? "animate-spin"
-                : ""
-            }`}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{connectionLabel}</p>
-            <p className="mt-0.5 text-xs opacity-85">{queueSummary}</p>
-          </div>
-          {queue.length > 0 && online && connectionStatus !== "syncing" && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void flushQueue()}
-              className="border-current bg-transparent text-inherit hover:bg-white/10 hover:text-inherit"
-            >
-              <RefreshCw className="mr-2 h-3.5 w-3.5" />
-              {tr("Retry sync")}
+      <PageHeader
+        title="Today’s route"
+        description="Visit work is captured through immutable sync operations. Web keeps a small browser queue; mobile uses its local encrypted SQLite store."
+        actions={
+          shift.data ? (
+            <Button variant="outline" onClick={() => stop.mutate()}>
+              <CircleStop className="h-4 w-4" />
+              Stop shift
             </Button>
-          )}
+          ) : (
+            <Button
+              onClick={() =>
+                consent.mutate({
+                  policyVersion: "rep-location-v1",
+                  retentionDays: 90,
+                })
+              }
+            >
+              <MapPin className="h-4 w-4" />
+              Start shift
+            </Button>
+          )
+        }
+      />
+      <div
+        aria-live="polite"
+        data-i18n-dynamic
+        data-testid="sync-connection-status"
+        className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
+          connectionTone === "success"
+            ? "border-primary/20 bg-success-soft text-success"
+            : connectionTone === "warning"
+              ? "border-warning/25 bg-warning-soft text-warning"
+              : "bg-muted text-secondary-foreground"
+        }`}
+      >
+        <ConnectionIcon
+          className={`h-5 w-5 shrink-0 ${
+            connectionStatus === "syncing" ||
+            connectionStatus === "reconnecting"
+              ? "animate-spin"
+              : ""
+          }`}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{connectionLabel}</p>
+          <p className="mt-0.5 text-xs ">{queueSummary}</p>
         </div>
-        {shift.data && (
-          <p className="mt-5 rounded-xl bg-[#173357] px-4 py-3 text-xs text-[#c4ecdf]">
-            <ShieldCheck className="mr-2 inline h-4 w-4" />
-            Active shift: mobile captures every 60 seconds, or every 15 seconds
-            near a planned HCP stop. Stop ends tracking immediately.
-          </p>
+        {queue.length > 0 && online && connectionStatus !== "syncing" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void flushQueue()}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {tr("Retry sync")}
+          </Button>
         )}
-      </section>
+      </div>
+      {shift.data && (
+        <p className="flex items-start gap-2 text-sm leading-6 text-muted-foreground">
+          <ShieldCheck className="mt-1 h-4 w-4 shrink-0" />
+          Active shift: mobile captures every 60 seconds, or every 15 seconds
+          near a planned HCP stop. Stop ends tracking immediately.
+        </p>
+      )}
       <div className="grid gap-5 xl:grid-cols-[1.05fr_.95fr]">
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <CalendarCheck2 className="h-5 w-5 text-[#178066]" />
-              <h3 className="font-bold">Daily call plan</h3>
-            </div>
+            <h3 className="text-base font-medium">Daily call plan</h3>
             <div className="mt-4 space-y-3">
               {dailyPlan.data?.length ? (
                 dailyPlan.data.map(row => (
@@ -458,28 +431,30 @@ export default function RepWorkspace() {
                           : null
                       )
                     }
-                    className="w-full rounded-xl border border-slate-100 bg-slate-50 p-4 text-left transition hover:border-[#9ad7c4] hover:bg-[#f3fcf8]"
+                    className="w-full rounded-lg border border-border bg-muted p-4 text-start transition-colors hover:border-input"
                   >
                     <div className="flex justify-between gap-3">
                       <div>
-                        <p className="font-semibold">
+                        <p className="font-medium">
                           {row.account?.name ?? "Unassigned account"}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {row.plan.objective ?? "Planned call"}
                         </p>
                       </div>
-                      <Badge className="h-fit border-0 bg-[#e9f8f2] capitalize text-[#188064]">
+                      <Badge
+                        className={`h-fit capitalize ${badgeTone(row.plan.priority)}`}
+                      >
                         {row.plan.priority}
                       </Badge>
                     </div>
-                    <p className="mt-3 text-xs text-slate-400">
+                    <p className="mt-3 text-xs text-muted-foreground">
                       {formatDateTime(row.plan.plannedStartAt)}
                     </p>
                   </button>
                 ))
               ) : (
-                <p className="py-10 text-center text-sm text-slate-400">
+                <p className="py-10 text-center text-sm text-muted-foreground">
                   No planned calls assigned for today.
                 </p>
               )}
@@ -488,10 +463,7 @@ export default function RepWorkspace() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2">
-              <PackageCheck className="h-5 w-5 text-[#5865cf]" />
-              <h3 className="font-bold">Sample inventory</h3>
-            </div>
+            <h3 className="text-base font-medium">Sample inventory</h3>
             <form
               onSubmit={event => {
                 event.preventDefault();
@@ -536,15 +508,15 @@ export default function RepWorkspace() {
             <div className="mt-5 space-y-3">
               {inventory.data?.length ? (
                 inventory.data.map(item => (
-                  <div key={item.id} className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-sm font-semibold">{item.productName}</p>
-                    <p className="mt-1 text-xs text-slate-500">
+                  <div key={item.id} className="rounded-lg bg-muted p-3">
+                    <p className="text-sm font-medium">{item.productName}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Lot {item.lotNumber} · Qty {item.quantity}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="py-8 text-center text-sm text-slate-400">
+                <p className="py-8 text-center text-sm text-muted-foreground">
                   No checked-out sample records.
                 </p>
               )}
@@ -554,10 +526,9 @@ export default function RepWorkspace() {
       </div>
       <Card>
         <CardContent className="p-5">
-          <div className="flex items-center gap-2">
-            <Search className="h-5 w-5 text-[#178066]" />
-            <h3 className="font-bold">HCP lookup and visit capture</h3>
-          </div>
+          <h3 className="text-base font-medium">
+            HCP lookup and visit capture
+          </h3>
           <div className="mt-4 grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
             <div>
               <Input
@@ -581,10 +552,10 @@ export default function RepWorkspace() {
                           name: account.name,
                         })
                       }
-                      className={`w-full rounded-xl border p-3 text-left text-sm ${selectedAccount?.id === account.id ? "border-[#35a98a] bg-[#effcf6]" : "border-slate-100 hover:bg-slate-50"}`}
+                      className={`w-full rounded-lg border p-3 text-start text-sm ${selectedAccount?.id === account.id ? "border-primary bg-success-soft" : "border-border hover:bg-muted"}`}
                     >
-                      <p className="font-semibold">{account.name}</p>
-                      <p className="mt-1 text-xs capitalize text-slate-500">
+                      <p className="font-medium">{account.name}</p>
+                      <p className="mt-1 text-xs capitalize text-muted-foreground">
                         {account.accountType} · {account.specialty ?? "General"}
                       </p>
                     </button>
@@ -592,7 +563,7 @@ export default function RepWorkspace() {
               </div>
             </div>
             <form onSubmit={submit} className="space-y-3">
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-medium">
                 {selectedAccount
                   ? selectedAccount.name
                   : "Select an HCP to begin"}
@@ -601,7 +572,7 @@ export default function RepWorkspace() {
                 required
                 value={objective}
                 onChange={event => setObjective(event.target.value)}
-                className="min-h-24 w-full rounded-xl border p-3 text-sm"
+                className="min-h-24 w-full rounded-lg border p-3 text-sm"
                 placeholder="Visit objective"
               />
               <Input
@@ -613,19 +584,16 @@ export default function RepWorkspace() {
               <textarea
                 value={nextSteps}
                 onChange={event => setNextSteps(event.target.value)}
-                className="min-h-20 w-full rounded-xl border p-3 text-sm"
+                className="min-h-20 w-full rounded-lg border p-3 text-sm"
                 placeholder="Next steps"
               />
               <div className="flex items-center justify-between gap-3">
                 <span
-                  className={`text-xs font-semibold ${online ? "text-[#178066]" : "text-[#b96b22]"}`}
+                  className={`text-xs font-medium ${online ? "text-primary" : "text-muted-foreground"}`}
                 >
                   {connectionLabel}
                 </span>
-                <Button
-                  disabled={connectionStatus === "syncing"}
-                  className="bg-[#147d66] hover:bg-[#0f6956]"
-                >
+                <Button disabled={connectionStatus === "syncing"}>
                   Record visit
                 </Button>
               </div>
@@ -635,11 +603,10 @@ export default function RepWorkspace() {
       </Card>
       <Card>
         <CardContent className="p-5">
-          <div className="flex items-center gap-2">
-            <LibraryBig className="h-5 w-5 text-[#b96b22]" />
-            <h3 className="font-bold">Approved content for HCP discussion</h3>
-          </div>
-          <p className="mt-2 text-sm text-slate-500">
+          <h3 className="text-base font-medium">
+            Approved content for HCP discussion
+          </h3>
+          <p className="mt-2 text-sm text-muted-foreground">
             Only currently approved materials can be presented. Each
             presentation is immutable evidence tied to the selected HCP.
           </p>
@@ -648,18 +615,18 @@ export default function RepWorkspace() {
               approvedContent.data.map(item => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-100 p-4"
+                  className="rounded-lg border border-border p-4"
                 >
-                  <p className="font-semibold">{item.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="font-medium">{item.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {item.contentType} · version {item.version}
                   </p>
-                  <p className="mt-3 line-clamp-3 text-sm text-slate-600">
+                  <p className="mt-3 line-clamp-3 text-sm text-secondary-foreground">
                     {item.description ?? item.body}
                   </p>
                   <Button
                     size="sm"
-                    className="mt-4 bg-[#b96b22] hover:bg-[#985010]"
+                    className="mt-4"
                     disabled={!selectedAccount || recordPresentation.isPending}
                     onClick={() =>
                       selectedAccount &&
@@ -676,7 +643,7 @@ export default function RepWorkspace() {
                 </div>
               ))
             ) : (
-              <p className="py-6 text-sm text-slate-400">
+              <p className="py-6 text-sm text-muted-foreground">
                 No approved materials are currently available.
               </p>
             )}
@@ -686,7 +653,7 @@ export default function RepWorkspace() {
       {queue.length > 0 && (
         <button
           onClick={() => void flushQueue()}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#eed9ba] bg-[#fffaf1] p-3 text-sm font-semibold text-[#9a5c1b]"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border bg-muted p-3 text-sm font-medium text-muted-foreground"
         >
           <RefreshCw className="h-4 w-4" />
           {tr("Sync queued visits")}
@@ -695,22 +662,22 @@ export default function RepWorkspace() {
       {queue.length > 0 && (
         <div
           data-i18n-dynamic
-          className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600"
+          className="space-y-2 rounded-lg border border-border bg-card p-4 text-xs text-secondary-foreground"
         >
           {queue.map(item => (
             <div
               key={item.clientMutationId}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <span className="font-semibold">{item.accountName}</span>
+              <span className="font-medium">{item.accountName}</span>
               <span>
                 {tr("Attempts")}: {item.syncAttempts ?? 0}
                 {item.lastAttemptAt
-                  ? ` · ${new Date(item.lastAttemptAt).toLocaleString()}`
+                  ? ` · ${formatDateTime(item.lastAttemptAt)}`
                   : ""}
               </span>
               {item.lastFailureReason && (
-                <span className="w-full text-amber-700">
+                <span className="w-full text-warning">
                   {tr("Last failure")}: {item.lastFailureReason}
                 </span>
               )}

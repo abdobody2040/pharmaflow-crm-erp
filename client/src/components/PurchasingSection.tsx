@@ -247,7 +247,7 @@ export function PurchasingSection({ role }: { role: string }) {
               <Name>{request.productName}</Name> ×{" "}
               {formatNumber(request.requestedQuantity)}
               <Name>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted-foreground">
                   {request.reviewNote ?? request.rationale}
                 </span>
               </Name>
@@ -263,7 +263,7 @@ export function PurchasingSection({ role }: { role: string }) {
         )}
       </Records>
       {canReview && !!orders.data?.length && (
-        <p className="mt-5 text-sm font-bold">{tr("Purchase orders")}</p>
+        <p className="mt-5 text-sm font-medium">{tr("Purchase orders")}</p>
       )}
       <Records items={orders.data}>
         {order => (
@@ -272,7 +272,7 @@ export function PurchasingSection({ role }: { role: string }) {
               <Name>
                 {order.productName} · {order.supplierName}
               </Name>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-muted-foreground">
                 {tr("Received")} {formatNumber(order.receivedQuantity)} /{" "}
                 {formatNumber(order.orderedQuantity)} · {tr("Unit cost")}{" "}
                 {formatMoney(order.unitCost)}

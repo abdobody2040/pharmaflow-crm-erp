@@ -1,19 +1,13 @@
+import { badgeTone } from "@/components/Page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { FileUp, LibraryBig } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { toast } from "sonner";
-
-const tone = (status: string) =>
-  status === "approved"
-    ? "bg-[#e9f8f2] text-[#147d66]"
-    : status === "draft"
-      ? "bg-[#eef2ff] text-[#5865cf]"
-      : "bg-[#fff2ed] text-[#b7594f]";
 
 export default function MarketingContentManager() {
   const utils = trpc.useUtils();
@@ -71,10 +65,7 @@ export default function MarketingContentManager() {
     <div className="grid gap-5 xl:grid-cols-[.75fr_1.25fr]">
       <Card>
         <CardContent className="p-5">
-          <div className="flex items-center gap-2">
-            <LibraryBig className="h-5 w-5 text-[#b96b22]" />
-            <h3 className="font-bold">Approved-content draft</h3>
-          </div>
+          <h3 className="text-base font-medium">Approved-content draft</h3>
           <form
             className="mt-4 space-y-3"
             onSubmit={(event: FormEvent) => {
@@ -111,7 +102,6 @@ export default function MarketingContentManager() {
                     assetDataUrl: "",
                   }))
                 }
-                className="h-10 rounded-md border px-3 text-sm"
               >
                 <option value="html">HTML / talking point</option>
                 <option value="link">External approved link</option>
@@ -142,7 +132,7 @@ export default function MarketingContentManager() {
               placeholder="Description"
             />
             {requiresAsset ? (
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-3 text-sm text-slate-600">
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-3 text-sm text-secondary-foreground">
                 <FileUp className="h-4 w-4" />
                 {content.assetDataUrl
                   ? "Approved asset attached"
@@ -172,7 +162,7 @@ export default function MarketingContentManager() {
               />
             )}
             <Button
-              className="w-full bg-[#b96b22] hover:bg-[#985010]"
+              className="w-full"
               disabled={
                 create.isPending || (requiresAsset && !content.assetDataUrl)
               }
@@ -184,25 +174,27 @@ export default function MarketingContentManager() {
       </Card>
       <Card>
         <CardContent className="p-5">
-          <h3 className="font-bold">CLM library</h3>
+          <h3 className="text-base font-medium">CLM library</h3>
           <div className="mt-4 space-y-3">
             {contents.data?.length ? (
               contents.data.map(item => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-100 p-4"
+                  className="rounded-lg border border-border p-4"
                 >
                   <div className="flex justify-between gap-3">
                     <div>
-                      <p className="font-semibold">{item.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="font-medium">{item.title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.contentType} · version {item.version}
                         {item.assetUrl ? " · asset attached" : ""}
                       </p>
                     </div>
-                    <Badge className={tone(item.status)}>{item.status}</Badge>
+                    <Badge className={badgeTone(item.status)}>
+                      {item.status}
+                    </Badge>
                   </div>
-                  <p className="mt-2 line-clamp-2 text-sm text-slate-600">
+                  <p className="mt-2 line-clamp-2 text-sm text-secondary-foreground">
                     {item.description ?? item.body}
                   </p>
                   <div className="mt-3 flex gap-2">
@@ -210,7 +202,6 @@ export default function MarketingContentManager() {
                       <>
                         <Button
                           size="sm"
-                          className="bg-[#147d66]"
                           onClick={() =>
                             review.mutate({ id: item.id, status: "approved" })
                           }
@@ -243,7 +234,7 @@ export default function MarketingContentManager() {
                 </div>
               ))
             ) : (
-              <p className="py-10 text-center text-sm text-slate-400">
+              <p className="py-10 text-center text-sm text-muted-foreground">
                 No content items are available.
               </p>
             )}

@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +14,10 @@ import {
 } from "@/components/ui/select";
 import { trpc } from "@/lib/trpc";
 import {
-  Cable,
   Copy,
   KeyRound,
   PauseCircle,
   PlayCircle,
-  Send,
   ShieldCheck,
   Webhook,
 } from "lucide-react";
@@ -91,11 +90,11 @@ export default function IntegrationsPage() {
     return (
       <Card>
         <CardContent className="p-10 text-center">
-          <ShieldCheck className="mx-auto h-8 w-8 text-slate-400" />
-          <h2 className="mt-4 text-xl font-bold">
+          <ShieldCheck className="mx-auto h-8 w-8 text-muted-foreground" />
+          <h2 className="mt-4 text-xl font-medium">
             Integration administration is restricted
           </h2>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             Only tenant administrators can issue API credentials or enable
             outbound webhooks.
           </p>
@@ -104,33 +103,24 @@ export default function IntegrationsPage() {
     );
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#178066]">
-          Self-hosted gateway
-        </p>
-        <h2 className="mt-2 text-3xl font-bold tracking-[-.04em] text-[#172033]">
-          Integrations
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          Versioned tenant API keys are stored only as hashes. Webhooks are
-          limited to public HTTPS endpoints and every delivery retains a compact
-          audit record without raw payload data.
-        </p>
-      </div>
+      <PageHeader
+        title="Integrations"
+        description="Versioned tenant API keys are stored only as hashes. Webhooks are limited to public HTTPS endpoints and every delivery retains a compact audit record without raw payload data."
+      />
       {issued && (
-        <Card className="border-amber-200 bg-amber-50">
+        <Card className="border-warning/25 bg-warning-soft">
           <CardContent className="p-5">
             <div className="flex items-start gap-3">
-              <KeyRound className="mt-0.5 h-5 w-5 text-amber-700" />
+              <KeyRound className="mt-0.5 h-[18px] w-[18px] text-warning" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-amber-950">
+                <p className="font-medium text-warning">
                   Copy this API key now
                 </p>
-                <p className="mt-1 text-sm text-amber-900">
+                <p className="mt-1 text-sm text-warning">
                   The raw key is shown once and cannot be recovered after this
                   screen is dismissed.
                 </p>
-                <code className="mt-3 block break-all rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-slate-800">
+                <code className="mt-3 block break-all rounded-xl border border-warning/25 bg-card px-3 py-2 text-xs text-foreground">
                   {issued}
                 </code>
               </div>
@@ -148,10 +138,7 @@ export default function IntegrationsPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-emerald-600" />
-              Issue v1 API key
-            </CardTitle>
+            <CardTitle className="text-base">Issue v1 API key</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
@@ -195,8 +182,7 @@ export default function IntegrationsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Webhook className="h-5 w-5 text-emerald-600" />
+            <CardTitle className="text-base">
               Register outbound webhook
             </CardTitle>
           </CardHeader>
@@ -272,14 +258,11 @@ export default function IntegrationsPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Cable className="h-5 w-5 text-emerald-600" />
-            Versioned API credentials
-          </CardTitle>
+          <CardTitle className="text-base">Versioned API credentials</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="border-b text-xs uppercase tracking-wide text-slate-500">
+          <table className="w-full min-w-[700px] text-start text-sm">
+            <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th className="pb-3">Label</th>
                 <th className="pb-3">Prefix</th>
@@ -293,19 +276,15 @@ export default function IntegrationsPage() {
               {(keys.data ?? []).map(key => (
                 <tr key={key.id} className="border-b last:border-0">
                   <td className="py-4 font-medium">{key.label}</td>
-                  <td className="py-4 font-mono text-xs text-slate-600">
+                  <td className="py-4 font-mono text-xs text-secondary-foreground">
                     {key.keyPrefix}…
                   </td>
-                  <td className="py-4 text-slate-500">
+                  <td className="py-4 text-muted-foreground">
                     {(key.scopes as string[]).join(", ")}
                   </td>
                   <td className="py-4">{key.apiVersion}</td>
                   <td className="py-4">
-                    <Badge
-                      variant={
-                        key.status === "active" ? "secondary" : "outline"
-                      }
-                    >
+                    <Badge className={`capitalize ${badgeTone(key.status)}`}>
                       {key.status}
                     </Badge>
                   </td>
@@ -329,7 +308,10 @@ export default function IntegrationsPage() {
               ))}
               {!keys.data?.length && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                  <td
+                    colSpan={6}
+                    className="py-10 text-center text-muted-foreground"
+                  >
                     No integration API keys have been issued.
                   </td>
                 </tr>
@@ -340,8 +322,7 @@ export default function IntegrationsPage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Send className="h-5 w-5 text-emerald-600" />
+          <CardTitle className="text-base">
             Controlled webhook endpoints
           </CardTitle>
         </CardHeader>
@@ -349,24 +330,21 @@ export default function IntegrationsPage() {
           {(endpoints.data ?? []).map(endpoint => (
             <div
               key={endpoint.id}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 p-4 lg:flex-row lg:items-center"
+              className="flex flex-col justify-between gap-3 rounded-lg border border-border p-4 lg:flex-row lg:items-center"
             >
               <div>
-                <p className="font-semibold">
+                <p className="font-medium">
                   {endpoint.name}{" "}
                   <Badge
-                    className="ml-2"
-                    variant={
-                      endpoint.status === "active" ? "secondary" : "outline"
-                    }
+                    className={`ms-2 capitalize ${badgeTone(endpoint.status)}`}
                   >
                     {endpoint.status}
                   </Badge>
                 </p>
-                <p className="mt-1 break-all text-xs text-slate-500">
+                <p className="mt-1 break-all text-xs text-muted-foreground">
                   {endpoint.endpointUrl}
                 </p>
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-muted-foreground">
                   v{endpoint.payloadVersion} ·{" "}
                   {(endpoint.eventTypes as string[]).join(", ")}
                 </p>
@@ -384,7 +362,7 @@ export default function IntegrationsPage() {
                       })
                     }
                   >
-                    <PauseCircle className="mr-1 h-4 w-4" />
+                    <PauseCircle className="h-4 w-4" />
                     Pause
                   </Button>
                 ) : endpoint.status === "paused" ? (
@@ -399,7 +377,7 @@ export default function IntegrationsPage() {
                       })
                     }
                   >
-                    <PlayCircle className="mr-1 h-4 w-4" />
+                    <PlayCircle className="h-4 w-4" />
                     Resume
                   </Button>
                 ) : null}
@@ -420,7 +398,7 @@ export default function IntegrationsPage() {
             </div>
           ))}
           {!endpoints.data?.length && (
-            <p className="py-8 text-center text-sm text-slate-500">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               No outbound webhook endpoints are enabled.
             </p>
           )}
@@ -431,8 +409,8 @@ export default function IntegrationsPage() {
           <CardTitle>Latest delivery evidence</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="border-b text-xs uppercase tracking-wide text-slate-500">
+          <table className="w-full min-w-[700px] text-start text-sm">
+            <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th className="pb-3">Event</th>
                 <th className="pb-3">Status</th>
@@ -447,25 +425,24 @@ export default function IntegrationsPage() {
                   <td className="py-4">{row.eventType}</td>
                   <td className="py-4">
                     <Badge
-                      variant={
-                        row.deliveryStatus === "delivered"
-                          ? "secondary"
-                          : "outline"
-                      }
+                      className={`capitalize ${badgeTone(row.deliveryStatus)}`}
                     >
                       {row.deliveryStatus}
                     </Badge>
                   </td>
                   <td className="py-4">{row.httpStatus ?? "—"}</td>
                   <td className="py-4">{row.durationMs} ms</td>
-                  <td className="py-4 font-mono text-xs text-slate-500">
+                  <td className="py-4 font-mono text-xs text-muted-foreground">
                     {row.payloadHash.slice(0, 16)}…
                   </td>
                 </tr>
               ))}
               {!deliveries.data?.length && (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                  <td
+                    colSpan={5}
+                    className="py-10 text-center text-muted-foreground"
+                  >
                     No delivery attempts have been made.
                   </td>
                 </tr>

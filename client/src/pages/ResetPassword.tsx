@@ -34,7 +34,7 @@ export default function ResetPasswordPage() {
     value: string,
     change: (value: string) => void
   ) => (
-    <label className="grid gap-1.5 text-sm font-semibold text-slate-600">
+    <label className="grid gap-1.5 text-sm font-medium text-secondary-foreground">
       {tr(label)}
       <Input
         required
@@ -48,18 +48,12 @@ export default function ResetPasswordPage() {
     </label>
   );
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f3f6f8] p-6">
-      <form
-        onSubmit={submit}
-        className="grid w-full max-w-sm gap-4 rounded-3xl border border-slate-200 bg-white p-7"
-      >
-        <h1 className="text-xl font-bold">{tr("Choose a new password")}</h1>
+    <main className="grid min-h-screen place-items-center bg-background p-6">
+      <form onSubmit={submit} className="grid w-full max-w-sm gap-4">
+        <h1 className="text-2xl font-medium">{tr("Choose a new password")}</h1>
         {field("New password (14 characters or more)", password, setPassword)}
         {field("Repeat the new password", confirm, setConfirm)}
-        <Button
-          disabled={reset.isPending}
-          className="bg-[#147d66] hover:bg-[#0f6956]"
-        >
+        <Button disabled={reset.isPending}>
           {tr("Save the new password")}
         </Button>
       </form>

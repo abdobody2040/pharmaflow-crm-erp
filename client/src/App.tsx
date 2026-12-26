@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -42,29 +43,26 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 
 function SettingsPage() {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <ChangePasswordCard />
-      <EmailVerificationCard />
-      <div className="rounded-3xl border border-slate-200 bg-white p-7">
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-          Deployment posture
-        </p>
-        <h2 className="mt-2 text-xl font-bold">Self-hosted runtime</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-500">
-          The included Docker Compose stack runs the Node application, MySQL
-          database, and Nginx proxy with environment-templated configuration.
-        </p>
-      </div>
-      <div className="rounded-3xl border border-slate-200 bg-white p-7">
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-          Compliance posture
-        </p>
-        <h2 className="mt-2 text-xl font-bold">Append-only records</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-500">
-          Application routes do not register update or delete operations for
-          visit logs, samples, e-signatures, or audit evidence. The MySQL
-          deployment migration also installs mutation-blocking triggers.
-        </p>
+    <div className="space-y-6">
+      <PageHeader title="Settings" />
+      <div className="grid gap-6 md:grid-cols-2">
+        <ChangePasswordCard />
+        <EmailVerificationCard />
+        <div className="rounded-xl border border-border bg-card p-5">
+          <h2 className="text-base font-medium">Self-hosted runtime</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            The included Docker Compose stack runs the Node application, MySQL
+            database, and Nginx proxy with environment-templated configuration.
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-5">
+          <h2 className="text-base font-medium">Append-only records</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Application routes do not register update or delete operations for
+            visit logs, samples, e-signatures, or audit evidence. The MySQL
+            deployment migration also installs mutation-blocking triggers.
+          </p>
+        </div>
       </div>
     </div>
   );

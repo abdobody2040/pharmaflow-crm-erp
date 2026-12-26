@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import {
   formatDate,
   formatDateTime,
@@ -70,10 +71,10 @@ export default function ComplianceAdmin() {
     return (
       <Card>
         <CardContent className="p-8">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-xl font-medium">
             Compliance review access is restricted
           </h2>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             An administrator or executive role is required to review regulated
             evidence and access controls.
           </p>
@@ -84,17 +85,10 @@ export default function ComplianceAdmin() {
   const periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
   return (
     <section className="space-y-6">
-      <div className="rounded-3xl bg-[#10203d] p-7 text-white">
-        <p className="text-xs font-bold uppercase tracking-widest text-[#63e1ba]">
-          Part 11-style controls
-        </p>
-        <h2 className="mt-2 text-3xl font-bold">Compliance review center</h2>
-        <p className="mt-2 max-w-3xl text-sm text-slate-300">
-          Review immutable evidence, current access, controlled workflow
-          changes, and the sample distribution chain without altering regulated
-          records.
-        </p>
-      </div>
+      <PageHeader
+        title="Compliance review center"
+        description="Review immutable evidence, current access, controlled workflow changes, and the sample distribution chain without altering regulated records."
+      />
       <div className="grid gap-4 md:grid-cols-4">
         {[
           {
@@ -120,24 +114,19 @@ export default function ComplianceAdmin() {
         ].map(item => (
           <Card key={item.label}>
             <CardContent className="p-5">
-              <item.icon className="h-5 w-5 text-[#147d66]" />
-              <p className="mt-4 text-3xl font-bold">{item.value}</p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
-                {item.label}
-              </p>
+              <item.icon className="h-5 w-5 text-primary" />
+              <p className="mt-4 text-3xl font-medium">{item.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{item.label}</p>
             </CardContent>
           </Card>
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#147d66]">
-                  Access review
-                </p>
-                <h3 className="mt-1 text-lg font-bold">Who can access what</h3>
+                <h3 className="text-base font-medium">Who can access what</h3>
               </div>
               <Button
                 disabled={generate.isPending}
@@ -154,20 +143,20 @@ export default function ComplianceAdmin() {
             </div>
             <div className="mt-5 space-y-3">
               {!reviews.data?.length ? (
-                <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+                <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">
                   No access-review evidence exists for this tenant yet.
                 </p>
               ) : (
                 reviews.data.slice(0, 4).map(review => (
                   <div
                     key={review.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
+                    className="flex items-center justify-between rounded-lg border border-border p-4"
                   >
                     <div>
                       <p className="font-medium capitalize">
                         {review.scope.replaceAll("_", " ")}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {formatDateTime(review.createdAt)} · {review.status}
                       </p>
                     </div>
@@ -188,11 +177,8 @@ export default function ComplianceAdmin() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#147d66]">
-              Validated workflow change control
-            </p>
-            <h3 className="mt-1 text-lg font-bold">
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">
               Propose a controlled change
             </h3>
             <div className="mt-5 grid gap-3">
@@ -235,10 +221,7 @@ export default function ComplianceAdmin() {
             </div>
             <div className="mt-4 space-y-2">
               {changes.data?.slice(0, 3).map(change => (
-                <p
-                  key={change.id}
-                  className="rounded-lg bg-slate-50 p-3 text-sm"
-                >
+                <p key={change.id} className="rounded-lg bg-muted p-3 text-sm">
                   <span className="font-medium">{change.workflowKey}</span> ·{" "}
                   {change.status}
                 </p>
@@ -248,19 +231,18 @@ export default function ComplianceAdmin() {
         </Card>
       </div>
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#147d66]" />
+            <ShieldCheck className="h-[18px] w-[18px] text-primary" />
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-[#147d66]">
-                Audit trail
-              </p>
-              <h3 className="font-bold">Recent immutable system evidence</h3>
+              <h3 className="text-base font-medium">
+                Recent immutable system evidence
+              </h3>
             </div>
           </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+              <thead className="text-start text-xs text-muted-foreground">
                 <tr>
                   <th className="pb-3">Time</th>
                   <th className="pb-3">Event</th>
@@ -271,12 +253,12 @@ export default function ComplianceAdmin() {
               <tbody>
                 {audit.data?.map(event => (
                   <tr key={event.id} className="border-t">
-                    <td className="py-3 text-slate-500">
+                    <td className="py-3 text-muted-foreground">
                       {formatDateTime(event.createdAt)}
                     </td>
                     <td className="py-3 font-medium">{event.eventType}</td>
                     <td className="py-3">{event.entityType}</td>
-                    <td className="py-3 text-slate-500">
+                    <td className="py-3 text-muted-foreground">
                       {event.reason ?? "—"}
                     </td>
                   </tr>
@@ -287,14 +269,11 @@ export default function ComplianceAdmin() {
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-5 w-5 text-[#147d66]" />
+            <ClipboardCheck className="h-[18px] w-[18px] text-primary" />
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-[#147d66]">
-                Sample chain of custody
-              </p>
-              <h3 className="font-bold">
+              <h3 className="text-base font-medium">
                 Allocation through hand-off, lot, expiry, and linked visit
                 evidence
               </h3>
@@ -302,7 +281,7 @@ export default function ComplianceAdmin() {
           </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[920px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+              <thead className="text-start text-xs text-muted-foreground">
                 <tr>
                   <th className="pb-3">Occurred</th>
                   <th className="pb-3">Product / lot</th>
@@ -316,7 +295,7 @@ export default function ComplianceAdmin() {
               <tbody>
                 {custody.data?.map(record => (
                   <tr key={record.id} className="border-t">
-                    <td className="py-3 text-slate-500">
+                    <td className="py-3 text-muted-foreground">
                       {formatDateTime(record.occurredAt)}
                     </td>
                     <td className="py-3 font-medium">

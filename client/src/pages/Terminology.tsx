@@ -1,12 +1,12 @@
+import { PageHeader } from "@/components/Page";
 import { useState } from "react";
-import { Archive, Languages, Plus, Save } from "lucide-react";
+import { Archive, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { AccessDenied } from "./Tenants";
 
 const editors = ["admin", "manager"];
@@ -49,28 +49,13 @@ export default function TerminologyPage() {
   };
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-7 text-white">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[#63e1ba]">
-              Tenant language governance
-            </p>
-            <h2 className="mt-2 text-3xl font-bold">Specialized terminology</h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">
-              Maintain approved English and Arabic terms for this tenant’s
-              field, clinical, commercial, and compliance vocabulary. Each
-              change is tenant-scoped and audited.
-            </p>
-          </div>
-          <Languages className="h-9 w-9 text-[#63e1ba]" />
-        </div>
-      </section>
+      <PageHeader
+        title="Specialized terminology"
+        description="Maintain approved English and Arabic terms for this tenant’s field, clinical, commercial, and compliance vocabulary. Each change is tenant-scoped and audited."
+      />
       <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-2">
-            <Plus className="h-5 w-5 text-[#147d66]" />
-            <h3 className="font-bold">Add or update a term</h3>
-          </div>
+        <CardContent className="p-5">
+          <h3 className="text-base font-medium">Add or update a term</h3>
           <form className="mt-5 grid gap-3 md:grid-cols-2" onSubmit={submit}>
             <Input
               required
@@ -109,27 +94,29 @@ export default function TerminologyPage() {
                 setForm({ ...form, context: event.target.value })
               }
             />
-            <Textarea
-              className="md:col-span-2"
-              readOnly
-              value="Saving an existing key updates its active tenant-specific translation. Deactivation is an audited archive action, not a hard delete."
-            />
+            <p className="text-sm leading-6 text-muted-foreground md:col-span-2">
+              Saving an existing key updates its active tenant-specific
+              translation. Deactivation is an audited archive action, not a hard
+              delete.
+            </p>
             <Button className="md:col-span-2" disabled={save.isPending}>
-              <Save className="mr-2 h-4 w-4" />
+              <Save className="h-4 w-4" />
               {save.isPending ? "Saving terminology…" : "Save terminology"}
             </Button>
           </form>
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="p-6">
-          <h3 className="font-bold">Active tenant terms</h3>
+        <CardContent className="p-5">
+          <h3 className="text-base font-medium">Active tenant terms</h3>
           {terms.isLoading ? (
-            <p className="mt-4 text-sm text-slate-500">Loading terminology…</p>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Loading terminology…
+            </p>
           ) : terms.data?.length ? (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-slate-500">
+                <thead className="text-start text-xs text-muted-foreground">
                   <tr>
                     <th className="p-2">Key</th>
                     <th className="p-2">English</th>
@@ -140,23 +127,27 @@ export default function TerminologyPage() {
                 </thead>
                 <tbody>
                   {terms.data.map(term => (
-                    <tr key={term.id} className="border-t border-slate-100">
-                      <td className="p-2 font-mono text-xs">{term.termKey}</td>
-                      <td className="p-2">{term.englishTerm}</td>
+                    <tr key={term.id} className="border-t border-border">
+                      <td data-i18n-dynamic className="p-2 font-mono text-xs">
+                        {term.termKey}
+                      </td>
+                      <td data-i18n-dynamic className="p-2">
+                        {term.englishTerm}
+                      </td>
                       <td className="p-2" dir="rtl">
                         {term.arabicTerm}
                       </td>
-                      <td className="p-2 text-slate-500">
+                      <td className="p-2 text-muted-foreground">
                         {term.context ?? "—"}
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="p-2 text-end">
                         <Button
                           size="sm"
                           variant="outline"
                           disabled={archive.isPending}
                           onClick={() => archive.mutate({ id: term.id })}
                         >
-                          <Archive className="mr-1 h-3.5 w-3.5" />
+                          <Archive className="h-3.5 w-3.5" />
                           Archive
                         </Button>
                       </td>
@@ -166,7 +157,7 @@ export default function TerminologyPage() {
               </table>
             </div>
           ) : (
-            <p className="mt-4 rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+            <p className="mt-4 rounded-lg bg-muted p-5 text-sm text-muted-foreground">
               No specialized terms have been configured for this tenant.
             </p>
           )}

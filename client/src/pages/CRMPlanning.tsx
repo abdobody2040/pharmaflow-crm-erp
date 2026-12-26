@@ -1,3 +1,5 @@
+import { useLanguage } from "@/contexts/LanguageContext";
+import { PageHeader, Stat } from "@/components/Page";
 import {
   formatDate,
   formatDateTime,
@@ -35,12 +37,7 @@ export function TerritoryManager() {
   if (!user || !managers.includes(user.role)) return <AccessDenied />;
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-          Field force design
-        </p>
-        <h2 className="mt-1 text-2xl font-bold">Territory management</h2>
-      </div>
+      <PageHeader title="Territory management" />
       <Card>
         <CardContent className="p-5">
           <form
@@ -70,8 +67,8 @@ export function TerritoryManager() {
         {list.data?.map(t => (
           <Card key={t.id}>
             <CardContent className="p-4">
-              <p className="font-bold">{t.name}</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="font-medium">{t.name}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {t.code} · {t.status}
               </p>
             </CardContent>
@@ -102,12 +99,7 @@ export function CyclePlanner() {
   if (!user || !managers.includes(user.role)) return <AccessDenied />;
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-          Call planning
-        </p>
-        <h2 className="mt-1 text-2xl font-bold">Cycle planner</h2>
-      </div>
+      <PageHeader title="Cycle planner" />
       <Card>
         <CardContent className="p-5">
           <form
@@ -149,8 +141,8 @@ export function CyclePlanner() {
             <CardContent className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-bold">{p.name}</p>
-                  <p className="mt-1 text-sm capitalize text-slate-500">
+                  <p className="font-medium">{p.name}</p>
+                  <p className="mt-1 text-sm capitalize text-muted-foreground">
                     {p.status} · {formatDate(p.startDate)}–
                     {formatDate(p.endDate)}
                   </p>
@@ -172,6 +164,7 @@ export function CyclePlanner() {
   );
 }
 export function AccountDetail() {
+  const { tr } = useLanguage();
   const [, params] = useRoute("/crm/accounts/:id");
   const { user } = useAuth();
   const utils = trpc.useUtils();
@@ -215,109 +208,84 @@ export function AccountDetail() {
   };
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-          Customer 360
-        </p>
-        <h2 className="mt-1 text-2xl font-bold">
-          {data?.account.name ?? "Account detail"}
-        </h2>
-        <p className="mt-2 text-sm text-slate-500">
-          {data?.account.accountType} ·{" "}
-          {data?.account.specialty ?? "No specialty recorded"} · Tier{" "}
-          {data?.account.tier?.toUpperCase()}
-        </p>
-      </div>
+      <PageHeader
+        title={data?.account.name ?? "Account detail"}
+        description={
+          <>
+            {data?.account.accountType} ·{" "}
+            {data?.account.specialty ?? "No specialty recorded"} · Tier{" "}
+            {data?.account.tier?.toUpperCase()}
+          </>
+        }
+      />
       {overview.isLoading ? (
         <Card>
-          <CardContent className="p-5 text-sm text-slate-500">
+          <CardContent className="p-5 text-sm text-muted-foreground">
             Loading unified account view…
           </CardContent>
         </Card>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs uppercase text-slate-500">Contacts</p>
-                <p className="mt-1 text-2xl font-bold">
-                  {data?.contacts.length ?? 0}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs uppercase text-slate-500">
-                  Recent visits
-                </p>
-                <p className="mt-1 text-2xl font-bold">
-                  {data?.recentVisits.length ?? 0}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs uppercase text-slate-500">
-                  Planned activity
-                </p>
-                <p className="mt-1 text-2xl font-bold">
-                  {data?.plannedActivity.length ?? 0}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs uppercase text-slate-500">
-                  Open opportunities
-                </p>
-                <p className="mt-1 text-2xl font-bold">
-                  {data?.opportunities.filter(o => o.status === "open")
-                    .length ?? 0}
-                </p>
-              </CardContent>
-            </Card>
+            <Stat label="Contacts" value={data?.contacts.length ?? 0} />
+            <Stat
+              label="Recent visits"
+              value={data?.recentVisits.length ?? 0}
+            />
+            <Stat
+              label="Planned activity"
+              value={data?.plannedActivity.length ?? 0}
+            />
+            <Stat
+              label="Open opportunities"
+              value={
+                data?.opportunities.filter(o => o.status === "open").length ?? 0
+              }
+            />
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Associated contacts</h3>
+                <h3 className="text-base font-medium">Associated contacts</h3>
                 <div className="mt-4 space-y-2">
                   {data?.contacts.length ? (
                     data.contacts.map(c => (
                       <div
                         key={c.id}
-                        className="rounded-lg bg-slate-50 p-3 text-sm"
+                        className="rounded-lg bg-muted p-3 text-sm"
                       >
                         {c.firstName} {c.lastName}
-                        <span className="ml-2 text-slate-400">
+                        <span className="ms-2 text-muted-foreground">
                           {c.title ?? c.email ?? ""}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-sm text-slate-400">No contacts.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No contacts.
+                    </p>
                   )}
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Account affiliations</h3>
+                <h3 className="text-base font-medium">Account affiliations</h3>
                 <div className="mt-4 space-y-2">
                   {data?.affiliations.length ? (
                     data.affiliations.map(a => (
                       <div
                         key={a.id}
-                        className="rounded-lg bg-slate-50 p-3 text-sm"
+                        className="rounded-lg bg-muted p-3 text-sm"
                       >
                         <b>{a.relatedAccount?.name ?? "Related account"}</b>
-                        <span className="ml-2 capitalize text-slate-500">
+                        <span className="ms-2 capitalize text-muted-foreground">
                           {a.relationshipType.replaceAll("_", " ")}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-muted-foreground">
                       No affiliations yet.
                     </p>
                   )}
@@ -328,7 +296,6 @@ export function AccountDetail() {
                       required
                       value={relatedId}
                       onChange={e => setRelatedId(e.target.value)}
-                      className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm"
                     >
                       <option value="">Choose related account</option>
                       {accounts.data
@@ -346,7 +313,6 @@ export function AccountDetail() {
                           e.target.value as typeof relationshipType
                         )
                       }
-                      className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm"
                     >
                       <option value="affiliated_with">Affiliated with</option>
                       <option value="employs">Employs</option>
@@ -365,61 +331,59 @@ export function AccountDetail() {
             </Card>
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Visit and planned activity</h3>
+                <h3 className="text-base font-medium">
+                  Visit and planned activity
+                </h3>
                 <div className="mt-4 space-y-2">
                   {[
                     ...(data?.recentVisits ?? []).map(v => ({
                       id: v.id,
-                      label: `Visit · ${formatDate(v.occurredAt)}`,
+                      label: `${tr("Visit")} · ${formatDate(v.occurredAt)}`,
                     })),
                     ...(data?.plannedActivity ?? []).map(v => ({
                       id: v.id,
-                      label: `Planned · ${formatDate(v.plannedStartAt)}`,
+                      label: `${tr("Planned")} · ${formatDate(v.plannedStartAt)}`,
                     })),
                   ]
                     .slice(0, 8)
                     .map(item => (
                       <div
                         key={item.id}
-                        className="rounded-lg bg-slate-50 p-3 text-sm"
+                        className="rounded-lg bg-muted p-3 text-sm"
                       >
                         {item.label}
                       </div>
                     )) || (
-                    <p className="text-sm text-slate-400">No activity.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No activity.
+                    </p>
                   )}
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Commercial context</h3>
+                <h3 className="text-base font-medium">Commercial context</h3>
                 <div className="mt-4 space-y-2">
                   {data?.opportunities.map(o => (
-                    <div
-                      key={o.id}
-                      className="rounded-lg bg-slate-50 p-3 text-sm"
-                    >
+                    <div key={o.id} className="rounded-lg bg-muted p-3 text-sm">
                       <b>{o.name}</b>
-                      <span className="ml-2 capitalize text-slate-500">
+                      <span className="ms-2 capitalize text-muted-foreground">
                         {o.stage}
                       </span>
                     </div>
                   ))}
                   {data?.commercialSignals.map(s => (
-                    <div
-                      key={s.id}
-                      className="rounded-lg bg-slate-50 p-3 text-sm"
-                    >
+                    <div key={s.id} className="rounded-lg bg-muted p-3 text-sm">
                       {s.signalType}: {s.value}{" "}
-                      <span className="text-slate-400">
+                      <span className="text-muted-foreground">
                         {formatDate(s.observedAt)}
                       </span>
                     </div>
                   ))}
                   {!data?.opportunities.length &&
                     !data?.commercialSignals.length && (
-                      <p className="text-sm text-slate-400">
+                      <p className="text-sm text-muted-foreground">
                         No active opportunity or commercial signal.
                       </p>
                     )}

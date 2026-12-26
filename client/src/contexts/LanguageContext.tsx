@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { arabicScreens } from "@/lib/arabicScreens";
 import { trpc } from "@/lib/trpc";
 
 export type Language = "en" | "ar";
@@ -1097,6 +1098,7 @@ Object.assign(arabicStrings, {
   "Manage HCPs, doctors, pharmacies, hospitals, distributors, and organizations inside the active tenant boundary.":
     "أدر مقدمي الرعاية والأطباء والصيدليات والمستشفيات والموزعين والمنظمات ضمن حدود العميل النشط.",
 });
+Object.assign(arabicStrings, arabicScreens);
 type LanguageContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
@@ -1143,7 +1145,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const translate = (node: Node, current: string) => {
       const last = seen.current.get(node);
       const original = last?.written === current ? last.original : current;
-      const written = original.trim() ? resolve(original) : original;
+      // Text next to a value carries the space between them.
+      const text = original.trim();
+      const written = text
+        ? original.replace(text, () => resolve(text))
+        : original;
       seen.current.set(node, { original, written });
       return written;
     };
