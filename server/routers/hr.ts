@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
   attendanceRecords,
@@ -18,6 +19,7 @@ import {
   isValidLeaveTransition,
 } from "../services/hrWorkflow";
 import { resolveTenantScope } from "../security/access";
+import { matchesType } from "../security/fileType";
 import { storagePut } from "../storage";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
@@ -36,6 +38,8 @@ const decodeReceipt = (dataUrl: string) => {
   const buffer = Buffer.from(body, "base64");
   if (buffer.byteLength > 5 * 1024 * 1024)
     throw new Error("Receipt image exceeds 5 MB");
+  if (!matchesType(buffer, mime))
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The file content does not match its type" });
   return {
     mime,
     buffer,
@@ -88,7 +92,7 @@ export const hrRouter = router({
           )
           .limit(1);
         if (!employee) throw new Error("Employee not found in active tenant");
-        if (employee.role === "admin" && scope.role !== "admin")
+        if (scope.role !== "admin" && !["rep", "hr"].includes(employee.role))
           throw new Error(
             "Only an administrator can manage administrator accounts."
           );
@@ -306,6 +310,8 @@ export const hrRouter = router({
             )
           )
           .limit(1);
+        if (request?.employeeUserId === scope.userId)
+          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own leave" });
         if (!request || !isValidLeaveTransition(request.status, input.status))
           throw new Error("Leave request is not awaiting review");
         const changes = {
@@ -486,6 +492,8 @@ export const hrRouter = router({
             )
           )
           .limit(1);
+        if (report?.employeeUserId === scope.userId)
+          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own expenses" });
         if (!report || !isValidExpenseTransition(report.status, input.status))
           throw new Error("Expense report is not awaiting review");
         const changes = {
@@ -532,6 +540,8 @@ export const hrRouter = router({
             )
           )
           .limit(1);
+        if (report?.employeeUserId === scope.userId)
+          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own expenses" });
         if (!report || !isValidExpenseTransition(report.status, "reimbursed"))
           throw new Error("Only approved expenses can be reimbursed");
         const changes = {

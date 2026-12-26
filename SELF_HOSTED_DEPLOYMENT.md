@@ -14,7 +14,7 @@ The quickest path is `deploy/setup.sh <domain> <admin-email>` on a server with D
 
 Copy the repository to the VPS, then create the runtime environment file with `cp deploy/env.template .env`. Replace every placeholder with strong, unique values. In particular, generate a random `JWT_SECRET` with at least 32 characters, and use separate long random credentials for the application database user and MySQL root account. Passwords used in `DATABASE_URL` must be URL-safe or percent-encoded.
 
-Start the environment with `docker compose up -d --build`. Once MySQL is healthy, apply the reviewed Drizzle migrations from the application container using `docker compose exec app pnpm drizzle-kit migrate`. The included migration creates the tenant, workforce, audit, visit, sample, and electronic-signature tables. It also creates MySQL triggers that reject `UPDATE` and `DELETE` statements against immutable compliance evidence.
+Build with `docker compose build app`, start the database with `docker compose up -d --wait mysql`, and apply the reviewed Drizzle migrations with `docker compose run --rm migrate`. Then run `deploy/restrict-db-user.sh`, which leaves the application’s database user only `SELECT`, `INSERT` and `UPDATE`, and start the rest with `docker compose up -d`. The application refuses to start when `DATABASE_URL`, `JWT_SECRET` or `APP_URL` is missing or unsafe, and it accepts changes only from the address in `APP_URL`. The included migration creates the tenant, workforce, audit, visit, sample, and electronic-signature tables. It also creates MySQL triggers that reject `UPDATE` and `DELETE` statements against immutable compliance evidence.
 
 > The managed development database used during app construction is TiDB-compatible and does not support MySQL triggers. The production Compose stack uses **MySQL 8.4**, where the committed migration installs the append-only trigger guards. Application procedures enforce the same restriction in all environments by exposing create-only compliance operations.
 
@@ -22,7 +22,7 @@ Start the environment with `docker compose up -d --build`. Once MySQL is healthy
 
 With `deploy/compose.https.yml`, which `deploy/setup.sh` enables, Caddy obtains and renews the HTTPS certificate and redirects HTTP. Without it, the supplied Nginx configuration listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and perform encrypted, restore-tested backups of the `mysql_data` volume.
 
-The application disables Express fingerprinting, caps JSON/form requests at 1 MB, applies production security headers, disables API caching, and uses an in-process 300-request-per-minute application API limit. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 6 MB, which accommodates the 5 MB receipt-photo policy while limiting oversized request exposure. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
+The application disables Express fingerprinting, caps JSON/form requests at 1 MB (24 MB for the three procedures that accept a file), applies production security headers, disables API caching, and uses an in-process 300-request-per-minute application API limit. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 24 MB, which accommodates approved content files and dictated audio. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
 
 | Variable | Purpose | Example |
 |---|---|---|
@@ -30,6 +30,9 @@ The application disables Express fingerprinting, caps JSON/form requests at 1 MB
 | `MYSQL_USER` / `MYSQL_PASSWORD` | Least-privilege application credentials | Environment-specific secret |
 | `MYSQL_ROOT_PASSWORD` | Database administration credential | Separate long random secret |
 | `JWT_SECRET` | HMAC key for local JWT issuance and validation | 48-byte random value |
+| `JWT_SECRET_PREVIOUS` | Old signing key, kept for 8 hours after a planned change of `JWT_SECRET`. Leave empty if the old key leaked | Empty |
+| `WEBHOOK_SIGNING_KEY` | HMAC key for outgoing webhook signatures | 48-byte random value |
+| `SMTP_URL` / `MAIL_FROM` | Mail server and sender for password reset and email confirmation links. Both features are off while empty | `smtps://user:password@smtp.example.com:465` |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Optional customer-approved hosted-provider credentials | Leave each unused provider blank |
 | `APP_PORT` | Internal Node.js listener consumed by Nginx | `3000` |
 | `PUBLIC_HTTP_PORT` | Host port published by Nginx | `80` |
@@ -59,7 +62,7 @@ This deployment remains **MySQL-only**. PostGIS is not used because it is a Post
 
 ## Production MySQL 8.4 Validation
 
-Before production go-live, run the migration from the application container with `docker compose exec app pnpm drizzle-kit migrate`. Then verify that MySQL registered the immutable-record guards using `docker compose exec mysql mysql -u root -p -e "USE <MYSQL_DATABASE>; SHOW TRIGGERS;"`. The result must include two triggers—one `BEFORE UPDATE` and one `BEFORE DELETE`—for each of `auditEvents`, `visitLogs`, `sampleTransactions`, and `electronicSignatures`.
+Before production go-live, run the migration with `docker compose run --rm migrate`. Then verify that MySQL registered the immutable-record guards using `docker compose exec mysql mysql -u root -p -e "USE <MYSQL_DATABASE>; SHOW TRIGGERS;"`. The result must include two triggers—one `BEFORE UPDATE` and one `BEFORE DELETE`—for each of `auditEvents`, `visitLogs`, `sampleTransactions`, and `electronicSignatures`.
 
 Use a controlled non-production tenant record on the target MySQL instance to execute negative tests. First select one identifier from each affected table. Then issue an `UPDATE` and a `DELETE` against that identifier inside a disposable verification session. MySQL must reject every operation with the configured append-only message; roll back or discard the controlled data afterward. Record the migration output, trigger listing, rejection results, server timestamp/NTP status, image version, and operator identity in the deployment qualification evidence. Do not perform these negative tests against live regulated records.
 

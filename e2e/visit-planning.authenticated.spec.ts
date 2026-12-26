@@ -1,4 +1,4 @@
-import { expect, test } from "./auth.fixture";
+import { accessToken, expect, test } from "./auth.fixture";
 
 test("a manager plans a visit and the representative completes it", async ({
   authenticatedPage: page,
@@ -15,9 +15,7 @@ test("a manager plans a visit and the representative completes it", async ({
   await page.getByRole("button", { name: "Create employee" }).click();
   await expect(page.getByRole("cell", { name: /Omar Rep/ })).toBeVisible();
 
-  const token = await page.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const token = await accessToken(page.request, baseURL!, identity);
   const account = await page.request.post(
     `${baseURL}/api/trpc/crm.accounts.create`,
     {

@@ -26,6 +26,46 @@ const dictionary = {
   },
 };
 const arabicStrings: Record<string, string> = {
+  "Forgot your password?":
+    "نسيت كلمة السر؟",
+  "Enter your email address first.":
+    "اكتب بريدك الإلكتروني أولاً.",
+  "If this account has a confirmed email, a reset link is on its way. Otherwise ask your administrator.":
+    "إذا كان بريد هذا الحساب مؤكداً، سيصلك رابط لإعادة التعيين. وإلا فاطلب ذلك من مسؤول النظام.",
+  "Email is not set up on this server. Ask your administrator to reset your password.":
+    "إرسال البريد غير مفعّل على هذا الخادم. اطلب من مسؤول النظام تغيير كلمة السر.",
+  "Too many attempts. Try again in 15 minutes.":
+    "محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة.",
+  "This link has expired or was already used.":
+    "انتهت صلاحية هذا الرابط أو تم استخدامه من قبل.",
+  "Choose a new password":
+    "اختر كلمة سر جديدة",
+  "Save the new password":
+    "حفظ كلمة السر الجديدة",
+  "Your password was changed. Sign in with the new one.":
+    "تم تغيير كلمة السر. سجّل الدخول بالكلمة الجديدة.",
+  "Confirm your email":
+    "تأكيد البريد الإلكتروني",
+  "A confirmed email lets you reset a forgotten password yourself.":
+    "تأكيد البريد يتيح لك تغيير كلمة السر بنفسك إذا نسيتها.",
+  "Your email is confirmed.":
+    "بريدك الإلكتروني مؤكد.",
+  "Send the confirmation link":
+    "إرسال رابط التأكيد",
+  "The confirmation link was sent.":
+    "تم إرسال رابط التأكيد.",
+  "Confirm this email":
+    "تأكيد هذا البريد",
+  "Choose a password with more varied characters.":
+    "اختر كلمة سر بحروف أكثر تنوعاً.",
+  "A discount above 10% needs a manager":
+    "الخصم الأعلى من 10% يحتاج إلى مدير",
+  "This request was already used for another payment":
+    "تم استخدام هذا الطلب من قبل لدفعة أخرى",
+  "Someone else must review your own leave":
+    "يجب أن يراجع إجازتك شخص آخر",
+  "Someone else must review your own expenses":
+    "يجب أن يراجع مصروفاتك شخص آخر",
   "Visit signed.": "تم توقيع الزيارة.",
   "I made this visit and confirm that this record is correct.":
     "قمت بهذه الزيارة وأقر بأن بياناتها صحيحة.",

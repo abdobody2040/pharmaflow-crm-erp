@@ -73,8 +73,15 @@ export function formatPayrollContent(
   format: "csv" | "xlsx"
 ) {
   if (format === "csv") {
-    const escape = (value: unknown) =>
-      `"${String(value ?? "").replaceAll('"', '""')}"`;
+    // Spreadsheets run text that starts with these characters as a formula; a leading quote stops that.
+    const escape = (value: unknown) => {
+      const text = String(value ?? "");
+      const safe =
+        typeof value === "string" && /^[=+\-@\t\r]/.test(text)
+          ? `'${text}`
+          : text;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
     return {
       mimeType: "text/csv",
       content: [

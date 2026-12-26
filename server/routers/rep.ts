@@ -386,13 +386,13 @@ export const repRouter = router({
     .input(
       z.object({
         clientMutationId: z.string().uuid(),
-        accountName: z.string().min(2),
+        accountName: z.string().trim().min(2).max(255),
         accountId: z.string().uuid().optional(),
         plannedVisitId: z.string().uuid().optional(),
-        objective: z.string().min(2),
-        productsDiscussed: z.array(z.string().min(1)).min(1),
-        sampleTransactionIds: z.array(z.string().uuid()).optional(),
-        nextSteps: z.string().optional(),
+        objective: z.string().trim().min(2).max(5000),
+        productsDiscussed: z.array(z.string().trim().min(1).max(120)).min(1).max(40),
+        sampleTransactionIds: z.array(z.string().uuid()).max(100).optional(),
+        nextSteps: z.string().trim().max(5000).optional(),
         occurredAt: z.date(),
       })
     )
@@ -422,7 +422,7 @@ export const repRouter = router({
         productName: z.string().min(1).max(255),
         lotNumber: z.string().min(1).max(128),
         expiryDate: z.date(),
-        quantity: z.string().min(1).max(16),
+        quantity: z.string().regex(/^\d{1,9}(\.\d{1,3})?$/).refine(value => Number(value) > 0),
       })
     )
     .mutation(async ({ ctx, input }) => {

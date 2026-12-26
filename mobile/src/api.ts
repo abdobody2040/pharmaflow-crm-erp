@@ -16,7 +16,7 @@ async function query<T>(apiBaseUrl: string, path: string, input: unknown, token?
 }
 
 export async function mobileSignIn(apiBaseUrl: string, email: string, password: string, tenantSlug?: string) {
-  return mutation<{ token: string; user: { id: number; tenantId: string | null } }>(apiBaseUrl, "auth.localLogin", { email, password, tenantSlug: tenantSlug || undefined });
+  return mutation<{ token: string; user: { id: number; tenantId: string | null } }>(apiBaseUrl, "auth.localLogin", { email, password, tenantSlug: tenantSlug || undefined, returnToken: true });
 }
 
 export async function beginShiftSession(apiBaseUrl: string, accessToken: string, plannedStops: Array<{ latitude: number; longitude: number }> = []): Promise<MobileSession> {

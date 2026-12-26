@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: externalBaseUrl
     ? undefined
     : {
-        command: `JWT_SECRET=${ephemeralJwtSecret} PORT=3200 pnpm dev`,
+        command: `JWT_SECRET=${ephemeralJwtSecret} PORT=3200 APP_URL=${localBaseUrl} SMTP_URL=smtp://127.0.0.1:3225 MAIL_FROM=test@example.com pnpm dev`,
         url: localBaseUrl,
         reuseExistingServer: false,
         timeout: 120_000,

@@ -1,12 +1,11 @@
-import { expect, test } from "./auth.fixture";
+import { accessToken, expect, test } from "./auth.fixture";
 
 test("an order becomes an invoice, deducts stock, and is collected", async ({
   authenticatedPage: page,
+  identity,
   baseURL,
 }) => {
-  const token = await page.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const token = await accessToken(page.request, baseURL!, identity);
   const call = async (procedure: string, json: object, dates?: string[]) => {
     const response = await page.request.post(
       `${baseURL}/api/trpc/${procedure}`,
@@ -99,6 +98,7 @@ test("an order becomes an invoice, deducts stock, and is collected", async ({
   expect(
     (
       await call("sales.payments.record", {
+        requestId: crypto.randomUUID(),
         invoiceId,
         amount: 209.35,
         method: "cash",
@@ -125,6 +125,7 @@ test("an order becomes an invoice, deducts stock, and is collected", async ({
   const orders = await Promise.all(
     [1, 2].map(() =>
       call("sales.orders.create", {
+        requestId: crypto.randomUUID(),
         accountId: account.data.id,
         lines: [{ productId, quantity: 2 }],
       })
@@ -179,7 +180,7 @@ test("a representative sees only their own sales and cannot issue an invoice", a
       return { data: body.result?.data.json, code: body.error?.json.data.code };
     };
   const admin = signedIn(
-    await page.evaluate(() => sessionStorage.getItem("pharmaflow-local-token"))
+    await accessToken(page.request, baseURL!, identity)
   );
   const signInRep = async (name: string) => {
     const email = `${name}@e2e.local`;
@@ -189,6 +190,7 @@ test("a representative sees only their own sales and cannot issue an invoice", a
       tenantSlug: identity.tenantSlug,
       email,
       password,
+      returnToken: true,
     });
     return signedIn(login.data.token);
   };
@@ -201,6 +203,7 @@ test("a representative sees only their own sales and cannot issue an invoice", a
   expect((await mona("sales.products.create", product)).code).toBe("FORBIDDEN");
   const { data } = await admin("sales.products.create", product);
   const order = await mona("sales.orders.create", {
+    requestId: crypto.randomUUID(),
     accountId: account.data.id,
     lines: [{ productId: data.id, quantity: 1 }],
   });

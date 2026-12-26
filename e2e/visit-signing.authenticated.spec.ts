@@ -1,4 +1,4 @@
-import { expect, test } from "./auth.fixture";
+import { accessToken, expect, test } from "./auth.fixture";
 
 test("a representative signs their own visit and the manager signs the review", async ({
   authenticatedPage: page,
@@ -12,9 +12,7 @@ test("a representative signs their own visit and the manager signs the review", 
       headers: { authorization: `Bearer ${token}` },
       data,
     });
-  const adminToken = await page.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const adminToken = await accessToken(page.request, baseURL!, identity);
   const visit = (accountName: string) => ({
     json: {
       accountName,
@@ -37,9 +35,11 @@ test("a representative signs their own visit and the manager signs the review", 
   await rep.getByLabel(/^password/i).fill(password);
   await rep.getByRole("button", { name: /sign in securely/i }).click();
   await expect(rep.getByRole("button", { name: /My Field Day/ })).toBeVisible();
-  const repToken = await rep.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const repToken = await accessToken(page.request, baseURL!, {
+    email: "mona@e2e.local",
+    password,
+    tenantSlug: identity.tenantSlug,
+  });
   await call(repToken, "compliance.visits.create", visit("Dr. Mona Visit"));
 
   await rep.goto("/visits");

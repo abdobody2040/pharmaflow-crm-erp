@@ -9,6 +9,15 @@ import {
 } from "./services/hrWorkflow";
 
 describe("ERP/HR workflow safeguards", () => {
+  it("stops spreadsheets from running a name as a formula", () => {
+    const row = Object.fromEntries(
+      payrollExportHeaders.map(header => [header, 0])
+    ) as Parameters<typeof formatPayrollContent>[0][number];
+    expect(
+      formatPayrollContent([{ ...row, employee: '=1+"1"' }], "csv")
+    ).toMatchObject({ content: expect.stringContaining(`"'=1+""1"""`) });
+  });
+
   it("keeps tenant-A HR scope distinct from tenant-B records", () => {
     const scope = resolveTenantScope({
       id: 8,

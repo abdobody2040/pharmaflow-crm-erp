@@ -11,9 +11,9 @@ mkdir -p backups
 file="backups/pharmaflow-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.enc"
 
 # A failed run leaves only a .partial file, which is never mistaken for a backup.
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump \
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump \
   --single-transaction --no-tablespaces --triggers --hex-blob --set-gtid-purged=OFF \
-  -u"$MYSQL_USER" "$MYSQL_DATABASE"' \
+  -uroot "$MYSQL_DATABASE"' \
   | gzip \
   | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -out "$file.partial"
 mv "$file.partial" "$file"

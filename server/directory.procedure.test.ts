@@ -18,6 +18,7 @@ vi.mock("./db", () => ({
   appendAuditEvent: vi.fn(),
   createVisit: vi.fn(),
   findLocalUser: vi.fn(),
+  getUserById: vi.fn(),
   getUserByOpenId: vi.fn(),
   upsertUser: vi.fn(),
 }));

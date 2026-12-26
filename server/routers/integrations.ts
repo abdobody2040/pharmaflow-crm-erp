@@ -27,13 +27,12 @@ const scopes = [
 ] as const;
 const keyHash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-const webhookSignature = (value: string) =>
-  createHmac(
-    "sha256",
-    process.env.JWT_SECRET ?? "integration-development-secret"
-  )
-    .update(value)
-    .digest("hex");
+/** Webhooks have their own key, so it can be changed without touching sign-in sessions. */
+const webhookSignature = (value: string) => {
+  const key = process.env.WEBHOOK_SIGNING_KEY;
+  if (!key) throw new Error("WEBHOOK_SIGNING_KEY is not set");
+  return createHmac("sha256", key).update(value).digest("hex");
+};
 export const isUnsafeHost = (hostname: string) => {
   const host = hostname.toLowerCase();
   if (

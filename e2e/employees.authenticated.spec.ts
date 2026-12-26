@@ -36,7 +36,7 @@ test("an administrator adds a representative, who signs in and changes the passw
   await rep.getByRole("button", { name: "Change password" }).click();
   await expect(rep.getByText("Your password was changed.")).toBeVisible();
 
-  await rep.evaluate(() => sessionStorage.clear());
+  await context.clearCookies();
   await signIn(newPassword);
   await expect(rep.getByRole("button", { name: /My Field Day/ })).toBeVisible();
   await context.close();

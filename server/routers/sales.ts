@@ -34,12 +34,15 @@ const readers = ["admin", "manager", "rep", "exec"] as const;
 const id = z.string().uuid();
 const price = z.number().min(0).max(9_999_999).multipleOf(0.01);
 const paymentInput = z.object({
+  requestId: id,
   invoiceId: id,
   amount: price.positive(),
   method: z.enum(["cash", "cheque", "bank_transfer", "other"]),
   reference: z.string().trim().max(160).optional(),
 });
 const why = z.string().trim().min(5).max(500);
+/** Business decision: the largest discount a representative may give without a manager. */
+const maxRepDiscount = 10;
 const percent = z.number().min(0).max(100).multipleOf(0.01);
 
 const fail = (
@@ -74,6 +77,29 @@ const audit = (
     newValue,
     reason,
   });
+
+/** The payment that an earlier copy of the same request already saved, if there is one. */
+async function savedPayment(
+  tx: Transaction,
+  scope: TenantScope,
+  requestId: string,
+  invoiceId: string,
+  amount: string
+) {
+  const [saved] = await tx
+    .select()
+    .from(salesPayments)
+    .where(
+      and(
+        eq(salesPayments.tenantId, scope.tenantId),
+        eq(salesPayments.requestId, requestId)
+      )
+    )
+    .limit(1);
+  if (saved && (saved.invoiceId !== invoiceId || saved.amount !== amount))
+    throw fail("This request was already used for another payment", "CONFLICT");
+  return saved;
+}
 
 /** Representatives see and collect only what they sold themselves. */
 const ownOrders = (scope: TenantScope) =>
@@ -296,6 +322,7 @@ export const salesRouter = router({
     create: tenantRoleProcedure(sellers)
       .input(
         z.object({
+          requestId: id,
           accountId: id,
           note: z.string().trim().max(3000).optional(),
           lines: z
@@ -312,8 +339,29 @@ export const salesRouter = router({
       )
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
+        if (
+          scope.role === "rep" &&
+          input.lines.some(line => line.discountPercent > maxRepDiscount)
+        )
+          throw fail(`A discount above ${maxRepDiscount}% needs a manager`);
         const orderId = randomUUID();
         const created = await inCompanyLock(scope.tenantId, async tx => {
+          const [saved] = await tx
+            .select({
+              id: salesOrders.id,
+              orderNumber: salesOrders.orderNumber,
+              total: salesOrders.total,
+            })
+            .from(salesOrders)
+            .where(
+              and(
+                eq(salesOrders.tenantId, scope.tenantId),
+                eq(salesOrders.createdBy, scope.userId),
+                eq(salesOrders.requestId, input.requestId)
+              )
+            )
+            .limit(1);
+          if (saved) return saved;
           const [account] = await tx
             .select({ id: accounts.id })
             .from(accounts)
@@ -378,10 +426,12 @@ export const salesRouter = router({
             taxTotal: fromCents(tax),
             total: fromCents(net + tax),
             createdBy: scope.userId,
+            requestId: input.requestId,
           });
           await tx.insert(salesOrderLines).values(lines);
           return { id: orderId, orderNumber, total: fromCents(net + tax) };
         });
+        if (created.id !== orderId) return created;
         await audit(
           scope,
           "sales_order",
@@ -971,8 +1021,17 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const paymentId = randomUUID();
-        await inCompanyLock(scope.tenantId, async tx => {
+        const amount = input.amount.toFixed(2);
+        const saved = await inCompanyLock(scope.tenantId, async tx => {
           const invoice = await findInvoice(tx, scope, input.invoiceId);
+          const earlier = await savedPayment(
+            tx,
+            scope,
+            input.requestId,
+            invoice.id,
+            amount
+          );
+          if (earlier) return earlier;
           if (invoice.status !== "issued") throw fail("The invoice is voided");
           if (toCents(input.amount) > (await outstandingCents(tx, invoice)))
             throw fail("The amount is more than what is left on the invoice");
@@ -980,12 +1039,14 @@ export const salesRouter = router({
             id: paymentId,
             tenantId: scope.tenantId,
             invoiceId: invoice.id,
-            amount: input.amount.toFixed(2),
+            amount,
             method: input.method,
             reference: input.reference || null,
             createdBy: scope.userId,
+            requestId: input.requestId,
           });
         });
+        if (saved) return { id: saved.id };
         await audit(
           scope,
           "sales_payment",
@@ -1001,20 +1062,31 @@ export const salesRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const refundId = randomUUID();
-        await inCompanyLock(scope.tenantId, async tx => {
+        const amount = fromCents(-toCents(input.amount));
+        const saved = await inCompanyLock(scope.tenantId, async tx => {
           const invoice = await findInvoice(tx, scope, input.invoiceId);
+          const earlier = await savedPayment(
+            tx,
+            scope,
+            input.requestId,
+            invoice.id,
+            amount
+          );
+          if (earlier) return earlier;
           if (toCents(input.amount) > -(await outstandingCents(tx, invoice)))
             throw fail("The amount is more than what the customer is owed");
           await tx.insert(salesPayments).values({
             id: refundId,
             tenantId: scope.tenantId,
             invoiceId: invoice.id,
-            amount: fromCents(-toCents(input.amount)),
+            amount,
             method: input.method,
             reference: input.reference || null,
             createdBy: scope.userId,
+            requestId: input.requestId,
           });
         });
+        if (saved) return { id: saved.id };
         await audit(
           scope,
           "sales_payment",
