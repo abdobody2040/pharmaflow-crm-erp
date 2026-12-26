@@ -42,7 +42,7 @@ export default function SalesInvoicePage() {
 
   if (!query.data)
     return (
-      <p className="p-10 text-center text-slate-500">
+      <p className="p-10 text-center text-muted-foreground">
         {tr(query.error ? "Invoice not found" : "Loading…")}
       </p>
     );
@@ -101,7 +101,7 @@ export default function SalesInvoicePage() {
     );
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 bg-white p-8 text-sm text-slate-800">
+    <main className="mx-auto max-w-4xl space-y-6 bg-card p-8 text-sm text-foreground">
       <div className="flex flex-wrap gap-2 print:hidden">
         <Button onClick={() => window.print()}>{tr("Print invoice")}</Button>
         <Button variant="outline" asChild>
@@ -130,15 +130,15 @@ export default function SalesInvoicePage() {
       )}
       <header className="flex justify-between gap-6 border-b pb-5">
         <div data-i18n-dynamic="true">
-          <h1 className="text-xl font-bold">{company.legalName}</h1>
-          <p className="mt-3 font-semibold">{account.name}</p>
+          <h1 className="text-xl font-medium">{company.legalName}</h1>
+          <p className="mt-3 font-medium">{account.name}</p>
           <p>{account.address}</p>
           <p dir="ltr" className="text-start">
             {account.phone}
           </p>
         </div>
         <div className="text-end">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-xl font-medium">
             {tr("Invoice")} #{invoice.invoiceNumber}
           </h2>
           <p>
@@ -148,14 +148,14 @@ export default function SalesInvoicePage() {
             {tr("Payment due")}: {formatDate(`${invoice.dueDate}T12:00:00`)}
           </p>
           {invoice.status === "voided" && (
-            <p className="mt-2 text-lg font-bold text-red-700">
+            <p className="mt-2 text-lg font-medium text-destructive">
               {tr("Voided")}
             </p>
           )}
         </div>
       </header>
       <table className="w-full">
-        <thead className="border-b text-xs text-slate-500">
+        <thead className="border-b text-xs text-muted-foreground">
           <tr>
             {[
               "Product",
@@ -191,8 +191,8 @@ export default function SalesInvoicePage() {
         <dd>{formatMoney(invoice.netTotal)}</dd>
         <dt>{tr("Tax")}</dt>
         <dd>{formatMoney(invoice.taxTotal)}</dd>
-        <dt className="font-bold">{tr("Total with tax")}</dt>
-        <dd className="font-bold">{formatMoney(invoice.total)}</dd>
+        <dt className="font-medium">{tr("Total with tax")}</dt>
+        <dd className="font-medium">{formatMoney(invoice.total)}</dd>
         {returned > 0 && (
           <>
             <dt>{tr("Returned")}</dt>
@@ -203,15 +203,15 @@ export default function SalesInvoicePage() {
         <dd>{formatMoney(paid)}</dd>
         {invoice.status === "issued" && (
           <>
-            <dt className="font-bold">
+            <dt className="font-medium">
               {tr(left < 0 ? "Owed to the customer" : "Left to pay")}
             </dt>
-            <dd className="font-bold">{formatMoney(Math.abs(left))}</dd>
+            <dd className="font-medium">{formatMoney(Math.abs(left))}</dd>
           </>
         )}
       </dl>
       <section>
-        <h3 className="font-bold">{tr("Batches supplied")}</h3>
+        <h3 className="text-base font-medium">{tr("Batches supplied")}</h3>
         <ul>
           {lots.map((lot, index) => (
             <li key={index}>
@@ -226,7 +226,7 @@ export default function SalesInvoicePage() {
       </section>
       {returns.length > 0 && (
         <section>
-          <h3 className="font-bold">{tr("Returns")}</h3>
+          <h3 className="text-base font-medium">{tr("Returns")}</h3>
           <ul className="divide-y">
             {returns.map(row => (
               <li
@@ -240,7 +240,7 @@ export default function SalesInvoicePage() {
                     {row.status === "voided" && ` · ${tr("Cancelled")}`}
                   </p>
                   {row.lines.map(line => (
-                    <p key={line.id} className="text-xs text-slate-500">
+                    <p key={line.id} className="text-xs text-muted-foreground">
                       <span data-i18n-dynamic="true">{line.productName}</span> ×{" "}
                       {formatNumber(line.quantity)} ·{" "}
                       {tr(conditions[line.condition])}
@@ -273,7 +273,7 @@ export default function SalesInvoicePage() {
       )}
       {payments.length > 0 && (
         <section>
-          <h3 className="font-bold">{tr("Payments")}</h3>
+          <h3 className="text-base font-medium">{tr("Payments")}</h3>
           <ul className="divide-y">
             {payments.map(payment => (
               <li
@@ -327,13 +327,13 @@ export function SalesReturnPage() {
   const row = query.data?.returns.find(item => item.id === returnId);
   if (!query.data || !row)
     return (
-      <p className="p-10 text-center text-slate-500">
+      <p className="p-10 text-center text-muted-foreground">
         {tr(query.isLoading ? "Loading…" : "Return not found")}
       </p>
     );
   const { invoice, company, account } = query.data;
   return (
-    <main className="mx-auto max-w-4xl space-y-6 bg-white p-8 text-sm text-slate-800">
+    <main className="mx-auto max-w-4xl space-y-6 bg-card p-8 text-sm text-foreground">
       <div className="flex gap-2 print:hidden">
         <Button onClick={() => window.print()}>
           {tr("Print credit note")}
@@ -344,12 +344,12 @@ export function SalesReturnPage() {
       </div>
       <header className="flex justify-between gap-6 border-b pb-5">
         <div data-i18n-dynamic="true">
-          <h1 className="text-xl font-bold">{company.legalName}</h1>
-          <p className="mt-3 font-semibold">{account.name}</p>
+          <h1 className="text-xl font-medium">{company.legalName}</h1>
+          <p className="mt-3 font-medium">{account.name}</p>
           <p>{account.address}</p>
         </div>
         <div className="text-end">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-xl font-medium">
             {tr("Credit note")} #{row.returnNumber}
           </h2>
           <p>
@@ -359,14 +359,14 @@ export function SalesReturnPage() {
             {tr("Invoice")} #{invoice.invoiceNumber}
           </p>
           {row.status === "voided" && (
-            <p className="mt-2 text-lg font-bold text-red-700">
+            <p className="mt-2 text-lg font-medium text-destructive">
               {tr("Cancelled")}
             </p>
           )}
         </div>
       </header>
       <table className="w-full">
-        <thead className="border-b text-xs text-slate-500">
+        <thead className="border-b text-xs text-muted-foreground">
           <tr>
             {["Product", "Batch number", "Quantity", "Net", "Tax"].map(
               header => (
@@ -391,7 +391,7 @@ export function SalesReturnPage() {
           ))}
         </tbody>
       </table>
-      <p className="text-end text-base font-bold">
+      <p className="text-end text-base font-medium">
         {tr("Total with tax")}: {formatMoney(row.total)}
       </p>
       <p>

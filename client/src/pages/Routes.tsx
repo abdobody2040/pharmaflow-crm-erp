@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import {
   formatDate,
   formatDateTime,
@@ -5,29 +6,22 @@ import {
   formatTime,
 } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
 import "leaflet/dist/leaflet.css";
 import { CircleMarker, MapContainer, Polyline, TileLayer } from "react-leaflet";
-import {
-  CalendarDays,
-  Navigation,
-  Route,
-  Timer,
-  TriangleAlert,
-} from "lucide-react";
+import { CalendarDays, Navigation, Route, Timer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AccessDenied } from "./Tenants";
 
 const allowed = ["admin", "manager", "rep"];
 const color = {
-  critical: "#d25f55",
-  high: "#d98b2b",
-  normal: "#5865cf",
-  low: "#64748b",
+  critical: "#c42b30",
+  high: "#b8770f",
+  normal: "#147d66",
+  low: "#8b8b90",
 };
 
 export default function RoutesPage() {
@@ -54,22 +48,10 @@ export default function RoutesPage() {
   const durationMinutes = Math.round((route.data?.durationSeconds ?? 0) / 60);
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.15em] text-[#1e9274]">
-            Routing operations
-          </p>
-          <h2 className="mt-1 text-2xl font-bold">Daily route optimization</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Priority-preserving multi-stop sequencing through the private OSRM
-            service. Critical visits remain ahead of lower-priority stops.
-          </p>
-        </div>
-        <Badge className="h-fit border-0 bg-[#e9f8f2] px-3 py-2 text-[#168064]">
-          <Route className="mr-2 h-4 w-4" />
-          Self-hosted OSRM
-        </Badge>
-      </section>
+      <PageHeader
+        title="Daily route optimization"
+        description="Priority-preserving multi-stop sequencing through the private OSRM service. Critical visits remain ahead of lower-priority stops."
+      />
       <Card>
         <CardContent className="p-5">
           <form
@@ -80,7 +62,7 @@ export default function RoutesPage() {
             className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
           >
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-secondary-foreground">
                 Route date
               </label>
               <Input
@@ -94,7 +76,7 @@ export default function RoutesPage() {
             </div>
             {user.role !== "rep" && (
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
+                <label className="mb-1 block text-xs font-medium text-secondary-foreground">
                   Rep user ID
                 </label>
                 <Input
@@ -107,8 +89,8 @@ export default function RoutesPage() {
                 />
               </div>
             )}
-            <Button className="self-end bg-[#147d66] hover:bg-[#0f6956]">
-              <Navigation className="mr-2 h-4 w-4" />
+            <Button className="self-end">
+              <Navigation className="h-4 w-4" />
               Optimize route
             </Button>
           </form>
@@ -119,31 +101,29 @@ export default function RoutesPage() {
           <div className="grid gap-4 sm:grid-cols-3">
             <Card>
               <CardContent className="p-4">
-                <Route className="h-5 w-5 text-[#5865cf]" />
-                <p className="mt-3 text-sm font-semibold">{distanceMiles} mi</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <Route className="h-[18px] w-[18px] text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium">{distanceMiles} mi</p>
+                <p className="mt-1 text-xs text-muted-foreground">
                   Estimated route distance
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <Timer className="h-5 w-5 text-[#b96b22]" />
-                <p className="mt-3 text-sm font-semibold">
+                <Timer className="h-[18px] w-[18px] text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium">
                   {durationMinutes} min
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Estimated driving time
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <CalendarDays className="h-5 w-5 text-[#168064]" />
-                <p className="mt-3 text-sm font-semibold">
-                  {stops.length} stops
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <CalendarDays className="h-[18px] w-[18px] text-primary" />
+                <p className="mt-3 text-sm font-medium">{stops.length} stops</p>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {route.data?.provider === "osrm"
                     ? "OSRM-optimized"
                     : "Priority-preserving fallback"}
@@ -153,7 +133,7 @@ export default function RoutesPage() {
           </div>
           <Card className="overflow-hidden">
             <CardContent className="p-0">
-              <div className="h-[420px] bg-slate-100">
+              <div className="h-[420px] bg-muted">
                 <MapContainer
                   center={center}
                   zoom={stops.length ? 11 : 2}
@@ -166,7 +146,7 @@ export default function RoutesPage() {
                   {line.length > 1 && (
                     <Polyline
                       positions={line}
-                      pathOptions={{ color: "#5865cf", weight: 5 }}
+                      pathOptions={{ color: "#147d66", weight: 4 }}
                     />
                   )}{" "}
                   {stops.map(stop => (
@@ -188,22 +168,24 @@ export default function RoutesPage() {
           <div className="grid gap-5 xl:grid-cols-[1fr_.85fr]">
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Optimized stop sequence</h3>
+                <h3 className="text-base font-medium">
+                  Optimized stop sequence
+                </h3>
                 <div className="mt-4 space-y-3">
                   {stops.length ? (
                     stops.map(stop => (
                       <div
                         key={stop.plannedVisitId}
-                        className="flex gap-3 rounded-xl border border-slate-100 p-3"
+                        className="flex gap-3 rounded-lg border border-border p-3"
                       >
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium">
                           {stop.sequence}
                         </div>
                         <div>
-                          <p className="font-semibold">{stop.accountName}</p>
-                          <p className="mt-1 text-xs capitalize text-slate-500">
+                          <p className="font-medium">{stop.accountName}</p>
+                          <p className="mt-1 text-xs capitalize text-muted-foreground">
                             <span
-                              className="font-bold"
+                              className="font-medium"
                               style={{ color: color[stop.priority] }}
                             >
                               {stop.priority}
@@ -214,7 +196,7 @@ export default function RoutesPage() {
                       </div>
                     ))
                   ) : (
-                    <p className="py-10 text-center text-sm text-slate-400">
+                    <p className="py-10 text-center text-sm text-muted-foreground">
                       No coordinate-ready planned visits for this route.
                     </p>
                   )}
@@ -223,32 +205,29 @@ export default function RoutesPage() {
             </Card>
             <Card>
               <CardContent className="p-5">
-                <div className="flex items-center gap-2">
-                  <TriangleAlert className="h-5 w-5 text-[#b96b22]" />
-                  <h3 className="font-bold">Route exceptions</h3>
-                </div>
+                <h3 className="text-base font-medium">Route exceptions</h3>
                 <div className="mt-4 space-y-3">
                   {route.data?.skipped.length ? (
                     route.data.skipped.map(stop => (
                       <div
                         key={stop.plannedVisitId}
-                        className="rounded-xl bg-[#fff8ed] p-3"
+                        className="rounded-lg bg-warning-soft p-3"
                       >
-                        <p className="text-sm font-semibold">
+                        <p className="text-sm font-medium">
                           {stop.accountName}
                         </p>
-                        <p className="mt-1 text-xs text-[#9b5e1f]">
+                        <p className="mt-1 text-xs text-warning">
                           {stop.reason}
                         </p>
                       </div>
                     ))
                   ) : (
-                    <p className="py-10 text-center text-sm text-slate-400">
+                    <p className="py-10 text-center text-sm text-muted-foreground">
                       No coordinate exceptions.
                     </p>
                   )}{" "}
                   {route.data?.provider === "fallback" && (
-                    <p className="rounded-xl border border-[#f2d5af] bg-[#fff8ed] p-3 text-xs text-[#8a561f]">
+                    <p className="rounded-lg border border-warning/25 bg-warning-soft p-3 text-xs text-warning">
                       OSRM was not available, so the route preserves priority
                       and uses straight-line estimates. Confirm OSRM readiness
                       before dispatch.

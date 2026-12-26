@@ -1,5 +1,6 @@
+import { PageHeader } from "@/components/Page";
 import { FormEvent, useDeferredValue, useRef, useState } from "react";
-import { Building2, CirclePlus } from "lucide-react";
+import { CirclePlus } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { accountTiers, accountTypes } from "@shared/accountImport";
@@ -154,10 +155,7 @@ function AccountForm({
             <Field label="Status">{choices("status", statusLabels)}</Field>
           )}
           <div className="flex gap-2 sm:col-span-3">
-            <Button
-              className="bg-[#147d66] hover:bg-[#0f6956]"
-              disabled={create.isPending || update.isPending}
-            >
+            <Button disabled={create.isPending || update.isPending}>
               {tr("Save customer")}
             </Button>
             <Button type="button" variant="outline" onClick={onDone}>
@@ -256,8 +254,11 @@ function ImportCard({ onDone }: { onDone: () => void }) {
           </Button>
         </div>
         {problems.length > 0 && (
-          <div role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">
-            <p className="font-bold">
+          <div
+            role="alert"
+            className="rounded-lg bg-danger-soft p-4 text-destructive"
+          >
+            <p className="font-medium">
               {tr("Nothing was saved. Correct the file and choose it again.")}
             </p>
             <ul className="mt-2 max-h-56 overflow-y-auto">
@@ -293,35 +294,27 @@ export default function AccountsPage() {
   );
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#e9f8f2] text-[#178066]">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold">
-              {tr("Accounts & HCP directory")}
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {tr("Customers")}: {formatNumber(accounts.data?.length ?? 0)}
-            </p>
-          </div>
-        </div>
-        {canManage && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setOpen("import")}>
-              {tr("Import from Excel")}
-            </Button>
-            <Button
-              className="bg-[#147d66] hover:bg-[#0f6956]"
-              onClick={() => setOpen("new")}
-            >
-              <CirclePlus className="me-2 h-4 w-4" />
-              {tr("New account")}
-            </Button>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title={tr("Accounts & HCP directory")}
+        description={
+          <>
+            {tr("Customers")}: {formatNumber(accounts.data?.length ?? 0)}
+          </>
+        }
+        actions={
+          canManage && (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setOpen("import")}>
+                {tr("Import from Excel")}
+              </Button>
+              <Button onClick={() => setOpen("new")}>
+                <CirclePlus className="h-4 w-4" />
+                {tr("New account")}
+              </Button>
+            </div>
+          )
+        }
+      />
       {open === "import" ? (
         <ImportCard onDone={() => setOpen(null)} />
       ) : (
@@ -343,7 +336,7 @@ export default function AccountsPage() {
       <Card className="overflow-hidden">
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full min-w-[640px] text-start text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
                 {["Customer", "Type", "Class", "Phone", "Status", ""].map(
                   (header, index) => (
@@ -357,20 +350,22 @@ export default function AccountsPage() {
             <tbody className="divide-y">
               {matches.slice(0, shownAtOnce).map(account => (
                 <tr key={account.id}>
-                  <td className="p-4 font-semibold" data-i18n-dynamic="true">
+                  <td className="p-4 font-medium" data-i18n-dynamic="true">
                     <Link
                       href={`/crm/accounts/${account.id}`}
                       className="hover:underline"
                     >
                       {account.name}
                     </Link>
-                    <p className="text-xs font-normal text-slate-400">
+                    <p className="text-xs font-normal text-muted-foreground">
                       {account.specialty ?? account.address}
                     </p>
                   </td>
                   <td className="p-4">{tr(typeLabels[account.accountType])}</td>
                   <td className="p-4">
-                    <Badge>{tr(tierLabels[account.tier])}</Badge>
+                    <Badge variant="secondary">
+                      {tr(tierLabels[account.tier])}
+                    </Badge>
                   </td>
                   <td className="p-4">
                     <span dir="ltr">{account.phone ?? "—"}</span>
@@ -395,12 +390,12 @@ export default function AccountsPage() {
             </tbody>
           </table>
           {accounts.data && !matches.length && (
-            <p className="p-12 text-center text-sm text-slate-400">
+            <p className="p-12 text-center text-sm text-muted-foreground">
               {tr("No customers found.")}
             </p>
           )}
           {matches.length > shownAtOnce && (
-            <p className="border-t p-4 text-center text-sm text-slate-500">
+            <p className="border-t p-4 text-center text-sm text-muted-foreground">
               {tr("Showing the first 100. Search to find the others.")}
             </p>
           )}

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import { FormEvent, ReactNode, useState } from "react";
 import {
   CalendarDays,
@@ -87,7 +88,7 @@ function SubForm({
       onSubmit={onSubmit}
       className="mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 [&>button]:sm:col-span-2"
     >
-      <p className="text-sm font-bold sm:col-span-2">{tr(title)}</p>
+      <p className="text-sm font-medium sm:col-span-2">{tr(title)}</p>
       {children}
     </form>
   );
@@ -469,7 +470,7 @@ function Events({ canManage }: { canManage: boolean }) {
               </b>{" "}
               · {tr(eventTypes[item.eventType])}
               <Name>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted-foreground">
                   {attendees.data
                     ?.filter(row => row.eventId === item.id)
                     .map(row => row.accountName)
@@ -744,7 +745,7 @@ function Coaching({ canManage }: { canManage: boolean }) {
                   .join(" · ")}
               </span>
               <Name>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted-foreground">
                   {item.summary}
                 </span>
               </Name>
@@ -763,7 +764,7 @@ function Coaching({ canManage }: { canManage: boolean }) {
               <b>{tr(item.complianceFlag ? "Compliance flag" : "Coaching")}</b>{" "}
               <Name>
                 {repName(item.repUserId)}
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted-foreground">
                   {item.coachingNote}
                 </span>
               </Name>
@@ -783,11 +784,7 @@ export default function OperationsExpansion() {
   const canManage = managers.includes(user.role);
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#10203d] p-7 text-white">
-        <h2 className="text-3xl font-bold">
-          {tr("Forecast, procure, operate, engage, coach")}
-        </h2>
-      </section>
+      <PageHeader title={tr("Forecast, procure, operate, engage, coach")} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <PurchasingSection role={user.role} />
         {(canManage || user.role === "exec") && (

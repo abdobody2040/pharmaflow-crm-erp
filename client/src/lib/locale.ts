@@ -1,8 +1,15 @@
 export type DateLike = Date | string | number | null | undefined;
 
+// Western digits in both languages: product names, phones and codes use them too.
 function activeLocale() {
   if (typeof document === "undefined") return "en-US";
-  return document.documentElement.lang === "ar" ? "ar-EG" : "en-US";
+  return document.documentElement.lang === "ar" ? "ar-EG-u-nu-latn" : "en-US";
+}
+
+// Arabic dates carry right-to-left marks. Isolated, they can sit beside a Latin
+// product name or batch number without their digits swapping places.
+function isolate(text: string) {
+  return activeLocale() === "en-US" ? text : `\u2068${text}\u2069`;
 }
 
 function asDate(value: DateLike) {
@@ -17,10 +24,12 @@ export function formatDate(
 ) {
   const date = asDate(value);
   return date
-    ? new Intl.DateTimeFormat(activeLocale(), {
-        dateStyle: "medium",
-        ...options,
-      }).format(date)
+    ? isolate(
+        new Intl.DateTimeFormat(activeLocale(), {
+          dateStyle: "medium",
+          ...options,
+        }).format(date)
+      )
     : "—";
 }
 
@@ -30,11 +39,13 @@ export function formatDateTime(
 ) {
   const date = asDate(value);
   return date
-    ? new Intl.DateTimeFormat(activeLocale(), {
-        dateStyle: "medium",
-        timeStyle: "short",
-        ...options,
-      }).format(date)
+    ? isolate(
+        new Intl.DateTimeFormat(activeLocale(), {
+          dateStyle: "medium",
+          timeStyle: "short",
+          ...options,
+        }).format(date)
+      )
     : "—";
 }
 
@@ -44,11 +55,13 @@ export function formatTime(
 ) {
   const date = asDate(value);
   return date
-    ? new Intl.DateTimeFormat(activeLocale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-        ...options,
-      }).format(date)
+    ? isolate(
+        new Intl.DateTimeFormat(activeLocale(), {
+          hour: "2-digit",
+          minute: "2-digit",
+          ...options,
+        }).format(date)
+      )
     : "—";
 }
 

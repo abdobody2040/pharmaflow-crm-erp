@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/Page";
 import { formatDate, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
@@ -5,13 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
-import {
-  Building2,
-  CalendarDays,
-  CirclePlus,
-  KanbanSquare,
-  MapPinned,
-} from "lucide-react";
+import { CirclePlus } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -29,31 +24,26 @@ export function PlansPage() {
   if (!user || !crmRoles.includes(user.role)) return <AccessDenied />;
   return (
     <section className="space-y-6">
-      <Header
-        eyebrow="Field execution"
+      <PageHeader
         title="Territories & cycle plans"
-        copy="Coordinate territory ownership and planned calls without changing immutable visit evidence."
-        icon={CalendarDays}
+        description="Coordinate territory ownership and planned calls without changing immutable visit evidence."
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3">
-              <MapPinned className="h-5 w-5 text-[#178066]" />
-              <h3 className="font-bold">Territories</h3>
-            </div>
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">Territories</h3>
             <div className="mt-5 space-y-3">
               {territories.data?.length ? (
                 territories.data.map(t => (
-                  <div key={t.id} className="rounded-xl bg-slate-50 p-3">
-                    <p className="font-semibold">{t.name}</p>
-                    <p className="text-xs text-slate-500">
+                  <div key={t.id} className="rounded-lg bg-muted p-3">
+                    <p className="font-medium">{t.name}</p>
+                    <p className="text-xs text-muted-foreground">
                       {t.code} · {t.region ?? "No region"}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   No territories defined.
                 </p>
               )}
@@ -61,24 +51,21 @@ export function PlansPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3">
-              <CalendarDays className="h-5 w-5 text-[#5865cf]" />
-              <h3 className="font-bold">Cycle plans</h3>
-            </div>
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">Cycle plans</h3>
             <div className="mt-5 space-y-3">
               {plans.data?.length ? (
                 plans.data.map(p => (
-                  <div key={p.id} className="rounded-xl bg-slate-50 p-3">
-                    <p className="font-semibold">{p.name}</p>
-                    <p className="text-xs capitalize text-slate-500">
+                  <div key={p.id} className="rounded-lg bg-muted p-3">
+                    <p className="font-medium">{p.name}</p>
+                    <p className="text-xs capitalize text-muted-foreground">
                       {p.status} · {formatDate(p.startDate)} –{" "}
                       {formatDate(p.endDate)}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   No cycle plans defined.
                 </p>
               )}
@@ -119,18 +106,13 @@ export function OpportunitiesPage() {
   ] as const;
   return (
     <section className="space-y-6">
-      <Header
-        eyebrow="B2B sales workspace"
+      <PageHeader
         title="Opportunity pipeline"
-        copy="A role-gated Kanban pipeline for non-pharma B2B deals, always scoped to the active tenant."
-        icon={KanbanSquare}
-        action={
+        description="A role-gated Kanban pipeline for non-pharma B2B deals, always scoped to the active tenant."
+        actions={
           managerRoles.includes(user.role) ? (
-            <Button
-              onClick={() => setExpanded(!expanded)}
-              className="bg-[#147d66] hover:bg-[#0f6956]"
-            >
-              <CirclePlus className="mr-2 h-4 w-4" />
+            <Button onClick={() => setExpanded(!expanded)}>
+              <CirclePlus className="h-4 w-4" />
               New opportunity
             </Button>
           ) : undefined
@@ -161,10 +143,10 @@ export function OpportunitiesPage() {
         {stages.map(stage => (
           <div
             key={stage}
-            className="w-[260px] shrink-0 rounded-2xl border border-slate-200 bg-slate-100/70 p-3"
+            className="w-[260px] shrink-0 rounded-lg border border-border bg-muted p-3"
           >
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-medium text-muted-foreground">
                 {stage}
               </p>
               <Badge variant="outline">
@@ -175,11 +157,11 @@ export function OpportunitiesPage() {
               {opportunities.data
                 ?.filter(o => o.stage === stage)
                 .map(o => (
-                  <Card key={o.id} className="border-slate-200 bg-white">
+                  <Card key={o.id} className="border-border bg-card">
                     <CardContent className="p-3">
-                      <p className="text-sm font-semibold">{o.name}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        ${formatNumber(o.value)} · {o.probability}%
+                      <p className="text-sm font-medium">{o.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {formatNumber(o.value)} · {o.probability}%
                       </p>
                       {managerRoles.includes(user.role) && (
                         <select
@@ -191,7 +173,7 @@ export function OpportunitiesPage() {
                               stage: e.target.value as typeof stage,
                             })
                           }
-                          className="mt-3 h-8 w-full rounded border px-2 text-xs"
+                          className="mt-3 w-full"
                         >
                           <option value="qualification">Qualification</option>
                           <option value="discovery">Discovery</option>
@@ -209,40 +191,5 @@ export function OpportunitiesPage() {
         ))}
       </div>
     </section>
-  );
-}
-function Header({
-  eyebrow,
-  title,
-  copy,
-  icon: Icon,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  copy: string;
-  icon: typeof Building2;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#e9f8f2] text-[#178066]">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-            {eyebrow}
-          </p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.035em]">
-            {title}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
-            {copy}
-          </p>
-        </div>
-      </div>
-      {action}
-    </div>
   );
 }

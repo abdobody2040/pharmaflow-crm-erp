@@ -1,3 +1,4 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import { formatDate, formatDateTime } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
@@ -57,23 +58,8 @@ export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
     kind === "samples" ? samples : signatures;
   return (
     <div className="space-y-6">
-      <div className="flex gap-4">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e9f8f2] text-[#178066]">
-          <item.icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#1e9274]">
-            {item.eyebrow}
-          </p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.035em]">
-            {item.title}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {item.description}
-          </p>
-        </div>
-      </div>
-      <Card className="overflow-hidden border-slate-200/80 bg-white">
+      <PageHeader title={item.title} description={item.description} />
+      <Card className="overflow-hidden border-border bg-card">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             {kind === "samples" ? (
@@ -95,7 +81,7 @@ export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
 }
 function TableHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-[.12em] text-slate-400">
+    <thead className="bg-muted text-xs font-medium text-muted-foreground">
       <tr>{children}</tr>
     </thead>
   );
@@ -113,7 +99,7 @@ function Empty({
     <tr>
       <td
         colSpan={colSpan}
-        className="px-6 py-14 text-center text-sm text-slate-400"
+        className="px-6 py-14 text-center text-sm text-muted-foreground"
       >
         {loading ? "Reading immutable registry…" : text}
       </td>
@@ -128,7 +114,7 @@ function SampleTable({
   loading: boolean;
 }) {
   return (
-    <table className="w-full min-w-[780px] text-left">
+    <table className="w-full min-w-[780px] text-start">
       <TableHead>
         <th className="px-6 py-4">Product / lot</th>
         <th className="px-4 py-4">Type</th>
@@ -136,7 +122,7 @@ function SampleTable({
         <th className="px-4 py-4">Expiry</th>
         <th className="px-6 py-4">Status</th>
       </TableHead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className="divide-y divide-border">
         {!records?.length ? (
           <Empty
             colSpan={5}
@@ -147,20 +133,20 @@ function SampleTable({
           records.map(record => (
             <tr key={record.id}>
               <td className="px-6 py-4">
-                <p className="text-sm font-semibold text-slate-700">
+                <p className="text-sm font-medium text-secondary-foreground">
                   {record.productName}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Lot {record.lotNumber}
                 </p>
               </td>
-              <td className="px-4 py-4 text-sm capitalize text-slate-600">
+              <td className="px-4 py-4 text-sm capitalize text-secondary-foreground">
                 {record.transactionType}
               </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
+              <td className="px-4 py-4 text-sm text-secondary-foreground">
                 {record.quantity}
               </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
+              <td className="px-4 py-4 text-sm text-secondary-foreground">
                 {formatDate(record.expiryDate)}
               </td>
               <td className="px-6 py-4">
@@ -181,7 +167,7 @@ function SignatureTable({
   loading: boolean;
 }) {
   return (
-    <table className="w-full min-w-[780px] text-left">
+    <table className="w-full min-w-[780px] text-start">
       <TableHead>
         <th className="px-6 py-4">Subject</th>
         <th className="px-4 py-4">Signer</th>
@@ -189,7 +175,7 @@ function SignatureTable({
         <th className="px-4 py-4">Signed</th>
         <th className="px-6 py-4">Status</th>
       </TableHead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className="divide-y divide-border">
         {!records?.length ? (
           <Empty
             colSpan={5}
@@ -200,20 +186,20 @@ function SignatureTable({
           records.map(record => (
             <tr key={record.id}>
               <td className="px-6 py-4">
-                <p className="text-sm font-semibold capitalize text-slate-700">
+                <p className="text-sm font-medium capitalize text-secondary-foreground">
                   {record.accountName ?? record.subjectType}
                 </p>
-                <p className="mt-0.5 font-mono text-xs text-slate-400">
+                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                   {record.subjectId.slice(0, 12)}…
                 </p>
               </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
+              <td className="px-4 py-4 text-sm text-secondary-foreground">
                 {record.signerName}
               </td>
-              <td className="px-4 py-4 text-sm capitalize text-slate-600">
+              <td className="px-4 py-4 text-sm capitalize text-secondary-foreground">
                 {record.meaning}
               </td>
-              <td className="px-4 py-4 text-sm text-slate-600">
+              <td className="px-4 py-4 text-sm text-secondary-foreground">
                 {formatDateTime(record.signedAt)}
               </td>
               <td className="px-6 py-4">
@@ -227,9 +213,5 @@ function SignatureTable({
   );
 }
 function ImmutableStatus({ status }: { status: string }) {
-  return (
-    <Badge className="border-0 bg-[#e9f8f2] capitalize text-[#188064] hover:bg-[#e9f8f2]">
-      {status}
-    </Badge>
-  );
+  return <Badge className={`capitalize ${badgeTone(status)}`}>{status}</Badge>;
 }

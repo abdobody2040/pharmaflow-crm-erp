@@ -1,4 +1,6 @@
+import { PageHeader, badgeTone } from "@/components/Page";
 import {
+  formatCurrency,
   formatDate,
   formatDateTime,
   formatNumber,
@@ -12,16 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import {
-  CalendarCheck,
-  CheckCircle2,
-  Download,
-  FileImage,
-  ReceiptText,
-  UsersRound,
-  WalletCards,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Download, FileImage } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -29,16 +22,6 @@ import { AccessDenied } from "./Tenants";
 const access = ["admin", "manager", "hr", "rep"];
 const reviewers = ["admin", "manager", "hr"];
 const today = () => new Date().toISOString().slice(0, 10);
-const formatMoney = (amount: string | number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
-    Number(amount)
-  );
-const statusTone = (status: string) =>
-  status === "approved" || status === "recorded" || status === "check_in"
-    ? "bg-[#e9f8f2] text-[#147d66]"
-    : status === "submitted"
-      ? "bg-[#eef2ff] text-[#5865cf]"
-      : "bg-[#fff2ed] text-[#b7594f]";
 
 export default function HRPage() {
   const { user } = useAuth();
@@ -173,24 +156,12 @@ export default function HRPage() {
   const canPayroll = ["admin", "hr"].includes(user.role);
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[.15em] text-[#1e9274]">
-            People operations
-          </p>
-          <h2 className="mt-1 text-2xl font-bold">ERP / HR workspace</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Employee lifecycle workflows with geofence-backed attendance, review
-            controls, receipt evidence, and audited payroll exports.
-          </p>
-        </div>
-        <Badge className="h-fit border-0 bg-[#e9f8f2] px-3 py-2 text-[#147d66]">
-          <UsersRound className="mr-2 h-4 w-4" />
-          Tenant-scoped records
-        </Badge>
-      </section>
+      <PageHeader
+        title="ERP / HR workspace"
+        description="Employee lifecycle workflows with geofence-backed attendance, review controls, receipt evidence, and audited payroll exports."
+      />
       <Tabs defaultValue="attendance" className="space-y-5">
-        <TabsList className="h-auto flex-wrap justify-start gap-1 bg-slate-100 p-1">
+        <TabsList className="h-auto flex-wrap justify-start gap-1 bg-muted p-1">
           {canReview && <TabsTrigger value="employees">Employees</TabsTrigger>}
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="leave">Leave</TabsTrigger>
@@ -203,8 +174,8 @@ export default function HRPage() {
           <TabsContent value="employees">
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Employee records</h3>
-                <p className="mt-2 text-sm text-slate-500">
+                <h3 className="text-base font-medium">Employee records</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
                   Manage employee lifecycle status, department, and territory
                   without deleting personnel records.
                 </p>
@@ -213,19 +184,19 @@ export default function HRPage() {
                     employees.data.map(employee => (
                       <div
                         key={employee.id}
-                        className="rounded-xl border border-slate-100 p-3"
+                        className="rounded-lg border border-border p-3"
                       >
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
-                            <p className="font-semibold">
+                            <p className="font-medium">
                               {employee.name ?? employee.email}
                             </p>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-muted-foreground">
                               {employee.role} · employee #{employee.id}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Badge className={statusTone(employee.status)}>
+                            <Badge className={badgeTone(employee.status)}>
                               {employee.status}
                             </Badge>
                             {employee.status === "active" ? (
@@ -244,7 +215,6 @@ export default function HRPage() {
                             ) : (
                               <Button
                                 size="sm"
-                                className="bg-[#147d66]"
                                 onClick={() =>
                                   employeeUpdate.mutate({
                                     userId: employee.id,
@@ -284,7 +254,6 @@ export default function HRPage() {
                           <Button
                             size="sm"
                             type="submit"
-                            className="bg-[#5865cf]"
                             disabled={employeeUpdate.isPending}
                           >
                             Save record
@@ -293,7 +262,7 @@ export default function HRPage() {
                       </div>
                     ))
                   ) : (
-                    <p className="py-8 text-center text-sm text-slate-400">
+                    <p className="py-8 text-center text-sm text-muted-foreground">
                       No employee records are available.
                     </p>
                   )}
@@ -306,51 +275,52 @@ export default function HRPage() {
           <div className="grid gap-5 lg:grid-cols-[.75fr_1.25fr]">
             <Card>
               <CardContent className="p-5">
-                <CalendarCheck className="h-6 w-6 text-[#168064]" />
-                <h3 className="mt-3 font-bold">GPS attendance check-in</h3>
-                <p className="mt-2 text-sm text-slate-500">
+                <h3 className="text-base font-medium">
+                  GPS attendance check-in
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
                   The latest active-shift location is evaluated against the
                   assigned territory attendance geofence before a permanent
                   attendance event is recorded.
                 </p>
                 <Button
-                  className="mt-5 bg-[#147d66] hover:bg-[#0f6956]"
+                  className="mt-5"
                   disabled={checkIn.isPending}
                   onClick={() => checkIn.mutate(undefined)}
                 >
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4" />
                   Verify location & check in
                 </Button>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-5">
-                <h3 className="font-bold">Attendance evidence</h3>
+                <h3 className="text-base font-medium">Attendance evidence</h3>
                 <div className="mt-4 space-y-3">
                   {attendance.data?.length ? (
                     attendance.data.slice(0, 8).map(record => (
                       <div
                         key={record.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-100 p-3"
+                        className="flex items-center justify-between rounded-lg border border-border p-3"
                       >
                         <div>
-                          <p className="font-semibold capitalize">
+                          <p className="font-medium capitalize">
                             {record.eventType.replace("_", " ")}
                           </p>
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {formatDateTime(record.createdAt)}{" "}
                             {record.distanceMeters !== null
                               ? `· ${record.distanceMeters}m`
                               : ""}
                           </p>
                         </div>
-                        <Badge className={statusTone(record.eventType)}>
+                        <Badge className={badgeTone(record.eventType)}>
                           {record.status}
                         </Badge>
                       </div>
                     ))
                   ) : (
-                    <p className="py-8 text-center text-sm text-slate-400">
+                    <p className="py-8 text-center text-sm text-muted-foreground">
                       No attendance evidence is available.
                     </p>
                   )}
@@ -365,7 +335,7 @@ export default function HRPage() {
         >
           <Card>
             <CardContent className="p-5">
-              <h3 className="font-bold">Request leave</h3>
+              <h3 className="text-base font-medium">Request leave</h3>
               <form
                 className="mt-4 space-y-3"
                 onSubmit={(event: FormEvent) => {
@@ -384,7 +354,7 @@ export default function HRPage() {
                       leaveType: event.target.value as typeof leave.leaveType,
                     }))
                   }
-                  className="h-10 w-full rounded-md border px-3 text-sm"
+                  className="w-full"
                 >
                   <option value="annual">Annual leave</option>
                   <option value="sick">Sick leave</option>
@@ -424,10 +394,7 @@ export default function HRPage() {
                   }
                   placeholder="Reason (optional)"
                 />
-                <Button
-                  className="w-full bg-[#147d66] hover:bg-[#0f6956]"
-                  disabled={leaveSubmit.isPending}
-                >
+                <Button className="w-full" disabled={leaveSubmit.isPending}>
                   Submit request
                 </Button>
               </form>
@@ -435,25 +402,25 @@ export default function HRPage() {
           </Card>
           <Card>
             <CardContent className="p-5">
-              <h3 className="font-bold">Leave workflow</h3>
+              <h3 className="text-base font-medium">Leave workflow</h3>
               <div className="mt-4 space-y-3">
                 {leaves.data?.length ? (
                   leaves.data.map(request => (
                     <div
                       key={request.id}
-                      className="rounded-xl border border-slate-100 p-3"
+                      className="rounded-lg border border-border p-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-semibold capitalize">
+                          <p className="font-medium capitalize">
                             {request.leaveType} leave
                           </p>
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {formatDate(request.startDate)} –{" "}
                             {formatDate(request.endDate)}
                           </p>
                         </div>
-                        <Badge className={statusTone(request.status)}>
+                        <Badge className={badgeTone(request.status)}>
                           {request.status}
                         </Badge>
                       </div>
@@ -462,7 +429,6 @@ export default function HRPage() {
                           <>
                             <Button
                               size="sm"
-                              className="bg-[#147d66]"
                               onClick={() =>
                                 leaveReview.mutate({
                                   id: request.id,
@@ -504,7 +470,7 @@ export default function HRPage() {
                     </div>
                   ))
                 ) : (
-                  <p className="py-8 text-center text-sm text-slate-400">
+                  <p className="py-8 text-center text-sm text-muted-foreground">
                     No leave requests are available.
                   </p>
                 )}
@@ -518,7 +484,7 @@ export default function HRPage() {
         >
           <Card>
             <CardContent className="p-5">
-              <h3 className="font-bold">Submit expense</h3>
+              <h3 className="text-base font-medium">Submit expense</h3>
               <form
                 className="mt-4 space-y-3"
                 onSubmit={(event: FormEvent) => {
@@ -542,7 +508,6 @@ export default function HRPage() {
                         category: event.target.value as typeof expense.category,
                       }))
                     }
-                    className="h-10 rounded-md border px-3 text-sm"
                   >
                     <option value="travel">Travel</option>
                     <option value="lodging">Lodging</option>
@@ -586,7 +551,7 @@ export default function HRPage() {
                   }
                   placeholder="Expense description"
                 />
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-3 text-sm text-slate-600">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-3 text-sm text-secondary-foreground">
                   <FileImage className="h-4 w-4" />
                   {expense.receiptDataUrl
                     ? "Receipt attached"
@@ -598,10 +563,7 @@ export default function HRPage() {
                     onChange={receiptFile}
                   />
                 </label>
-                <Button
-                  className="w-full bg-[#147d66] hover:bg-[#0f6956]"
-                  disabled={expenseSubmit.isPending}
-                >
+                <Button className="w-full" disabled={expenseSubmit.isPending}>
                   Submit expense
                 </Button>
               </form>
@@ -609,26 +571,26 @@ export default function HRPage() {
           </Card>
           <Card>
             <CardContent className="p-5">
-              <h3 className="font-bold">Expense approvals</h3>
+              <h3 className="text-base font-medium">Expense approvals</h3>
               <div className="mt-4 space-y-3">
                 {expenses.data?.length ? (
                   expenses.data.map(report => (
                     <div
                       key={report.id}
-                      className="rounded-xl border border-slate-100 p-3"
+                      className="rounded-lg border border-border p-3"
                     >
                       <div className="flex items-start justify-between">
                         <div>
-                          <p className="font-semibold capitalize">
+                          <p className="font-medium capitalize">
                             {report.category} ·{" "}
-                            {formatMoney(report.amount, report.currency)}
+                            {formatCurrency(report.amount, report.currency)}
                           </p>
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {formatDate(report.expenseDate)}{" "}
                             {report.receiptUrl ? "· receipt attached" : ""}
                           </p>
                         </div>
-                        <Badge className={statusTone(report.status)}>
+                        <Badge className={badgeTone(report.status)}>
                           {report.status}
                         </Badge>
                       </div>
@@ -637,7 +599,6 @@ export default function HRPage() {
                           <>
                             <Button
                               size="sm"
-                              className="bg-[#147d66]"
                               onClick={() =>
                                 expenseReview.mutate({
                                   id: report.id,
@@ -664,7 +625,6 @@ export default function HRPage() {
                         {canReview && report.status === "approved" && (
                           <Button
                             size="sm"
-                            className="bg-[#5865cf]"
                             onClick={() =>
                               expenseReimburse.mutate({ id: report.id })
                             }
@@ -676,7 +636,7 @@ export default function HRPage() {
                     </div>
                   ))
                 ) : (
-                  <p className="py-8 text-center text-sm text-slate-400">
+                  <p className="py-8 text-center text-sm text-muted-foreground">
                     No expense reports are available.
                   </p>
                 )}
@@ -688,11 +648,8 @@ export default function HRPage() {
           <TabsContent value="payroll">
             <Card>
               <CardContent className="p-5">
-                <div className="flex items-center gap-2">
-                  <WalletCards className="h-5 w-5 text-[#5865cf]" />
-                  <h3 className="font-bold">Payroll export</h3>
-                </div>
-                <p className="mt-2 text-sm text-slate-500">
+                <h3 className="text-base font-medium">Payroll export</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
                   Exports active employees, approved leave requests, and
                   approved expense totals for the selected period. Every export
                   is recorded in the immutable audit chain.
@@ -732,16 +689,12 @@ export default function HRPage() {
                         format: event.target.value as "csv" | "xlsx",
                       }))
                     }
-                    className="h-10 rounded-md border px-3 text-sm"
                   >
                     <option value="csv">CSV</option>
                     <option value="xlsx">XLSX</option>
                   </select>
-                  <Button
-                    className="bg-[#5865cf] hover:bg-[#4654ba]"
-                    disabled={payrollExport.isPending}
-                  >
-                    <Download className="mr-2 h-4 w-4" />
+                  <Button disabled={payrollExport.isPending}>
+                    <Download className="h-4 w-4" />
                     Generate export
                   </Button>
                 </form>
