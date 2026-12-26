@@ -7,7 +7,7 @@ const scheduleSource = readFileSync(new URL("./scheduled/anomalyMonitor.ts", imp
 describe("analytics and anomaly control contracts", () => {
   it("uses tenant-scoped allow-listed analytics rather than raw query execution", () => {
     expect(routerSource).toContain("planAnalyticsQuestion(input.question)");
-    expect(routerSource).toContain("runAnalyticsPlan(scope.tenantId, plan)");
+    expect(routerSource).toContain("runAnalyticsPlan(scope.tenantId, plan, ");
     expect(routerSource).not.toMatch(/\bexecute\s*\(.*question/i);
   });
   it("limits alerts and lifecycle reviews to tenant manager roles", () => {

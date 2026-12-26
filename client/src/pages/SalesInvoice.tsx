@@ -6,7 +6,12 @@ import { SalesReturnForm } from "@/components/SalesReturnForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatDate, formatMoney, formatNumber } from "@/lib/locale";
+import {
+  formatCurrency,
+  formatDate,
+  formatMoney,
+  formatNumber,
+} from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 import { paymentMethods } from "./Sales";
 
@@ -188,25 +193,29 @@ export default function SalesInvoicePage() {
       </table>
       <dl className="ms-auto grid w-64 grid-cols-2 gap-y-1 [&>dd]:text-end">
         <dt>{tr("Net")}</dt>
-        <dd>{formatMoney(invoice.netTotal)}</dd>
+        <dd>{formatCurrency(invoice.netTotal, invoice.currency)}</dd>
         <dt>{tr("Tax")}</dt>
-        <dd>{formatMoney(invoice.taxTotal)}</dd>
+        <dd>{formatCurrency(invoice.taxTotal, invoice.currency)}</dd>
         <dt className="font-medium">{tr("Total with tax")}</dt>
-        <dd className="font-medium">{formatMoney(invoice.total)}</dd>
+        <dd className="font-medium">
+          {formatCurrency(invoice.total, invoice.currency)}
+        </dd>
         {returned > 0 && (
           <>
             <dt>{tr("Returned")}</dt>
-            <dd>{formatMoney(-returned)}</dd>
+            <dd>{formatCurrency(-returned, invoice.currency)}</dd>
           </>
         )}
         <dt>{tr("Paid")}</dt>
-        <dd>{formatMoney(paid)}</dd>
+        <dd>{formatCurrency(paid, invoice.currency)}</dd>
         {invoice.status === "issued" && (
           <>
             <dt className="font-medium">
               {tr(left < 0 ? "Owed to the customer" : "Left to pay")}
             </dt>
-            <dd className="font-medium">{formatMoney(Math.abs(left))}</dd>
+            <dd className="font-medium">
+              {formatCurrency(Math.abs(left), invoice.currency)}
+            </dd>
           </>
         )}
       </dl>
@@ -236,7 +245,8 @@ export default function SalesInvoicePage() {
                 <div>
                   <p>
                     {tr("Credit note")} #{row.returnNumber} ·{" "}
-                    {formatDate(row.createdAt)} · {formatMoney(row.total)}
+                    {formatDate(row.createdAt)} ·{" "}
+                    {formatCurrency(row.total, invoice.currency)}
                     {row.status === "voided" && ` · ${tr("Cancelled")}`}
                   </p>
                   {row.lines.map(line => (
@@ -293,7 +303,7 @@ export default function SalesInvoicePage() {
                   {payment.reference && (
                     <span data-i18n-dynamic="true"> · {payment.reference}</span>
                   )}{" "}
-                  · {formatMoney(payment.amount)}
+                  · {formatCurrency(payment.amount, invoice.currency)}
                 </span>
                 {isAdmin &&
                   !payment.reversesPaymentId &&
@@ -392,7 +402,7 @@ export function SalesReturnPage() {
         </tbody>
       </table>
       <p className="text-end text-base font-medium">
-        {tr("Total with tax")}: {formatMoney(row.total)}
+        {tr("Total with tax")}: {formatCurrency(row.total, invoice.currency)}
       </p>
       <p>
         {tr("Reason")}: <span data-i18n-dynamic="true">{row.reason}</span>

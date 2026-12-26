@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatDate, formatMoney, formatNumber } from "@/lib/locale";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/locale";
 import { RouterOutputs, trpc } from "@/lib/trpc";
 
 const operators = ["admin", "manager", "hr"];
@@ -275,7 +275,7 @@ export function PurchasingSection({ role }: { role: string }) {
               <span className="block text-xs text-muted-foreground">
                 {tr("Received")} {formatNumber(order.receivedQuantity)} /{" "}
                 {formatNumber(order.orderedQuantity)} · {tr("Unit cost")}{" "}
-                {formatMoney(order.unitCost)}
+                {formatCurrency(order.unitCost, order.currency)}
                 {order.expectedDeliveryDate &&
                   ` · ${tr("Expected delivery")} ${formatDate(order.expectedDeliveryDate)}`}
               </span>

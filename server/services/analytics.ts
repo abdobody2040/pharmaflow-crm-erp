@@ -1,6 +1,8 @@
 import { and, eq, gte } from "drizzle-orm";
 import { accounts, expenseReports, sampleTransactions, visitLogs } from "../../drizzle/schema";
+import type { CompanyCurrency } from "../../shared/currency";
 import { getDb } from "../db";
+import { totalsByCurrency } from "./currency";
 
 export type AnalyticsIntent = "visit_activity" | "expense_summary" | "sample_distribution" | "account_tiers";
 export type AnalyticsPlan = { intent: AnalyticsIntent; title: string; explanation: string; chart: "bar" | "line" | "table"; xKey: string; yKey: string };
@@ -19,7 +21,7 @@ export function planAnalyticsQuestion(question: string): AnalyticsPlan {
   throw new Error("I can answer questions about visit activity, account tiers, approved expenses, or recorded sample distribution. Try one of the suggested questions.");
 }
 
-export async function runAnalyticsPlan(tenantId: string, plan: AnalyticsPlan): Promise<AnalyticsResult> {
+export async function runAnalyticsPlan(tenantId: string, plan: AnalyticsPlan, currency: CompanyCurrency): Promise<AnalyticsResult> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   if (plan.intent === "visit_activity") {
     const rows = await db.select().from(visitLogs).where(and(eq(visitLogs.tenantId, tenantId), gte(visitLogs.occurredAt, daysAgo(90))));
@@ -28,8 +30,14 @@ export async function runAnalyticsPlan(tenantId: string, plan: AnalyticsPlan): P
   }
   if (plan.intent === "expense_summary") {
     const rows = await db.select().from(expenseReports).where(and(eq(expenseReports.tenantId, tenantId), gte(expenseReports.expenseDate, daysAgo(90) as any)));
-    const grouped = new Map<string, number>(); for (const row of rows) if (row.status === "approved" || row.status === "reimbursed") grouped.set(row.category, (grouped.get(row.category) ?? 0) + Number(row.amount));
-    const result = Array.from(grouped.entries()).map(([category, amount]) => ({ category, amount: Number(amount.toFixed(2)) })).sort((a, b) => b.amount - a.amount); return { plan, columns: ["category", "amount"], rows: result, summary: { headline: "Approved expense", value: Number(result.reduce((sum, item) => sum + item.amount, 0).toFixed(2)), unit: "USD" } };
+    const approved = rows.filter(row => row.status === "approved" || row.status === "reimbursed");
+    const [company, ...others] = totalsByCurrency(approved, currency);
+    // A category in another currency is its own bar, named with that currency.
+    const result = [company, ...others].flatMap(group => {
+      const grouped = new Map<string, number>(); for (const row of approved) if (row.currency === group.currency) grouped.set(row.category, (grouped.get(row.category) ?? 0) + Number(row.amount));
+      return Array.from(grouped, ([category, amount]) => ({ category: group === company ? category : `${category} (${group.currency})`, amount: Number(amount.toFixed(2)), currency: group.currency })).sort((a, b) => b.amount - a.amount);
+    });
+    return { plan, columns: ["category", "amount", "currency"], rows: result, summary: { headline: "Approved expense", value: company.total, unit: [currency, ...others.map(other => `${other.total} ${other.currency}`)].join(" + ") } };
   }
   if (plan.intent === "sample_distribution") {
     const rows = await db.select().from(sampleTransactions).where(and(eq(sampleTransactions.tenantId, tenantId), eq(sampleTransactions.transactionType, "handoff"), gte(sampleTransactions.occurredAt, daysAgo(90))));

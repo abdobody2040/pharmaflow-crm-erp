@@ -18,6 +18,7 @@ import {
   isValidExpenseTransition,
   isValidLeaveTransition,
 } from "../services/hrWorkflow";
+import { companyCurrency, totalsByCurrency } from "../services/currency";
 import { resolveTenantScope } from "../security/access";
 import { matchesType } from "../security/fileType";
 import { storagePut } from "../storage";
@@ -39,7 +40,10 @@ const decodeReceipt = (dataUrl: string) => {
   if (buffer.byteLength > 5 * 1024 * 1024)
     throw new Error("Receipt image exceeds 5 MB");
   if (!matchesType(buffer, mime))
-    throw new TRPCError({ code: "BAD_REQUEST", message: "The file content does not match its type" });
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "The file content does not match its type",
+    });
   return {
     mime,
     buffer,
@@ -311,7 +315,10 @@ export const hrRouter = router({
           )
           .limit(1);
         if (request?.employeeUserId === scope.userId)
-          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own leave" });
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Someone else must review your own leave",
+          });
         if (!request || !isValidLeaveTransition(request.status, input.status))
           throw new Error("Leave request is not awaiting review");
         const changes = {
@@ -417,7 +424,6 @@ export const hrRouter = router({
             "other",
           ]),
           amount: z.number().positive(),
-          currency: z.string().length(3).default("USD"),
           expenseDate: dateInput,
           description: z.string().max(2000).optional(),
           receiptDataUrl: safeImage.optional(),
@@ -427,6 +433,7 @@ export const hrRouter = router({
         const scope = resolveTenantScope(ctx.user!);
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
+        const currency = await companyCurrency(scope.tenantId);
         const id = randomUUID();
         let receipt: { key: string; url: string; mime: string } | null = null;
         if (input.receiptDataUrl) {
@@ -444,7 +451,7 @@ export const hrRouter = router({
           employeeUserId: scope.userId,
           category: input.category,
           amount: String(input.amount),
-          currency: input.currency.toUpperCase(),
+          currency,
           expenseDate: input.expenseDate,
           description: input.description ?? null,
           receiptKey: receipt?.key ?? null,
@@ -463,6 +470,7 @@ export const hrRouter = router({
           newValue: {
             category: input.category,
             amount: input.amount,
+            currency,
             expenseDate: input.expenseDate,
             receiptKey: receipt?.key ?? null,
           },
@@ -493,7 +501,10 @@ export const hrRouter = router({
           )
           .limit(1);
         if (report?.employeeUserId === scope.userId)
-          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own expenses" });
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Someone else must review your own expenses",
+          });
         if (!report || !isValidExpenseTransition(report.status, input.status))
           throw new Error("Expense report is not awaiting review");
         const changes = {
@@ -541,7 +552,10 @@ export const hrRouter = router({
           )
           .limit(1);
         if (report?.employeeUserId === scope.userId)
-          throw new TRPCError({ code: "FORBIDDEN", message: "Someone else must review your own expenses" });
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Someone else must review your own expenses",
+          });
         if (!report || !isValidExpenseTransition(report.status, "reimbursed"))
           throw new Error("Only approved expenses can be reimbursed");
         const changes = {
@@ -611,22 +625,26 @@ export const hrRouter = router({
               lte(expenseReports.expenseDate, input.periodEnd)
             )
           );
-        const rows = employees.map(employee => ({
-          employeeId: employee.id,
-          employee: employee.name ?? employee.email ?? "",
-          department: employee.department ?? "",
-          territory: employee.territory ?? "",
-          approvedLeaveRequests: leave.filter(
-            item => item.employeeUserId === employee.id
-          ).length,
-          approvedExpenseTotal: expenses
-            .filter(item => item.employeeUserId === employee.id)
-            .reduce((total, item) => total + Number(item.amount), 0)
-            .toFixed(2),
-          currency:
-            expenses.find(item => item.employeeUserId === employee.id)
-              ?.currency ?? "USD",
-        }));
+        const currency = await companyCurrency(scope.tenantId);
+        // One row per employee, and another for each other currency they were approved in.
+        const rows = employees.flatMap(employee =>
+          totalsByCurrency(
+            expenses.filter(item => item.employeeUserId === employee.id),
+            currency
+          ).map((expense, index) => ({
+            employeeId: employee.id,
+            employee: employee.name ?? employee.email ?? "",
+            department: employee.department ?? "",
+            territory: employee.territory ?? "",
+            // Counted once, so a second currency row does not double the leave.
+            approvedLeaveRequests: index
+              ? 0
+              : leave.filter(item => item.employeeUserId === employee.id)
+                  .length,
+            approvedExpenseTotal: expense.total.toFixed(2),
+            currency: expense.currency,
+          }))
+        );
         const runId = randomUUID();
         await db.insert(payrollExportRuns).values({
           id: runId,

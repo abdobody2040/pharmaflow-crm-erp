@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { trpc } from "@/lib/trpc";
 import { CheckCircle2, Download, FileImage } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
@@ -26,6 +27,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function HRPage() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
+  const { tr } = useLanguage();
+  const currency = trpc.company.settings.useQuery().data?.currency;
   const [leave, setLeave] = useState({
     leaveType: "annual" as const,
     startDate: today(),
@@ -492,7 +495,6 @@ export default function HRPage() {
                   expenseSubmit.mutate({
                     category: expense.category,
                     amount: Number(expense.amount),
-                    currency: "USD",
                     expenseDate: expense.expenseDate,
                     description: expense.description || undefined,
                     receiptDataUrl: expense.receiptDataUrl || undefined,
@@ -527,7 +529,7 @@ export default function HRPage() {
                         amount: event.target.value,
                       }))
                     }
-                    placeholder="Amount"
+                    placeholder={`${tr("Amount")} (${currency ?? ""})`}
                     required
                   />
                 </div>

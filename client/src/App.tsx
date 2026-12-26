@@ -5,6 +5,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import NotFound from "@/pages/NotFound";
 import ComplianceRegistry from "@/pages/ComplianceRegistry";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
+import CompanyCurrencyCard from "@/components/CompanyCurrencyCard";
 import EmailVerificationCard from "@/components/EmailVerificationCard";
 import ResetPasswordPage from "@/pages/ResetPassword";
 import VerifyEmailPage from "@/pages/VerifyEmail";
@@ -48,6 +49,7 @@ function SettingsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <ChangePasswordCard />
         <EmailVerificationCard />
+        <CompanyCurrencyCard />
         <div className="rounded-xl border border-border bg-card p-5">
           <h2 className="text-base font-medium">Self-hosted runtime</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">

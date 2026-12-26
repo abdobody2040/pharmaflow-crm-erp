@@ -80,7 +80,7 @@ export function formatNumber(
 
 export function formatCurrency(
   value: number | string | null | undefined,
-  currency = "USD"
+  currency: string
 ) {
   const numeric = Number(value);
   return Number.isFinite(numeric)

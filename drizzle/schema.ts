@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
+import { companyCurrencies } from "../shared/currency";
 
 const tenantRecordId = (name: string) =>
   varchar(name, { length: 36 }).$defaultFn(() => randomUUID());
@@ -60,6 +61,7 @@ export const tenants = mysqlTable(
     dataRetentionDays: varchar("dataRetentionDays", { length: 10 })
       .notNull()
       .default("2555"),
+    currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     statusReason: text("statusReason"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -3236,6 +3238,8 @@ export const products = mysqlTable(
     /** Matches inventoryStockLedger.productName, so it cannot change once created. */
     name: varchar("name", { length: 255 }).notNull(),
     unitPrice: money("unitPrice").notNull(),
+    /** The company currency when the price was last set; a price is never converted. */
+    currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     taxRate: decimal("taxRate", { precision: 5, scale: 2 }).notNull(),
     status: mysqlEnum("status", ["active", "archived"])
       .notNull()
@@ -3263,6 +3267,7 @@ export const salesOrders = mysqlTable(
       .notNull()
       .default("submitted"),
     note: text("note"),
+    currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     netTotal: money("netTotal").notNull(),
     taxTotal: money("taxTotal").notNull(),
     total: money("total").notNull(),
@@ -3336,6 +3341,7 @@ export const salesInvoices = mysqlTable(
       .notNull()
       .references(() => inventorySites.id, restrict),
     dueDate: date("dueDate", { mode: "string" }).notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     netTotal: money("netTotal").notNull(),
     taxTotal: money("taxTotal").notNull(),
     total: money("total").notNull(),

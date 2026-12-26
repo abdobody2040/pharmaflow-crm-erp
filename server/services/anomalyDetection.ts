@@ -13,9 +13,10 @@ export function detectSampleOutliers(items: Array<{ repUserId: number | null; pr
   return alerts;
 }
 
-export function detectExpenseOutliers(items: Array<{ id: string; employeeUserId: number; category: string; amount: number }>, multiplier: number): AnomalyCandidate[] {
-  const categoryValues = new Map<string, number[]>(); for (const item of items) categoryValues.set(item.category, [...(categoryValues.get(item.category) ?? []), item.amount]); const alerts: AnomalyCandidate[] = [];
-  for (const item of items) { const baseline = median(categoryValues.get(item.category) ?? []); if (baseline > 0 && item.amount > baseline * multiplier) alerts.push({ anomalyType: "expense_outlier", severity: item.amount > baseline * multiplier * 2 ? "critical" : "high", subjectType: "expense_report", subjectId: item.id, dedupeKey: `expense:${item.id}`, evidence: { category: item.category, amount: item.amount, categoryMedian: baseline, multiplier } }); }
+export function detectExpenseOutliers(items: Array<{ id: string; employeeUserId: number; category: string; currency: string; amount: number }>, multiplier: number): AnomalyCandidate[] {
+  // Amounts in different currencies are not comparable, so each has its own median.
+  const group = (item: { category: string; currency: string }) => `${item.category}:${item.currency}`; const categoryValues = new Map<string, number[]>(); for (const item of items) categoryValues.set(group(item), [...(categoryValues.get(group(item)) ?? []), item.amount]); const alerts: AnomalyCandidate[] = [];
+  for (const item of items) { const baseline = median(categoryValues.get(group(item)) ?? []); if (baseline > 0 && item.amount > baseline * multiplier) alerts.push({ anomalyType: "expense_outlier", severity: item.amount > baseline * multiplier * 2 ? "critical" : "high", subjectType: "expense_report", subjectId: item.id, dedupeKey: `expense:${item.id}`, evidence: { category: item.category, amount: item.amount, currency: item.currency, categoryMedian: baseline, multiplier } }); }
   return alerts;
 }
 
@@ -28,7 +29,7 @@ export async function runDailyAnomalyDetection(config: typeof anomalyMonitorConf
   ]);
   const territoryIds = new Set(territoryFences.map(item => item.id)); const candidates = [
     ...detectSampleOutliers(samples.map(item => ({ repUserId: item.fromUserId, productName: item.productName, quantity: Number(item.quantity) })), config.sampleMultiplier),
-    ...detectExpenseOutliers(expenses.map(item => ({ id: item.id, employeeUserId: item.employeeUserId, category: item.category, amount: Number(item.amount) })), config.expenseMultiplier),
+    ...detectExpenseOutliers(expenses.map(item => ({ id: item.id, employeeUserId: item.employeeUserId, category: item.category, currency: item.currency, amount: Number(item.amount) })), config.expenseMultiplier),
     ...events.filter(item => item.geofenceId && territoryIds.has(item.geofenceId)).map(item => ({ anomalyType: "territory_exception" as const, severity: item.eventType === "far" ? "high" as const : "medium" as const, subjectType: "location_event", subjectId: item.locationEventId, dedupeKey: `territory:${item.locationEventId}`, evidence: { repUserId: item.repUserId, geofenceId: item.geofenceId, eventType: item.eventType, distanceMeters: item.distanceMeters, observedAt: item.observedAt.toISOString() } })),
   ];
   let created = 0; for (const candidate of candidates) { const [existing] = await db.select({ id: anomalyAlerts.id }).from(anomalyAlerts).where(and(eq(anomalyAlerts.tenantId, config.tenantId), eq(anomalyAlerts.dedupeKey, candidate.dedupeKey))).limit(1); if (existing) continue; await db.insert(anomalyAlerts).values({ id: crypto.randomUUID(), tenantId: config.tenantId, monitorConfigId: config.id, ...candidate, detectedAt: new Date(), createdBy: config.createdBy }); created++; }

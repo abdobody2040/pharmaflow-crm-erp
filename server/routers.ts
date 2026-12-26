@@ -18,6 +18,7 @@ import { terminologyRouter } from "./routers/terminology";
 import { inventoryRouter } from "./routers/inventory";
 import { visitRecordsRouter } from "./routers/visitRecords";
 import { salesRouter } from "./routers/sales";
+import { companyRouter } from "./routers/company";
 import { documentsRouter } from "./routers/documents";
 import { integrationsRouter } from "./routers/integrations";
 
@@ -25,6 +26,7 @@ export const appRouter = router({
   system: systemRouter,
   auth: authRouter,
   platform: platformRouter,
+  company: companyRouter,
   directory: directoryRouter,
   compliance: complianceRouter,
   crm: crmRouter,

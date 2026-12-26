@@ -12,6 +12,8 @@ import {
   visitLogs,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
+import type { CompanyCurrency } from "../../shared/currency";
+import { totalsByCurrency } from "./currency";
 import { rowsToXlsxBase64 } from "./xlsx";
 
 export type BiDashboard = {
@@ -51,7 +53,8 @@ function mileageByShift(pings: any[]) {
 export async function buildBiDashboard(
   tenantId: string,
   role: string,
-  userId: number
+  userId: number,
+  currency: CompanyCurrency
 ): Promise<BiDashboard> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -213,19 +216,17 @@ export async function buildBiDashboard(
           label: "Open alerts",
           value: alerts.filter((alert: any) => alert.status === "open").length,
         },
-        {
+        ...totalsByCurrency(
+          expenses.filter(
+            expense =>
+              expense.status === "approved" || expense.status === "reimbursed"
+          ),
+          currency
+        ).map(expense => ({
           label: "Approved expense",
-          value: expenses
-            .filter(
-              (expense: any) =>
-                expense.status === "approved" || expense.status === "reimbursed"
-            )
-            .reduce(
-              (sum: number, expense: any) => sum + Number(expense.amount),
-              0
-            ),
-          unit: " USD",
-        },
+          value: expense.total,
+          unit: ` ${expense.currency}`,
+        })),
       ],
       rows: [
         {

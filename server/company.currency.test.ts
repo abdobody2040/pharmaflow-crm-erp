@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserRole } from "../drizzle/schema";
+
+const state = vi.hoisted(() => ({
+  currency: "EGP",
+  results: [] as unknown[][],
+  inserted: [] as any[],
+  updated: [] as any[],
+  audits: [] as any[],
+}));
+
+vi.mock("./db", () => ({
+  getTenantById: async (id: string) => ({
+    id,
+    status: "active",
+    currency: state.currency,
+  }),
+  getDb: async () => ({
+    select: () => ({
+      from: () => ({ where: async () => state.results.shift() ?? [] }),
+    }),
+    insert: () => ({
+      values: async (row: unknown) => void state.inserted.push(row),
+    }),
+    update: () => ({
+      set: (row: unknown) => ({
+        where: async () => void state.updated.push(row),
+      }),
+    }),
+  }),
+  appendAuditEvent: async (event: unknown) => void state.audits.push(event),
+}));
+
+import { appRouter } from "./routers";
+import { runAnalyticsPlan, planAnalyticsQuestion } from "./services/analytics";
+import { detectExpenseOutliers } from "./services/anomalyDetection";
+
+const caller = (role: UserRole) =>
+  appRouter.createCaller({
+    user: { id: 8, tenantId: "tenant-a", role, status: "active" } as any,
+    req: { headers: {} } as any,
+    res: {} as any,
+  });
+
+beforeEach(() => {
+  Object.assign(state, {
+    currency: "EGP",
+    results: [],
+    inserted: [],
+    updated: [],
+    audits: [],
+  });
+});
+
+describe("company currency", () => {
+  it("is changed by an administrator only, and the change is audited", async () => {
+    for (const role of ["manager", "rep", "hr", "exec"] as const)
+      await expect(
+        caller(role).company.setCurrency({ currency: "USD" })
+      ).rejects.toThrow();
+    expect(state.updated).toEqual([]);
+
+    await caller("admin").company.setCurrency({ currency: "USD" });
+    expect(state.updated).toEqual([{ currency: "USD" }]);
+    expect(state.audits[0]).toMatchObject({
+      eventType: "tenant.currency_changed",
+      oldValue: { currency: "EGP" },
+      newValue: { currency: "USD" },
+    });
+  });
+
+  it("is recorded on a new expense whatever the client asks for", async () => {
+    state.currency = "USD";
+    await caller("rep").hr.expenses.submit({
+      category: "travel",
+      amount: 20,
+      expenseDate: new Date(),
+      ...{ currency: "EUR" },
+    });
+    expect(state.inserted[0]).toMatchObject({ currency: "USD", amount: "20" });
+  });
+
+  it("never adds two currencies together in payroll", async () => {
+    state.results = [
+      [{ id: 1, name: "Sara" }],
+      [{ employeeUserId: 1 }],
+      [
+        { employeeUserId: 1, amount: "10.10", currency: "USD" },
+        { employeeUserId: 1, amount: "100.20", currency: "EGP" },
+        { employeeUserId: 1, amount: "50", currency: "EGP" },
+      ],
+    ];
+    const { content } = await caller("hr").hr.payroll.export({
+      periodStart: new Date("2026-08-01"),
+      periodEnd: new Date("2026-08-31"),
+      format: "csv",
+    });
+    expect(content.split("\n").slice(1)).toEqual([
+      '"1","Sara","","","1","150.20","EGP"',
+      '"1","Sara","","","0","10.10","USD"',
+    ]);
+  });
+
+  it("never adds two currencies together in the expense answer", async () => {
+    state.results = [
+      [
+        {
+          status: "approved",
+          category: "travel",
+          amount: "100",
+          currency: "EGP",
+        },
+        {
+          status: "approved",
+          category: "travel",
+          amount: "7",
+          currency: "USD",
+        },
+      ],
+    ];
+    const answer = await runAnalyticsPlan(
+      "tenant-a",
+      planAnalyticsQuestion("expense by category"),
+      "EGP"
+    );
+    expect(answer.summary).toMatchObject({ value: 100, unit: "EGP + 7 USD" });
+    expect(answer.rows).toEqual([
+      { category: "travel", amount: 100, currency: "EGP" },
+      { category: "travel (USD)", amount: 7, currency: "USD" },
+    ]);
+  });
+
+  it("does not flag an expense for being in another currency", () => {
+    const expense = (id: string, amount: number, currency: string) => ({
+      id,
+      employeeUserId: 1,
+      category: "travel",
+      amount,
+      currency,
+    });
+    expect(
+      detectExpenseOutliers(
+        [
+          expense("a", 10, "USD"),
+          expense("b", 12, "USD"),
+          expense("c", 500, "EGP"),
+        ],
+        2
+      )
+    ).toEqual([]);
+  });
+});
