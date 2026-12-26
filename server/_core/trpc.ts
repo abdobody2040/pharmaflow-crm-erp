@@ -23,8 +23,10 @@ export function withoutServerStack<T extends { data: Record<string, unknown> }>(
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
-  errorFormatter({ shape }) {
-    return withoutServerStack(shape);
+  errorFormatter({ shape, error }) {
+    // Messages written for people are thrown as plain Error; anything else is a driver or library error.
+    const internal = error.code === "INTERNAL_SERVER_ERROR" && error.cause && error.cause.constructor !== Error;
+    return withoutServerStack(internal ? { ...shape, message: "Something went wrong. Try again." } : shape);
   },
 });
 

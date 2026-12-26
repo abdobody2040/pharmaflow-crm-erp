@@ -16,15 +16,18 @@ export default function LoginPage() {
   const utils = trpc.useUtils();
   const login = trpc.auth.localLogin.useMutation({
     onSuccess: async result => {
-      sessionStorage.setItem("pharmaflow-local-token", result.token);
       utils.auth.me.setData(undefined, result.user);
       await utils.auth.me.invalidate();
       toast.success(tr("Secure session established."));
     },
     onError: error => {
-      const friendly = error.data?.code === "UNAUTHORIZED" ? (language === "ar" ? "تعذر التحقق من البريد الإلكتروني أو كلمة المرور أو معرّف العميل. راجع البيانات ثم حاول مرة أخرى." : "We could not verify your email, password, or tenant identifier. Check the details and try again.") : (language === "ar" ? "تعذر إنشاء جلسة آمنة حالياً. أعد المحاولة، أو تواصل مع مسؤول المنصة إذا استمرت المشكلة." : "We could not create a secure session right now. Try again, or contact your platform administrator if the issue continues.");
+      const friendly = error.data?.code === "TOO_MANY_REQUESTS" ? tr(error.message) : error.data?.code === "UNAUTHORIZED" ? (language === "ar" ? "تعذر التحقق من البريد الإلكتروني أو كلمة المرور أو معرّف العميل. راجع البيانات ثم حاول مرة أخرى." : "We could not verify your email, password, or tenant identifier. Check the details and try again.") : (language === "ar" ? "تعذر إنشاء جلسة آمنة حالياً. أعد المحاولة، أو تواصل مع مسؤول المنصة إذا استمرت المشكلة." : "We could not create a secure session right now. Try again, or contact your platform administrator if the issue continues.");
       setAuthError(friendly); toast.error(friendly);
     },
+  });
+  const forgot = trpc.auth.requestPasswordReset.useMutation({
+    onSuccess: () => toast.success(tr("If this account has a confirmed email, a reset link is on its way. Otherwise ask your administrator.")),
+    onError: error => toast.error(tr(error.message)),
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -42,6 +45,7 @@ export default function LoginPage() {
       {authError && <div role="alert" aria-live="assertive" className="mb-5 flex gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm leading-5 text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><p>{authError}</p></div>}
       <div className="space-y-5"><div className="space-y-2"><Label htmlFor="tenant">{tr("Tenant slug")} <span className="text-slate-400">{tr("(optional for platform)")}</span></Label><Input id="tenant" aria-invalid={Boolean(authError)} value={tenantSlug} onChange={event => { setTenantSlug(event.target.value); setAuthError(null); }} placeholder="northstar-pharma" /></div><div className="space-y-2"><Label htmlFor="email">{tr("Email address")}</Label><Input id="email" aria-invalid={Boolean(authError)} type="email" required value={email} onChange={event => { setEmail(event.target.value); setAuthError(null); }} placeholder="you@company.com" /></div><div className="space-y-2"><Label htmlFor="password">{tr("Password")}</Label><Input id="password" aria-invalid={Boolean(authError)} type="password" required value={password} onChange={event => { setPassword(event.target.value); setAuthError(null); }} placeholder="••••••••••••••" /></div></div>
       <Button className="mt-8 h-11 w-full bg-[#147d66] font-semibold hover:bg-[#0f6956]" disabled={login.isPending}>{login.isPending ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />{tr("Establishing secure session…")}</> : tr("Sign in securely")}</Button>
+      <button type="button" disabled={forgot.isPending} onClick={() => { if (!email) { toast.error(tr("Enter your email address first.")); return; } forgot.mutate({ email, ...(tenantSlug ? { tenantSlug } : {}) }); }} className="mt-4 w-full text-center text-sm font-semibold text-[#147d66]">{tr("Forgot your password?")}</button>
       <p className="mt-5 text-center text-xs leading-5 text-slate-400">{tr("This self-hosted environment never stores browser passwords. Tenant accounts are provisioned by your platform administrator.")}</p>
     </form></section>
   </div>;

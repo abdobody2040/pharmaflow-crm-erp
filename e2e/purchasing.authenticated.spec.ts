@@ -1,12 +1,11 @@
-import { expect, test } from "./auth.fixture";
+import { accessToken, expect, test } from "./auth.fixture";
 
 test("a purchase request is approved, ordered, and received into stock in two deliveries", async ({
   authenticatedPage: page,
+  identity,
   baseURL,
 }) => {
-  const token = await page.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const token = await accessToken(page.request, baseURL!, identity);
   const headers = { authorization: `Bearer ${token}` };
   await page.request.post(`${baseURL}/api/trpc/inventory.sites.create`, {
     headers,

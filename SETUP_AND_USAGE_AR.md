@@ -76,6 +76,7 @@ pnpm dev
 pnpm check
 pnpm test
 pnpm test:e2e
+pnpm build && pnpm test:security
 ```
 
 | الأمر                       | الاستخدام                                                                                                                |
@@ -84,6 +85,7 @@ pnpm test:e2e
 | `pnpm check`                | فحص TypeScript دون إخراج build.                                                                                          |
 | `pnpm test`                 | تشغيل اختبارات Vitest.                                                                                                   |
 | `pnpm test:e2e`             | تشغيل Playwright عبر خادم اختبار محلي مؤقت على المنفذ 3200 وسر JWT عشوائي؛ يتضمن fixture ينشئ وينظف tenant/user مصادقين. |
+| `pnpm test:security`        | يشغل نسخة الإنتاج ويجرب عليها هجمات يجب أن تفشل كلها. استخدمه مع قاعدة بيانات مؤقتة فقط، لأنه ينشئ بيانات لا يمكن حذفها. |
 | `pnpm build`                | إنتاج ملفات `dist/` للنشر.                                                                                               |
 | `pnpm start`                | تشغيل build إنتاجي موجود في `dist/`.                                                                                     |
 | `pnpm drizzle-kit generate` | إنشاء migration بعد تعديل `drizzle/schema.ts`.                                                                           |
@@ -122,6 +124,7 @@ MYSQL_USER=pharmaflow_app
 MYSQL_PASSWORD=ضع_كلمة_مرور_طويلة_وفريدة_هنا
 MYSQL_ROOT_PASSWORD=ضع_كلمة_مرور_جذر_مختلفة_وطويلة_هنا
 JWT_SECRET=ضع_سراً_عشوائياً_لا_يقل_عن_32_حرفاً
+WEBHOOK_SIGNING_KEY=ضع_سراً_عشوائياً_آخر_لا_يقل_عن_32_حرفاً
 
 APP_PORT=3000
 PUBLIC_HTTP_PORT=80
@@ -178,7 +181,8 @@ docker compose logs -f app
 بعد أن تصبح قاعدة MySQL بحالة healthy، طبّق migrations المراجعة:
 
 ```bash
-docker compose exec app pnpm drizzle-kit migrate
+docker compose run --rm migrate
+deploy/restrict-db-user.sh
 ```
 
 تحقق من الخدمات:
@@ -393,9 +397,7 @@ INSERT INTO users (
 ```bash
 git pull
 docker compose build app
-docker compose run --rm app pnpm check
-docker compose run --rm app pnpm test
-docker compose run --rm app pnpm drizzle-kit migrate
+docker compose run --rm migrate
 docker compose up -d app nginx
 docker compose ps
 ```

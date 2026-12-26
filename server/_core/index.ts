@@ -9,7 +9,22 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { dailyAnomalyMonitor } from "../scheduled/anomalyMonitor";
 import { serveStatic, setupVite } from "./vite";
+import { assertProductionEnvironment } from "../security/environment";
+import { requireSameOrigin } from "../security/sameOrigin";
 import { createRateLimit, securityHeaders } from "../security/httpHardening";
+
+/** Files arrive inside JSON, so only the procedures that take a file accept a large body. */
+const uploadProcedures = [
+  "hr.expenses.submit",
+  "marketing.content.create",
+  "ai.callAssist.transcribe",
+];
+const isUploadPath = (path: string) =>
+  path.startsWith("/api/trpc/") &&
+  path
+    .slice("/api/trpc/".length)
+    .split(",")
+    .some(procedure => uploadProcedures.includes(procedure));
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -31,13 +46,19 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function startServer() {
+  assertProductionEnvironment();
   const app = express();
   const server = createServer(app);
   app.set("trust proxy", process.env.TRUST_PROXY === "false" ? false : 1);
   app.disable("x-powered-by");
   app.use(securityHeaders);
-  app.use(express.json({ limit: "1mb", strict: true }));
+  const json = express.json({ limit: "1mb", strict: true });
+  const uploadJson = express.json({ limit: "24mb", strict: true });
+  app.use((req, res, next) =>
+    (isUploadPath(req.path) ? uploadJson : json)(req, res, next)
+  );
   app.use(express.urlencoded({ limit: "1mb", extended: false }));
+  app.use("/api", requireSameOrigin);
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   app.post("/api/scheduled/anomaly-monitor", dailyAnomalyMonitor);
@@ -48,6 +69,9 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      onError: ({ path, error }) => {
+        if (error.code === "INTERNAL_SERVER_ERROR") console.error(`[tRPC] ${path}`, error.cause ?? error);
+      },
     })
   );
   // development mode uses Vite, production mode uses static files
@@ -69,4 +93,7 @@ async function startServer() {
   });
 }
 
-startServer().catch(console.error);
+startServer().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

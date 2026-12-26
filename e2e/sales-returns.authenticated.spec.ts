@@ -1,12 +1,11 @@
-import { expect, test } from "./auth.fixture";
+import { accessToken, expect, test } from "./auth.fixture";
 
 test("part of a paid invoice is returned, restocked, refunded, and corrected", async ({
   authenticatedPage: page,
+  identity,
   baseURL,
 }) => {
-  const token = await page.evaluate(() =>
-    sessionStorage.getItem("pharmaflow-local-token")
-  );
+  const token = await accessToken(page.request, baseURL!, identity);
   const headers = { authorization: `Bearer ${token}` };
   const url = (procedure: string) => `${baseURL}/api/trpc/${procedure}`;
   const call = async (procedure: string, json: object, dates?: string[]) => {
@@ -51,6 +50,7 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
     taxRate: 14,
   });
   const order = await call("sales.orders.create", {
+    requestId: crypto.randomUUID(),
     accountId: account.id,
     lines: [{ productId: product.id, quantity: 5 }],
   });
@@ -60,6 +60,7 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
     dueDate: "2030-01-01",
   });
   await call("sales.payments.record", {
+    requestId: crypto.randomUUID(),
     invoiceId: invoice.id,
     amount: 570,
     method: "cash",
@@ -112,7 +113,12 @@ test("part of a paid invoice is returned, restocked, refunded, and corrected", a
   await row.getByRole("button", { name: "Refund" }).click();
   await row.getByRole("button", { name: "Save refund" }).click();
   await expect(row).toContainText("Paid");
-  const refund = { invoiceId: invoice.id, amount: 1, method: "cash" };
+  const refund = {
+    requestId: crypto.randomUUID(),
+    invoiceId: invoice.id,
+    amount: 1,
+    method: "cash",
+  };
   expect((await call("sales.payments.refund", refund)).error).toMatch(
     /more than what the customer is owed/
   );

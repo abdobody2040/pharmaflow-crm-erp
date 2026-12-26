@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "crypto";
 import { promisify } from "util";
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, errors, jwtVerify, type JWTVerifyOptions } from "jose";
 import type { User } from "../../drizzle/schema";
 
 const scrypt = promisify(scryptCallback);
@@ -11,7 +11,10 @@ type LocalTokenClaims = {
   sub: string;
   tenantId: string | null;
   role: User["role"];
+  version: number;
 };
+
+export const ACCESS_TOKEN_HOURS = 8;
 
 function signingKey(): Uint8Array {
   const secret = process.env.JWT_SECRET;
@@ -21,25 +24,40 @@ function signingKey(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
+/**
+ * Accepts the previous key too, so changing JWT_SECRET does not sign everyone out.
+ * New tokens always use the current key.
+ */
+export async function verifyWithCurrentOrPreviousKey(token: string, options: JWTVerifyOptions) {
+  const strict = { ...options, algorithms: ["HS256"] };
+  try {
+    return await jwtVerify(token, signingKey(), strict);
+  } catch (error) {
+    const previous = process.env.JWT_SECRET_PREVIOUS;
+    if (!previous || !(error instanceof errors.JWSSignatureVerificationFailed)) throw error;
+    return jwtVerify(token, new TextEncoder().encode(previous), strict);
+  }
+}
+
 export async function issueAccessToken(user: User): Promise<string> {
-  return new SignJWT({ tenantId: user.tenantId, role: user.role })
+  return new SignJWT({ tenantId: user.tenantId, role: user.role, version: user.tokenVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(user.id))
     .setIssuer(TOKEN_ISSUER)
     .setAudience(TOKEN_AUDIENCE)
     .setIssuedAt()
-    .setExpirationTime("8h")
+    .setExpirationTime(`${ACCESS_TOKEN_HOURS}h`)
     .sign(signingKey());
 }
 
 export async function verifyAccessToken(token: string): Promise<LocalTokenClaims> {
-  const { payload } = await jwtVerify(token, signingKey(), { issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE });
+  const { payload } = await verifyWithCurrentOrPreviousKey(token, { issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE });
   const role = payload.role;
   const tenantId = payload.tenantId;
   if (!payload.sub || typeof role !== "string" || (tenantId !== null && typeof tenantId !== "string")) {
     throw new Error("Malformed self-hosted access token.");
   }
-  return { sub: payload.sub, tenantId: tenantId as string | null, role: role as User["role"] };
+  return { sub: payload.sub, tenantId: tenantId as string | null, role: role as User["role"], version: Number(payload.version) };
 }
 
 export async function hashPassword(password: string): Promise<string> {

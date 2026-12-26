@@ -26,7 +26,7 @@ describe("strict compliance controls", () => {
   });
 
   it("records trusted server-side time and governed access/change-control evidence", () => {
-    expect(db).toContain("const createdAt = new Date()");
+    expect(db).toContain("const createdAt = new Date(Math.floor(Date.now() / 1000) * 1000)");
     expect(schema).toContain("accessReviewReports");
     expect(schema).toContain("workflowChangeControls");
     expect(router).toContain("access_review.generated");

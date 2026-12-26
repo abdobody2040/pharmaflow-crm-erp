@@ -1,5 +1,9 @@
 import { randomBytes, randomUUID } from "crypto";
-import { expect, test as base } from "@playwright/test";
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+} from "@playwright/test";
 import mysql from "mysql2/promise";
 import { hashPassword } from "../server/security/localJwt";
 
@@ -66,29 +70,52 @@ async function createEphemeralIdentity(): Promise<EphemeralIdentity> {
     tenantSlug,
     close: async () => {
       try {
-        const [audited] = await connection.execute<mysql.RowDataPacket[]>(
-          "SELECT id FROM auditEvents WHERE tenantId = ? LIMIT 1",
-          [tenantId]
-        );
-        if (audited.length) {
-          // Audit evidence is append-only, so a tenant that has some is suspended instead.
-          await connection.execute(
-            "UPDATE tenants SET status = 'suspended' WHERE id = ?",
-            [tenantId]
-          );
-          return;
-        }
         if (userId)
           await connection.execute("DELETE FROM users WHERE id = ?", [userId]);
         await connection.execute("DELETE FROM tenants WHERE id = ?", [
           tenantId,
         ]);
+      } catch (error) {
+        if ((error as { code?: string }).code !== "ER_ROW_IS_REFERENCED_2")
+          throw error;
+        // Audit evidence is append-only, so a tenant that has some is suspended instead.
+        // A request still running may add it at any moment, so this is not checked beforehand.
+        await connection.execute(
+          "UPDATE tenants SET status = 'suspended' WHERE id = ?",
+          [tenantId]
+        );
       } finally {
         await connection.end();
       }
     },
   };
 }
+
+type Credentials = Pick<EphemeralIdentity, "email" | "password" | "tenantSlug">;
+
+async function signIn(
+  request: APIRequestContext,
+  baseURL: string,
+  { email, password, tenantSlug }: Credentials,
+  returnToken = false
+): Promise<string | null> {
+  const response = await request.post(`${baseURL}/api/trpc/auth.localLogin`, {
+    data: { json: { email, password, tenantSlug, returnToken } },
+  });
+  const text = await response.text();
+  if (!response.ok())
+    throw new Error(
+      `Ephemeral localLogin failed with ${response.status()}: ${text.slice(0, 500)}`
+    );
+  return JSON.parse(text).result.data.json.token;
+}
+
+/** A bearer token like the mobile app's, for calling the API as a chosen person. */
+export const accessToken = (
+  request: APIRequestContext,
+  baseURL: string,
+  credentials: Credentials
+) => signIn(request, baseURL, credentials, true);
 
 export const test = base.extend<{
   authenticatedPage: import("@playwright/test").Page;
@@ -103,34 +130,8 @@ export const test = base.extend<{
     }
   },
   authenticatedPage: async ({ page, baseURL, identity }, use) => {
-    const response = await page.request.post(
-      `${baseURL}/api/trpc/auth.localLogin?batch=1`,
-      {
-        data: {
-          "0": {
-            json: {
-              email: identity.email,
-              password: identity.password,
-              tenantSlug: identity.tenantSlug,
-            },
-          },
-        },
-      }
-    );
-    const responseText = await response.text();
-    if (!response.ok()) {
-      throw new Error(
-        `Ephemeral localLogin failed with ${response.status()}: ${responseText.slice(0, 500)}`
-      );
-    }
-    const body = JSON.parse(responseText);
-    const token = body?.[0]?.result?.data?.json?.token;
-    if (!token)
-      throw new Error("Ephemeral localLogin did not return an access token.");
-    await page.addInitScript(
-      value => sessionStorage.setItem("pharmaflow-local-token", value),
-      token
-    );
+    // The sign-in cookie is shared between page.request and the page itself.
+    await signIn(page.request, baseURL!, identity);
     await page.goto("/");
     await use(page);
   },

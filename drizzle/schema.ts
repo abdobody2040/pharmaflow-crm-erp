@@ -84,6 +84,9 @@ export const users = mysqlTable(
     }),
     name: varchar("name", { length: 255 }),
     email: varchar("email", { length: 320 }).notNull(),
+    /** Raised to end every session of the account. */
+    tokenVersion: int("tokenVersion").notNull().default(0),
+    emailVerifiedAt: timestamp("emailVerifiedAt"),
     passwordHash: varchar("passwordHash", { length: 255 }),
     loginMethod: varchar("loginMethod", { length: 64 })
       .notNull()
@@ -1712,6 +1715,44 @@ export const anomalyAlertReviews = mysqlTable(
 );
 
 /** Immutable evidence chain. No UPDATE or DELETE procedure is ever exposed for this table. */
+/** The end of each company's audit chain. Locking the row keeps the chain in one line. */
+export const auditChains = mysqlTable("auditChains", {
+  tenantId: varchar("tenantId", { length: 36 })
+    .primaryKey()
+    .references(() => tenants.id, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
+  lastEventHash: varchar("lastEventHash", { length: 128 }),
+});
+
+/** Single-use links sent by email. Only the hash of the token is kept. */
+export const accountTokens = mysqlTable(
+  "accountTokens",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    purpose: mysqlEnum("purpose", [
+      "password_reset",
+      "email_verification",
+    ]).notNull(),
+    email: varchar("email", { length: 320 }).notNull(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    usedAt: timestamp("usedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("account_tokens_hash_unique").on(table.tokenHash),
+    index("account_tokens_user_idx").on(table.userId, table.purpose),
+  ]
+);
+
 export const auditEvents = mysqlTable(
   "auditEvents",
   {
@@ -3228,8 +3269,14 @@ export const salesOrders = mysqlTable(
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
     createdBy: createdByRef(),
+    /** Set by the browser once per form, so a repeated request does not add a second order. */
+    requestId: varchar("requestId", { length: 36 }),
   },
   table => [
+    uniqueIndex("sales_orders_request_unique").on(
+      table.tenantId,
+      table.requestId
+    ),
     uniqueIndex("sales_orders_tenant_number_unique").on(
       table.tenantId,
       table.orderNumber
@@ -3396,8 +3443,14 @@ export const salesPayments = mysqlTable(
     reversesPaymentId: varchar("reversesPaymentId", { length: 36 }),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
+    /** Set by the browser once per form, so a repeated request does not add a second payment. */
+    requestId: varchar("requestId", { length: 36 }),
   },
   table => [
+    uniqueIndex("sales_payments_request_unique").on(
+      table.tenantId,
+      table.requestId
+    ),
     index("sales_payments_tenant_invoice_idx").on(
       table.tenantId,
       table.invoiceId

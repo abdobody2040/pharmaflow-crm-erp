@@ -2,15 +2,43 @@
   "name": "pharmaflow-rep-mobile",
   "private": true,
   "main": "expo/AppEntry",
-  "scripts": { "start": "expo start", "android": "expo start --android", "ios": "expo start --ios", "web": "expo start --web" },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web"
+  },
   "dependencies": {
-    "expo": "~54.0.0",
-    "expo-location": "~19.0.0",
-    "expo-sqlite": "~16.0.0",
-    "expo-task-manager": "~14.0.0",
-    "@react-native-async-storage/async-storage": "^2.2.0",
-    "react": "19.1.0",
-    "react-native": "0.81.0",
-    "superjson": "^2.2.2"
+    "@react-native-async-storage/async-storage": "^2.2.1",
+    "expo": "~54.0.38",
+    "expo-location": "~19.0.8",
+    "expo-secure-store": "~15.0.8",
+    "expo-sqlite": "~16.0.10",
+    "expo-task-manager": "~14.0.9",
+    "react": "19.1.4",
+    "react-native": "0.81.6",
+    "superjson": "^2.2.7"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.35",
+      "tar": "^8.0.2",
+      "glob@>=10": "^14.0.6",
+      "minimatch@>=9": "^11.0.8",
+      "metro": "0.83.8",
+      "metro-babel-transformer": "0.83.8",
+      "metro-cache": "0.83.8",
+      "metro-cache-key": "0.83.8",
+      "metro-config": "0.83.8",
+      "metro-core": "0.83.8",
+      "metro-file-map": "0.83.8",
+      "metro-minify-terser": "0.83.8",
+      "metro-resolver": "0.83.8",
+      "metro-runtime": "0.83.8",
+      "metro-source-map": "0.83.8",
+      "metro-symbolicate": "0.83.8",
+      "metro-transform-plugins": "0.83.8",
+      "metro-transform-worker": "0.83.8"
+    }
   }
 }

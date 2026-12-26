@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useState } from "react";
+import { FormEvent, ReactNode, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -114,6 +114,11 @@ function NewOrder({ onDone }: { onDone: () => void }) {
   const [accountId, setAccountId] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState([newLine()]);
+  // Sending the same form twice repeats this id, so the server saves one order.
+  const requestId = useMemo(
+    () => crypto.randomUUID(),
+    [accountId, note, lines]
+  );
   const options = refresh("Order sent.");
   const create = trpc.sales.orders.create.useMutation({
     ...options,
@@ -142,6 +147,7 @@ function NewOrder({ onDone }: { onDone: () => void }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     create.mutate({
+      requestId,
       accountId,
       note: note || undefined,
       lines: lines.map(line => ({
@@ -451,6 +457,11 @@ function Collect({
   const [amount, setAmount] = useState(outstanding);
   const [method, setMethod] = useState<keyof typeof paymentMethods>("cash");
   const [reference, setReference] = useState("");
+  // Sending the same form twice repeats this id, so the server saves one payment.
+  const requestId = useMemo(
+    () => crypto.randomUUID(),
+    [amount, method, reference]
+  );
   const options = refresh(refund ? "Refund recorded." : "Payment recorded.");
   const saved = {
     ...options,
@@ -467,6 +478,7 @@ function Collect({
       onSubmit={event => {
         event.preventDefault();
         (refund ? giveBack : record).mutate({
+          requestId,
           invoiceId,
           amount: Number(amount),
           method,

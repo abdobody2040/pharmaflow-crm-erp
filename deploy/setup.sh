@@ -17,15 +17,18 @@ if [ "${#ADMIN_PASSWORD}" -lt 14 ]; then
   exit 1
 fi
 
+secret() { openssl rand -hex 32; }
 if [ -f .env ]; then
   echo "Keeping the existing .env."
+  # Installations made before webhooks had their own key.
+  grep -q '^WEBHOOK_SIGNING_KEY=.' .env || echo "WEBHOOK_SIGNING_KEY=$(secret)" >> .env
 else
-  secret() { openssl rand -hex 32; }
   (
     umask 077
     sed -e "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=$(secret)|" \
       -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(secret)|" \
       -e "s|^JWT_SECRET=.*|JWT_SECRET=$(secret)|" \
+      -e "s|^WEBHOOK_SIGNING_KEY=.*|WEBHOOK_SIGNING_KEY=$(secret)|" \
       -e "s|^BACKUP_PASSPHRASE=.*|BACKUP_PASSPHRASE=$(secret)|" \
       -e "s|^AI_LOCAL_MODEL_API_KEY=.*|AI_LOCAL_MODEL_API_KEY=$(secret)|" \
       -e "s|^APP_URL=.*|APP_URL=https://$domain|" \
@@ -36,8 +39,11 @@ else
 fi
 
 # OSRM and the local AI model need extra data or hardware, so they are started separately.
-docker compose up -d --build --wait mysql app nginx caddy
-docker compose exec -T app node_modules/.bin/drizzle-kit migrate
+docker compose build app
+docker compose up -d --wait mysql
+docker compose run --rm -T migrate
+deploy/restrict-db-user.sh
+docker compose up -d --wait app nginx caddy
 docker compose exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD app node scripts/create-admin.mjs
 
 echo "PharmaFlow is running at https://$domain"

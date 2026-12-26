@@ -1,5 +1,6 @@
 services:
   app:
+    image: pharmaflow-app
     build:
       context: .
       dockerfile: Dockerfile
@@ -11,6 +12,11 @@ services:
       # must be allowed to fetch the server key. Use TLS instead for a remote database.
       DATABASE_URL: mysql://${MYSQL_USER:?set MYSQL_USER}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:?set MYSQL_DATABASE}?allowPublicKeyRetrieval=true
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      # Accepts sessions signed with the old key for a while after JWT_SECRET was changed.
+      JWT_SECRET_PREVIOUS: ${JWT_SECRET_PREVIOUS:-}
+      WEBHOOK_SIGNING_KEY: ${WEBHOOK_SIGNING_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       APP_URL: ${APP_URL:-http://localhost}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       OSRM_BASE_URL: ${OSRM_BASE_URL:-http://osrm:5000}
@@ -20,6 +26,20 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - private
+
+  # Run on demand: docker compose run --rm migrate. Changing tables needs the root account,
+  # which the application itself never receives.
+  migrate:
+    image: pharmaflow-app
+    profiles: ["tools"]
+    command: node scripts/migrate.mjs
+    environment:
+      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}@mysql:3306/${MYSQL_DATABASE:?set MYSQL_DATABASE}?allowPublicKeyRetrieval=true
     depends_on:
       mysql:
         condition: service_healthy

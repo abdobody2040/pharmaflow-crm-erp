@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { createContext } from "./context";
 import { ENV } from "./env";
 
 export function registerStorageProxy(app: Express) {
@@ -6,6 +7,17 @@ export function registerStorageProxy(app: Express) {
     const key = (req.params as Record<string, string>)[0];
     if (!key) {
       res.status(400).send("Missing storage key");
+      return;
+    }
+
+    const { user } = await createContext({ req, res } as Parameters<typeof createContext>[0]);
+    if (!user || user.status !== "active") {
+      res.status(401).send("Sign in first");
+      return;
+    }
+    const owned = [`${user.tenantId}/`, `tenants/${user.tenantId}/`].some(prefix => key.startsWith(prefix));
+    if (!user.tenantId || !owned || key.includes("..")) {
+      res.status(403).send("Not allowed");
       return;
     }
 

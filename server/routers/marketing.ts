@@ -13,6 +13,7 @@ import {
 } from "../../drizzle/schema";
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
+import { matchesType } from "../security/fileType";
 import { storagePut } from "../storage";
 import {
   channelConfiguration,
@@ -48,6 +49,8 @@ function decodeAsset(value: string) {
   const buffer = Buffer.from(encoded, "base64");
   if (buffer.byteLength > 10 * 1024 * 1024)
     throw new Error("Approved content assets must be 10 MB or smaller");
+  if (!matchesType(buffer, mime))
+    throw new Error("The file content does not match its type");
   const extension =
     mime === "application/pdf"
       ? "pdf"

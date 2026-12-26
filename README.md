@@ -35,6 +35,7 @@ pnpm check
 pnpm test
 pnpm test:e2e
 pnpm build
+pnpm test:security # throwaway database only
 ```
 
 A development MySQL 8.4 database and required environment variables must be configured before starting the backend. Review the setup guide before running migrations. Never apply migrations to production without reviewing the generated SQL and taking a verified backup.

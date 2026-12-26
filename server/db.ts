@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, inArray, isNull, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, sql, inArray, isNull, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
+  auditChains,
   auditEvents,
   electronicSignatures,
   InsertUser,
@@ -62,9 +63,9 @@ export async function upsertUser(user: AuthIdentity): Promise<void> {
     lastSignedIn: new Date(),
   }).onDuplicateKeyUpdate({
     set: {
-      name: user.name ?? null,
-      email,
-      loginMethod: user.loginMethod ?? "platform_jwt",
+      ...(user.name === undefined ? {} : { name: user.name }),
+      ...(user.email ? { email: user.email } : {}),
+      ...(user.loginMethod ? { loginMethod: user.loginMethod } : {}),
       ...(isPlatformOwner ? { status: "active" as const, role: "super_admin" as const } : {}),
       lastSignedIn: new Date(),
     },
@@ -171,7 +172,9 @@ export async function provisionTenant(actorId: number, input: ProvisionTenantInp
       reason: "Super-admin provisioning",
       previousHash: null,
     };
-    await tx.insert(auditEvents).values({ ...initialEvent, id: randomUUID(), eventHash: recordHash(initialEvent) });
+    const eventHash = recordHash(initialEvent);
+    await tx.insert(auditEvents).values({ ...initialEvent, id: randomUUID(), eventHash });
+    await tx.insert(auditChains).values({ tenantId, lastEventHash: eventHash });
   });
 
   return { tenantId, initialAdminOpenId: createdAdminOpenId };
@@ -294,7 +297,7 @@ export async function createEmployee(scope: TenantScope, input: NewEmployee) {
 export async function setUserPassword(scope: TenantScope, userId: number, passwordHash: string, reason: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is unavailable");
-  await db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), eq(users.tenantId, scope.tenantId)));
+  await db.update(users).set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` }).where(and(eq(users.id, userId), eq(users.tenantId, scope.tenantId)));
   await appendAuditEvent({
     tenantId: scope.tenantId,
     actorUserId: scope.userId,
@@ -312,7 +315,7 @@ export async function setUserPassword(scope: TenantScope, userId: number, passwo
 export async function setPlatformUserPassword(userId: number, passwordHash: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is unavailable");
-  await db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), isNull(users.tenantId)));
+  await db.update(users).set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` }).where(and(eq(users.id, userId), isNull(users.tenantId)));
 }
 
 type AuditEventInput = {
@@ -330,14 +333,19 @@ type AuditEventInput = {
 export async function appendAuditEvent(input: AuditEventInput) {
   const db = await getDb();
   if (!db) throw new Error("Database is unavailable");
-  const [previous] = await db.select({ eventHash: auditEvents.eventHash })
-    .from(auditEvents)
-    .where(eq(auditEvents.tenantId, input.tenantId))
-    .orderBy(desc(auditEvents.createdAt))
-    .limit(1);
-  const createdAt = new Date();
-  const event = { ...input, createdAt: createdAt.toISOString(), previousHash: previous?.eventHash ?? null };
-  await db.insert(auditEvents).values({ id: randomUUID(), ...input, createdAt, previousHash: event.previousHash, eventHash: recordHash(event) });
+  // MySQL keeps whole seconds, so the hash uses whole seconds too and can be recalculated later.
+  const createdAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await db.transaction(async tx => {
+    // Creates the company's chain or locks it, so each event follows exactly one earlier event.
+    await tx.insert(auditChains).values({ tenantId: input.tenantId })
+      .onDuplicateKeyUpdate({ set: { tenantId: input.tenantId } });
+    const [chain] = await tx.select().from(auditChains)
+      .where(eq(auditChains.tenantId, input.tenantId)).for("update");
+    const event = { ...input, createdAt: createdAt.toISOString(), previousHash: chain.lastEventHash };
+    const eventHash = recordHash(event);
+    await tx.insert(auditEvents).values({ id: randomUUID(), ...input, createdAt, previousHash: event.previousHash, eventHash });
+    await tx.update(auditChains).set({ lastEventHash: eventHash }).where(eq(auditChains.tenantId, input.tenantId));
+  });
 }
 
 export async function listVisits(scope: TenantScope) {
@@ -351,6 +359,12 @@ export async function createVisit(scope: TenantScope, input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database is unavailable");
+  if (input.supersedesId) {
+    const [original] = await db.select({ repUserId: visitLogs.repUserId }).from(visitLogs)
+      .where(and(eq(visitLogs.tenantId, scope.tenantId), eq(visitLogs.id, input.supersedesId))).limit(1);
+    if (!original || (scope.role === "rep" && original.repUserId !== scope.userId))
+      throw new TRPCError({ code: "NOT_FOUND", message: "The visit to correct was not found." });
+  }
   const id = randomUUID();
   await db.insert(visitLogs).values({
     id, tenantId: scope.tenantId, repUserId: scope.userId, accountId: input.accountId ?? null, cyclePlanId: input.cyclePlanId ?? null, plannedVisitId: input.plannedVisitId ?? null, accountName: input.accountName,
@@ -434,4 +448,10 @@ export async function findLocalUser(email: string, tenantSlug?: string) {
   if (!db) return undefined;
   const records = await db.select({ user: users, tenant: tenants }).from(users).leftJoin(tenants, eq(users.tenantId, tenants.id)).where(eq(users.email, email.toLowerCase()));
   return records.find(record => tenantSlug ? record.tenant?.slug === tenantSlug : record.user.tenantId === null)?.user;
+}
+
+export async function revokeSessions(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  await db.update(users).set({ tokenVersion: sql`${users.tokenVersion} + 1` }).where(eq(users.id, userId));
 }

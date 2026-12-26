@@ -42,7 +42,9 @@ export function getSessionCookieOptions(
   return {
     httpOnly: true,
     path: "/",
-    sameSite: "none",
-    secure: isSecureRequest(req),
+    sameSite: "lax",
+    secure:
+      isSecureRequest(req) ||
+      Boolean(process.env.APP_URL?.startsWith("https://")),
   };
 }
