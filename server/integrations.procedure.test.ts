@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo } from "net";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({
@@ -9,6 +10,7 @@ import { appRouter } from "./routers";
 import {
   assertPublicWebhookTarget,
   isUnsafeHost,
+  postWebhook,
 } from "./routers/integrations";
 
 const rep = {
@@ -110,6 +112,18 @@ describe("integration gateway authorization", () => {
       assertPublicWebhookTarget("https://callback.example/hook", async () => [
         { address: "93.184.216.34", family: 4 },
       ])
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([{ address: "93.184.216.34", family: 4 }]);
+  });
+
+  it("connects a webhook to the address that was checked, without asking DNS again", async () => {
+    const server = createServer(socket => socket.destroy());
+    await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
+    const connected = new Promise<void>(done => server.once("connection", () => done()));
+    const { port } = server.address() as AddressInfo;
+    await expect(
+      postWebhook(`https://callback.example:${port}/hook`, [{ address: "127.0.0.1", family: 4 }], {}, "{}")
+    ).rejects.toThrow();
+    await connected;
+    server.close();
   });
 });

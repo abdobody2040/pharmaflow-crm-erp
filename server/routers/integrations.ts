@@ -1,5 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
+import type { LookupAddress } from "dns";
 import { lookup } from "dns/promises";
+import { request } from "https";
 import { and, desc, eq } from "drizzle-orm";
 import { isIP } from "net";
 import { z } from "zod";
@@ -112,6 +114,36 @@ export async function assertPublicWebhookTarget(
   if (!answers.length || answers.some(answer => isUnsafeHost(answer.address))) {
     throw new Error("Webhook target does not resolve to a public address");
   }
+  return answers;
+}
+
+/** Connects only to the addresses that were checked, so a second DNS answer cannot redirect it. */
+export function postWebhook(
+  endpointUrl: string,
+  answers: LookupAddress[],
+  headers: Record<string, string>,
+  body: string
+) {
+  return new Promise<number>((resolve, reject) => {
+    const outgoing = request(
+      endpointUrl,
+      {
+        method: "POST",
+        headers: { ...headers, "content-length": Buffer.byteLength(body) },
+        signal: AbortSignal.timeout(5000),
+        lookup: (_host, options, done) =>
+          options.all
+            ? done(null, answers)
+            : done(null, answers[0].address, answers[0].family),
+      },
+      response => {
+        resolve(response.statusCode ?? 0);
+        response.destroy();
+      }
+    );
+    outgoing.on("error", reject);
+    outgoing.end(body);
+  });
 }
 async function ownedEndpoint(tenantId: string, id: string) {
   const db = await getDb();
@@ -380,22 +412,24 @@ export const integrationsRouter = router({
           (endpoint.eventTypes as string[]).includes(input.eventType)
         ) {
           try {
-            await assertPublicWebhookTarget(endpoint.endpointUrl);
-            const response = await fetch(endpoint.endpointUrl, {
-              method: "POST",
-              redirect: "error",
-              signal: AbortSignal.timeout(5000),
-              headers: {
+            const answers = await assertPublicWebhookTarget(
+              endpoint.endpointUrl
+            );
+            httpStatus = await postWebhook(
+              endpoint.endpointUrl,
+              answers,
+              {
                 "content-type": "application/json",
                 "x-pharmaflow-version": endpoint.payloadVersion,
                 "x-pharmaflow-event": input.eventType,
                 "x-pharmaflow-signature": webhookSignature(payload),
               },
-              body: payload,
-            });
-            httpStatus = response.status;
-            deliveryStatus = response.ok ? "delivered" : "failed";
-            responseSummary = `HTTP ${response.status}`;
+              payload
+            );
+            // Redirects are not followed, so they count as failures.
+            deliveryStatus =
+              httpStatus >= 200 && httpStatus < 300 ? "delivered" : "failed";
+            responseSummary = `HTTP ${httpStatus}`;
           } catch (error) {
             deliveryStatus = "failed";
             responseSummary =
