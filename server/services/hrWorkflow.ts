@@ -63,6 +63,7 @@ export const payrollExportHeaders = [
   "approvedLeaveRequests",
   "approvedExpenseTotal",
   "currency",
+  "approvedIncentiveTotal",
 ] as const;
 export type PayrollRow = Record<
   (typeof payrollExportHeaders)[number],

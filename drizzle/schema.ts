@@ -15,6 +15,11 @@ import {
 } from "drizzle-orm/mysql-core";
 import { companyCurrencies } from "../shared/currency";
 import type { Feature } from "../shared/features";
+import {
+  planPeriods,
+  type IncentiveDetails,
+  type PlanTerms,
+} from "../shared/incentives";
 
 const tenantRecordId = (name: string) =>
   varchar(name, { length: 36 }).$defaultFn(() => randomUUID());
@@ -3353,6 +3358,8 @@ export const salesInvoices = mysqlTable(
       .notNull()
       .default("issued"),
     voidReason: text("voidReason"),
+    /** Empty for records voided before this column; those count in no period. */
+    voidedAt: timestamp("voidedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
   },
@@ -3387,6 +3394,8 @@ export const salesReturns = mysqlTable(
       .notNull()
       .default("issued"),
     voidReason: text("voidReason"),
+    /** Empty for records voided before this column; those count in no period. */
+    voidedAt: timestamp("voidedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
   },
@@ -3606,5 +3615,89 @@ export const eInvoiceDocuments = mysqlTable(
       table.invoiceId
     ),
     index("e_invoice_documents_due_idx").on(table.status, table.nextCheckAt),
+  ]
+);
+
+/** How one company pays its representatives. Several plans can cover the same person. */
+export const incentivePlans = mysqlTable(
+  "incentivePlans",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    period: mysqlEnum("period", planPeriods).notNull(),
+    /** First days of the first and last period; an empty last one means it goes on. */
+    firstPeriod: date("firstPeriod", { mode: "string" }).notNull(),
+    lastPeriod: date("lastPeriod", { mode: "string" }),
+    /** The company currency when the plan was made; other currencies are not counted. */
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    terms: json("terms").$type<PlanTerms>().notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [index("incentive_plans_tenant_idx").on(table.tenantId)]
+);
+
+/** A target for one person in one period, in place of the one in the plan. */
+export const repTargets = mysqlTable(
+  "repTargets",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    planId: varchar("planId", { length: 36 })
+      .notNull()
+      .references(() => incentivePlans.id, restrict),
+    repUserId: int("repUserId")
+      .notNull()
+      .references(() => users.id, restrict),
+    period: date("period", { mode: "string" }).notNull(),
+    goalId: varchar("goalId", { length: 36 }).notNull(),
+    /** Empty again when the person goes back to the plan's target. */
+    target: money("target"),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("rep_targets_unique").on(
+      table.planId,
+      table.period,
+      table.repUserId,
+      table.goalId
+    ),
+  ]
+);
+
+/** What was approved, copied in full, so later sales or rule changes never alter it. */
+export const incentiveResults = mysqlTable(
+  "incentiveResults",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    planId: varchar("planId", { length: 36 })
+      .notNull()
+      .references(() => incentivePlans.id, restrict),
+    period: date("period", { mode: "string" }).notNull(),
+    repUserId: int("repUserId")
+      .notNull()
+      .references(() => users.id, restrict),
+    amount: money("amount").notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    details: json("details").$type<IncentiveDetails>().notNull(),
+    status: mysqlEnum("status", ["approved", "cancelled"])
+      .notNull()
+      .default("approved"),
+    cancelReason: text("cancelReason"),
+    /** The approval date, which decides the payroll file it goes into. */
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("incentive_results_plan_period_idx").on(table.planId, table.period),
+    index("incentive_results_tenant_created_idx").on(
+      table.tenantId,
+      table.createdAt
+    ),
   ]
 );

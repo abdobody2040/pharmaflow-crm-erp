@@ -33,6 +33,17 @@ export function formatDate(
     : "—";
 }
 
+/** The month of a calendar day written as YYYY-MM-DD. */
+export function formatMonth(day: string) {
+  return isolate(
+    new Intl.DateTimeFormat(activeLocale(), {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(day))
+  );
+}
+
 export function formatDateTime(
   value: DateLike,
   options: Intl.DateTimeFormatOptions = {}
