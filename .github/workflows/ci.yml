@@ -66,6 +66,7 @@ jobs:
     timeout-minutes: 20
     env:
       ADMIN_PASSWORD: throwaway-ci-password
+      COMPOSE_FILE: docker-compose.yml:deploy/compose.https.yml:.github/compose.ci-https.yml
     steps:
       - uses: actions/checkout@v5
       - run: deploy/setup.sh localhost ci@example.com
