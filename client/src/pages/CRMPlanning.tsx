@@ -8,6 +8,7 @@ import {
 } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
+import { CustomerSales } from "@/components/sales/CustomerSales";
 import VisitScheduler from "@/components/VisitScheduler";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -252,6 +253,9 @@ export function AccountDetail() {
               />
             )}
           </div>
+          {has("sales") && params?.id && (
+            <CustomerSales accountId={params.id} role={user.role} />
+          )}
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
               <CardContent className="p-5">

@@ -207,7 +207,11 @@ export default function SalesInvoicePage() {
               <td className="py-2" data-i18n-dynamic="true">
                 {line.productName}
               </td>
-              <td>{formatNumber(line.quantity)}</td>
+              <td>
+                {formatNumber(line.quantity)}
+                {line.bonusQuantity > 0 &&
+                  ` + ${formatNumber(line.bonusQuantity)} ${tr("free")}`}
+              </td>
               <td>{formatMoney(line.unitPrice)}</td>
               <td>{formatNumber(line.discountPercent)}</td>
               <td>{formatNumber(line.taxRate)}</td>
@@ -437,7 +441,11 @@ export function SalesReturnPage() {
                 {line.productName}
               </td>
               <td data-i18n-dynamic="true">{line.lotNumber ?? "—"}</td>
-              <td>{formatNumber(line.quantity)}</td>
+              <td>
+                {formatNumber(line.quantity)}
+                {line.bonusQuantity > 0 &&
+                  ` + ${formatNumber(line.bonusQuantity)} ${tr("free")}`}
+              </td>
               <td>{formatMoney(line.netAmount)}</td>
               <td>{formatMoney(line.taxAmount)}</td>
             </tr>
