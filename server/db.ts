@@ -116,6 +116,7 @@ const defaultPermissions: Record<UserRole, string[]> = {
   rep: ["visit:write", "sample:write", "signature:write"],
   hr: ["directory:manage", "directory:read"],
   exec: ["analytics:read", "compliance:read"],
+  accountant: ["accounting:manage"],
 };
 
 export async function provisionTenant(actorId: number, input: ProvisionTenantInput) {
@@ -152,7 +153,7 @@ export async function provisionTenant(actorId: number, input: ProvisionTenantInp
     }).$returningId();
 
     await tx.insert(roles).values(
-      (["admin", "manager", "rep", "hr", "exec"] as const).map(code => ({
+      (["admin", "manager", "rep", "hr", "exec", "accountant"] as const).map(code => ({
         id: randomUUID(),
         tenantId,
         code,

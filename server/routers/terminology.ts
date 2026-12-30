@@ -6,7 +6,7 @@ import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
-const readers = ["admin", "manager", "rep", "hr", "exec"] as const;
+const readers = ["admin", "manager", "rep", "hr", "exec", "accountant"] as const;
 const editors = ["admin", "manager"] as const;
 const input = z.object({
   termKey: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_.-]{1,119}$/),

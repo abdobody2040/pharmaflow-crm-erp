@@ -11,7 +11,7 @@ import { resolveTenantScope, type TenantScope } from "../security/access";
 import { hashPassword } from "../security/localJwt";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
-const tenantRoles = ["admin", "manager", "rep", "hr", "exec"] as const;
+const tenantRoles = ["admin", "manager", "rep", "hr", "exec", "accountant"] as const;
 export const newPassword = z.string().min(14).max(128).refine(
   value => new Set(value).size >= 6,
   "Choose a password with more varied characters."
@@ -23,7 +23,7 @@ function assertMayManage(scope: TenantScope, role: string) {
   if (scope.role !== "admin" && role !== "rep" && role !== "hr") {
     throw new TRPCError({
       code: "FORBIDDEN",
-      message: "Only an administrator can manage administrator, manager and executive accounts.",
+      message: "Only an administrator can manage administrator, manager, executive and accountant accounts.",
     });
   }
 }

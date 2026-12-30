@@ -12,7 +12,9 @@ import {
   timestamp,
   uniqueIndex,
   varchar,
+  type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
+import { ledgerAccountTypes } from "../shared/accounting";
 import { companyCurrencies } from "../shared/currency";
 import type { Feature } from "../shared/features";
 
@@ -33,6 +35,7 @@ export const userRoles = [
   "rep",
   "hr",
   "exec",
+  "accountant",
 ] as const;
 export const userStatuses = [
   "active",
@@ -2449,6 +2452,10 @@ export const purchaseOrders = mysqlTable(
         onDelete: "restrict",
         onUpdate: "restrict",
       }),
+    supplierId: varchar("supplierId", { length: 36 }).references(
+      (): AnyMySqlColumn => suppliers.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
     supplierName: varchar("supplierName", { length: 255 }).notNull(),
     orderedQuantity: int("orderedQuantity").notNull(),
     unitCost: decimal("unitCost", { precision: 14, scale: 2 })
@@ -3353,6 +3360,7 @@ export const salesInvoices = mysqlTable(
       .notNull()
       .default("issued"),
     voidReason: text("voidReason"),
+    voidedAt: timestamp("voidedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
   },
@@ -3387,6 +3395,7 @@ export const salesReturns = mysqlTable(
       .notNull()
       .default("issued"),
     voidReason: text("voidReason"),
+    voidedAt: timestamp("voidedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
   },
@@ -3451,6 +3460,11 @@ export const salesPayments = mysqlTable(
     ]).notNull(),
     reference: varchar("reference", { length: 160 }),
     reversesPaymentId: varchar("reversesPaymentId", { length: 36 }),
+    /** The cash box or bank account; empty means the company's main one. */
+    moneyAccountId: varchar("moneyAccountId", { length: 36 }).references(
+      (): AnyMySqlColumn => ledgerAccounts.id,
+      restrict
+    ),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
     /** Set by the browser once per form, so a repeated request does not add a second payment. */
@@ -3608,3 +3622,432 @@ export const eInvoiceDocuments = mysqlTable(
     index("e_invoice_documents_due_idx").on(table.status, table.nextCheckAt),
   ]
 );
+
+export const suppliers = mysqlTable(
+  "suppliers",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    name: varchar("name", { length: 255 }).notNull(),
+    contactName: varchar("contactName", { length: 160 }),
+    phone: varchar("phone", { length: 64 }),
+    email: varchar("email", { length: 320 }),
+    address: text("address"),
+    taxNumber: varchar("taxNumber", { length: 30 }),
+    /** Days from the invoice date until it has to be paid. */
+    paymentDays: int("paymentDays").notNull().default(30),
+    status: mysqlEnum("status", ["active", "archived"])
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("suppliers_tenant_name_unique").on(table.tenantId, table.name),
+  ]
+);
+
+export const supplierInvoices = mysqlTable(
+  "supplierInvoices",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    supplierId: varchar("supplierId", { length: 36 })
+      .notNull()
+      .references(() => suppliers.id, restrict),
+    /** The number printed on the supplier's own invoice. */
+    reference: varchar("reference", { length: 120 }).notNull(),
+    invoiceDate: date("invoiceDate", { mode: "string" }).notNull(),
+    dueDate: date("dueDate", { mode: "string" }).notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    netTotal: money("netTotal").notNull(),
+    taxTotal: money("taxTotal").notNull(),
+    total: money("total").notNull(),
+    status: mysqlEnum("status", ["recorded", "voided"])
+      .notNull()
+      .default("recorded"),
+    voidReason: text("voidReason"),
+    voidedAt: timestamp("voidedAt"),
+    requestId: varchar("requestId", { length: 36 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("supplier_invoices_request_unique").on(
+      table.tenantId,
+      table.requestId
+    ),
+    index("supplier_invoices_tenant_supplier_idx").on(
+      table.tenantId,
+      table.supplierId
+    ),
+  ]
+);
+
+/** Goods received on a purchase order, or a service charged to an expense account. */
+export const supplierInvoiceLines = mysqlTable(
+  "supplierInvoiceLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    invoiceId: varchar("invoiceId", { length: 36 })
+      .notNull()
+      .references(() => supplierInvoices.id, restrict),
+    purchaseOrderId: varchar("purchaseOrderId", { length: 36 }).references(
+      () => purchaseOrders.id,
+      restrict
+    ),
+    expenseAccountId: varchar("expenseAccountId", { length: 36 }).references(
+      (): AnyMySqlColumn => ledgerAccounts.id,
+      restrict
+    ),
+    description: varchar("description", { length: 255 }).notNull(),
+    quantity: int("quantity").notNull(),
+    unitCost: money("unitCost").notNull(),
+    taxRate: decimal("taxRate", { precision: 5, scale: 2 }).notNull(),
+    netAmount: money("netAmount").notNull(),
+    taxAmount: money("taxAmount").notNull(),
+  },
+  table => [
+    index("supplier_invoice_lines_invoice_idx").on(table.invoiceId),
+    index("supplier_invoice_lines_order_idx").on(table.purchaseOrderId),
+  ]
+);
+
+/**
+ * Append-only, like salesPayments. Without an invoice it is money paid in advance; using
+ * that money later adds two "advance" rows that cancel out, one of them on the invoice.
+ */
+export const supplierPayments = mysqlTable(
+  "supplierPayments",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    supplierId: varchar("supplierId", { length: 36 })
+      .notNull()
+      .references(() => suppliers.id, restrict),
+    invoiceId: varchar("invoiceId", { length: 36 }).references(
+      () => supplierInvoices.id,
+      restrict
+    ),
+    amount: money("amount").notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    method: mysqlEnum("method", [
+      "cash",
+      "cheque",
+      "bank_transfer",
+      "other",
+      "advance",
+    ]).notNull(),
+    moneyAccountId: varchar("moneyAccountId", { length: 36 }).references(
+      (): AnyMySqlColumn => ledgerAccounts.id,
+      restrict
+    ),
+    reference: varchar("reference", { length: 160 }),
+    paidOn: date("paidOn", { mode: "string" }).notNull(),
+    reversesPaymentId: varchar("reversesPaymentId", { length: 36 }),
+    requestId: varchar("requestId", { length: 36 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("supplier_payments_request_unique").on(
+      table.tenantId,
+      table.requestId
+    ),
+    uniqueIndex("supplier_payments_reverses_unique").on(
+      table.reversesPaymentId
+    ),
+    index("supplier_payments_tenant_supplier_idx").on(
+      table.tenantId,
+      table.supplierId
+    ),
+    index("supplier_payments_invoice_idx").on(table.invoiceId),
+  ]
+);
+
+export const chequeStatuses = [
+  "held",
+  "deposited",
+  "cleared",
+  "returned",
+  "cancelled",
+] as const;
+
+/** One cheque from a customer or to a supplier, tied to the payment it was given for. */
+export const cheques = mysqlTable(
+  "cheques",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    direction: mysqlEnum("direction", ["received", "issued"]).notNull(),
+    number: varchar("number", { length: 160 }),
+    bankName: varchar("bankName", { length: 160 }),
+    dueDate: date("dueDate", { mode: "string" }).notNull(),
+    amount: money("amount").notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    status: mysqlEnum("status", chequeStatuses).notNull().default("held"),
+    salesPaymentId: varchar("salesPaymentId", { length: 36 }).references(
+      () => salesPayments.id,
+      restrict
+    ),
+    supplierPaymentId: varchar("supplierPaymentId", { length: 36 }).references(
+      () => supplierPayments.id,
+      restrict
+    ),
+    /** The bank account it was cleared in. */
+    moneyAccountId: varchar("moneyAccountId", { length: 36 }).references(
+      (): AnyMySqlColumn => ledgerAccounts.id,
+      restrict
+    ),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("cheques_sales_payment_unique").on(table.salesPaymentId),
+    uniqueIndex("cheques_supplier_payment_unique").on(table.supplierPaymentId),
+    index("cheques_tenant_status_due_idx").on(
+      table.tenantId,
+      table.status,
+      table.dueDate
+    ),
+  ]
+);
+
+/** Every step of a cheque. Money moves in the books when it clears or its clearing is undone. */
+export const chequeEvents = mysqlTable(
+  "chequeEvents",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    chequeId: varchar("chequeId", { length: 36 })
+      .notNull()
+      .references(() => cheques.id, restrict),
+    event: mysqlEnum("event", [
+      "deposited",
+      "cleared",
+      "uncleared",
+      "returned",
+      "cancelled",
+    ]).notNull(),
+    moneyAccountId: varchar("moneyAccountId", { length: 36 }).references(
+      (): AnyMySqlColumn => ledgerAccounts.id,
+      restrict
+    ),
+    note: varchar("note", { length: 500 }),
+    occurredOn: date("occurredOn", { mode: "string" }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("cheque_events_tenant_cheque_idx").on(table.tenantId, table.chequeId),
+  ]
+);
+
+/**
+ * What the company's stock of one product is worth now, at moving average cost. The name
+ * is the exact one in the stock ledger; the company lock keeps one row for each.
+ */
+export const productCosts = mysqlTable(
+  "productCosts",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    productName: varchar("productName", { length: 255 }).notNull(),
+    quantity: money("quantity").notNull().default("0.00"),
+    value: money("value").notNull().default("0.00"),
+    /** Empty until the first cost is known. */
+    unitCost: decimal("unitCost", { precision: 14, scale: 4 }),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    index("product_costs_tenant_product_idx").on(
+      table.tenantId,
+      table.productName
+    ),
+  ]
+);
+
+/** The value of one stock ledger row. It is written once and never recalculated. */
+export const stockValues = mysqlTable(
+  "stockValues",
+  {
+    ledgerEntryId: varchar("ledgerEntryId", { length: 36 })
+      .primaryKey()
+      .references(() => inventoryStockLedger.id, restrict),
+    tenantId: tenantRef(),
+    /** Negative when stock goes out. */
+    value: money("value").notNull(),
+    /** The built-in account on the other side of the stock account. */
+    counterAccount: varchar("counterAccount", { length: 32 }).notNull(),
+    journalEntryId: varchar("journalEntryId", { length: 36 }).references(
+      (): AnyMySqlColumn => journalEntries.id,
+      restrict
+    ),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("stock_values_tenant_journal_idx").on(
+      table.tenantId,
+      table.journalEntryId
+    ),
+  ]
+);
+
+/** A cost set by a person: the first cost of a product, or a correction of its average. */
+export const costChanges = mysqlTable(
+  "costChanges",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    productName: varchar("productName", { length: 255 }).notNull(),
+    unitCost: decimal("unitCost", { precision: 14, scale: 4 }).notNull(),
+    /** How much the value of the stock on hand changed. */
+    difference: money("difference").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("cost_changes_tenant_product_idx").on(
+      table.tenantId,
+      table.productName
+    ),
+  ]
+);
+
+/** The chart of accounts. Cash boxes and bank accounts are the ones with a money kind. */
+export const ledgerAccounts = mysqlTable(
+  "ledgerAccounts",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    code: varchar("code", { length: 16 }).notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    type: mysqlEnum("type", ledgerAccountTypes).notNull(),
+    /** Set for the accounts the system posts to or starts with. */
+    systemKey: varchar("systemKey", { length: 32 }),
+    moneyKind: mysqlEnum("moneyKind", ["cash", "bank"]),
+    bankAccountNumber: varchar("bankAccountNumber", { length: 64 }),
+    status: mysqlEnum("status", ["active", "archived"])
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("ledger_accounts_tenant_code_unique").on(
+      table.tenantId,
+      table.code
+    ),
+    uniqueIndex("ledger_accounts_tenant_key_unique").on(
+      table.tenantId,
+      table.systemKey
+    ),
+  ]
+);
+
+/**
+ * Entries are never edited: a mistake is corrected by an opposite entry. Those made from
+ * another record name it, and the unique index stops one record being entered twice.
+ */
+export const journalEntries = mysqlTable(
+  "journalEntries",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    entryNumber: int("entryNumber").notNull(),
+    entryDate: date("entryDate", { mode: "string" }).notNull(),
+    sourceType: varchar("sourceType", { length: 32 }).notNull(),
+    sourceId: varchar("sourceId", { length: 36 }).notNull(),
+    description: varchar("description", { length: 500 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    /** Empty when the system made the entry from another record. */
+    createdBy: int("createdBy").references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("journal_entries_tenant_number_unique").on(
+      table.tenantId,
+      table.entryNumber
+    ),
+    uniqueIndex("journal_entries_source_unique").on(
+      table.tenantId,
+      table.sourceType,
+      table.sourceId
+    ),
+    index("journal_entries_tenant_date_idx").on(
+      table.tenantId,
+      table.entryDate
+    ),
+  ]
+);
+
+export const journalLines = mysqlTable(
+  "journalLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    entryId: varchar("entryId", { length: 36 })
+      .notNull()
+      .references(() => journalEntries.id, restrict),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => ledgerAccounts.id, restrict),
+    debit: money("debit").notNull().default("0.00"),
+    credit: money("credit").notNull().default("0.00"),
+    /** On tax lines: the rate and the amount it was charged on, for the tax report. */
+    taxRate: decimal("taxRate", { precision: 5, scale: 2 }),
+    taxBase: money("taxBase"),
+    /** The bank statement line this was matched with; the only field that changes. */
+    statementLineId: varchar("statementLineId", { length: 36 }).references(
+      (): AnyMySqlColumn => bankStatementLines.id,
+      restrict
+    ),
+  },
+  table => [
+    index("journal_lines_entry_idx").on(table.entryId),
+    index("journal_lines_tenant_account_idx").on(
+      table.tenantId,
+      table.accountId
+    ),
+    index("journal_lines_statement_idx").on(table.statementLineId),
+  ]
+);
+
+export const bankStatementLines = mysqlTable(
+  "bankStatementLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => ledgerAccounts.id, restrict),
+    lineDate: date("lineDate", { mode: "string" }).notNull(),
+    description: varchar("description", { length: 500 }).notNull(),
+    reference: varchar("reference", { length: 160 }),
+    /** Positive when money came in. */
+    amount: money("amount").notNull(),
+    status: mysqlEnum("status", ["open", "matched"]).notNull().default("open"),
+    /** Stops the same line being added again by a second file for the same days. */
+    fingerprint: varchar("fingerprint", { length: 64 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    uniqueIndex("bank_statement_lines_fingerprint_unique").on(
+      table.accountId,
+      table.fingerprint
+    ),
+    index("bank_statement_lines_tenant_status_idx").on(
+      table.tenantId,
+      table.accountId,
+      table.status
+    ),
+  ]
+);
+
+export const accountingSettings = mysqlTable("accountingSettings", {
+  tenantId: tenantRef().primaryKey(),
+  /** Entries can no longer be dated on or before this day. */
+  closedThrough: date("closedThrough", { mode: "string" }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
