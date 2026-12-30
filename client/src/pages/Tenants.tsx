@@ -380,7 +380,7 @@ function FeaturesDialog({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader className="sm:text-start">
+        <DialogHeader className="pr-6 sm:text-start">
           <DialogTitle>
             {tr("Company features")}:{" "}
             <span data-i18n-dynamic="true">{tenant.displayName}</span>
@@ -392,7 +392,7 @@ function FeaturesDialog({
           </DialogDescription>
         </DialogHeader>
         <FeaturePicker value={chosen} onChange={setChosen} />
-        <DialogFooter>
+        <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 py-4">
           <Button variant="outline" onClick={onClose}>
             {tr("Cancel")}
           </Button>
