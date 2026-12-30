@@ -1,12 +1,34 @@
 import { PageHeader, badgeTone } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
+import FeaturePicker from "@/components/FeaturePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { trpc } from "@/lib/trpc";
-import { Building2, CirclePlus, PauseCircle, PlayCircle } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { RouterOutputs, trpc } from "@/lib/trpc";
+import {
+  featurePresets,
+  features,
+  openFeatures,
+  type Feature,
+} from "@shared/features";
+import {
+  Building2,
+  CirclePlus,
+  PauseCircle,
+  PlayCircle,
+  SlidersHorizontal,
+} from "lucide-react";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,13 +41,17 @@ const emptyForm = {
   adminName: "",
   adminEmail: "",
   adminPassword: "",
+  features: [...featurePresets.everything.features],
 };
+type Tenant = RouterOutputs["platform"]["listTenants"][number];
 
 export default function TenantsPage() {
   const { user } = useAuth();
+  const { tr } = useLanguage();
   const utils = trpc.useUtils();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [editing, setEditing] = useState<Tenant | null>(null);
   const query = trpc.platform.listTenants.useQuery(undefined, {
     enabled: user?.role === "super_admin",
   });
@@ -161,6 +187,16 @@ export default function TenantsPage() {
                   placeholder="Minimum 14 characters"
                 />
               </FormField>
+              <fieldset className="border-t pt-5 md:col-span-2 lg:col-span-3">
+                <legend className="sr-only">{tr("Company features")}</legend>
+                <h2 className="mb-4 text-base font-medium">
+                  {tr("Company features")}
+                </h2>
+                <FeaturePicker
+                  value={form.features}
+                  onChange={next => setForm({ ...form, features: next })}
+                />
+              </fieldset>
               <div className="md:col-span-2 lg:col-span-3 flex items-center justify-between rounded-lg bg-success-soft px-4 py-3">
                 <p className="max-w-2xl text-xs leading-5 text-muted-foreground">
                   The password is hashed before storage. The new admin is
@@ -181,11 +217,12 @@ export default function TenantsPage() {
       <Card className="overflow-hidden border-border bg-card">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-start">
+            <table className="w-full min-w-[880px] text-start">
               <thead className="bg-muted text-xs font-medium text-muted-foreground">
                 <tr>
                   <th className="px-6 py-4">Company</th>
                   <th className="px-4 py-4">Tier</th>
+                  <th className="px-4 py-4">{tr("Features")}</th>
                   <th className="px-4 py-4">Billing</th>
                   <th className="px-4 py-4">Status</th>
                   <th className="px-4 py-4">Region</th>
@@ -196,7 +233,7 @@ export default function TenantsPage() {
                 {query.isLoading && (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="px-6 py-12 text-center text-sm text-muted-foreground"
                     >
                       Loading tenant registry…
@@ -205,7 +242,7 @@ export default function TenantsPage() {
                 )}
                 {!query.isLoading && query.data?.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-14 text-center">
+                    <td colSpan={7} className="px-6 py-14 text-center">
                       <Building2 className="mx-auto h-7 w-7 text-muted-foreground" />
                       <p className="mt-3 text-sm font-medium text-secondary-foreground">
                         No tenants provisioned yet
@@ -247,6 +284,21 @@ export default function TenantsPage() {
                         <option value="enterprise">Enterprise</option>
                         <option value="regulated">Regulated</option>
                       </select>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        aria-label={`${tr("Company features")}: ${tenant.displayName}`}
+                        onClick={() => setEditing(tenant)}
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        <span className="tabular-nums" dir="ltr">
+                          {openFeatures(tenant.features).length} /{" "}
+                          {features.length}
+                        </span>
+                      </Button>
                     </td>
                     <td className="px-4 py-4 text-sm capitalize text-secondary-foreground">
                       {tenant.billingStatus.replace("_", " ")}
@@ -294,7 +346,67 @@ export default function TenantsPage() {
           </div>
         </CardContent>
       </Card>
+      {editing && (
+        <FeaturesDialog
+          key={editing.id}
+          tenant={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function FeaturesDialog({
+  tenant,
+  onClose,
+}: {
+  tenant: Tenant;
+  onClose: () => void;
+}) {
+  const { tr } = useLanguage();
+  const utils = trpc.useUtils();
+  const [chosen, setChosen] = useState<Feature[]>([
+    ...openFeatures(tenant.features),
+  ]);
+  const save = trpc.platform.setFeatures.useMutation({
+    onSuccess: async () => {
+      await utils.platform.listTenants.invalidate();
+      toast.success(tr("The company features were saved."));
+      onClose();
+    },
+    onError: error => toast.error(tr(error.message)),
+  });
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="pr-6 sm:text-start">
+          <DialogTitle>
+            {tr("Company features")}:{" "}
+            <span data-i18n-dynamic="true">{tenant.displayName}</span>
+          </DialogTitle>
+          <DialogDescription>
+            {tr(
+              "Closing a feature hides it from the company's employees. Its records are kept and return when you open it again."
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <FeaturePicker value={chosen} onChange={setChosen} />
+        <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 py-4">
+          <Button variant="outline" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({ tenantId: tenant.id, features: chosen })
+            }
+          >
+            {tr("Save features")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

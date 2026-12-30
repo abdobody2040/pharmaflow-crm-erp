@@ -12,6 +12,7 @@ import {
 import { Download, FileText, LoaderCircle } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -26,12 +27,15 @@ type BiView = "rep" | "manager" | "fleet" | "exec";
 
 export default function BI() {
   const { user } = useAuth();
+  const has = useFeatures();
   const allowed: BiView[] =
     user?.role === "rep"
       ? ["rep"]
       : user?.role === "exec"
         ? ["exec"]
-        : ["manager", "fleet", "exec", "rep"];
+        : has("tracking")
+          ? ["manager", "fleet", "exec", "rep"]
+          : ["manager", "exec", "rep"];
   const [view, setView] = useState<BiView>("manager");
   useEffect(() => {
     setView(

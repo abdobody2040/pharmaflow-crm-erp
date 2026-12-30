@@ -3,7 +3,7 @@ import { z } from "zod";
 import { COOKIE_NAME } from "../../shared/const";
 import { getSessionCookieOptions } from "../_core/cookies";
 import { appendAuditEvent, revokeSessions, findLocalUser, getUserById, setPlatformUserPassword, setUserPassword } from "../db";
-import { resolveTenantScope } from "../security/access";
+import { resolveTenantScope, userFeatures } from "../security/access";
 import { hashPassword, issueAccessToken, verifyPassword } from "../security/localJwt";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { limitAttempts, reserveLoginAttempt } from "../security/loginLimit";
@@ -12,7 +12,7 @@ import { sendAccountLink, useAccountLink } from "../services/accountLinks";
 import { mailIsConfigured } from "../services/mail";
 import { newPassword } from "./directory";
 
-const safeUser = (user: NonNullable<Awaited<ReturnType<typeof findLocalUser>>>) => ({
+const safeUser = async (user: NonNullable<Awaited<ReturnType<typeof findLocalUser>>>) => ({
   id: user.id,
   tenantId: user.tenantId,
   name: user.name,
@@ -22,6 +22,7 @@ const safeUser = (user: NonNullable<Awaited<ReturnType<typeof findLocalUser>>>) 
   territory: user.territory,
   status: user.status,
   emailVerified: Boolean(user.emailVerifiedAt),
+  features: await userFeatures(user),
 });
 
 const tenantSlug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,96}$/).optional();
@@ -58,9 +59,9 @@ export const authRouter = router({
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid credentials or inactive account." });
     }
     succeeded();
-    if (input.returnToken) return { token: await issueAccessToken(user), user: safeUser(user) };
+    if (input.returnToken) return { token: await issueAccessToken(user), user: await safeUser(user) };
     await startSession(ctx.req, ctx.res, user);
-    return { token: null, user: safeUser(user) };
+    return { token: null, user: await safeUser(user) };
   }),
   changePassword: protectedProcedure.input(z.object({
     currentPassword: z.string().min(1).max(128),

@@ -17,12 +17,14 @@ import {
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 export default function ComplianceAdmin() {
   const { user } = useAuth();
+  const has = useFeatures();
   const allowed = !!user && ["admin", "exec"].includes(user.role);
   const utils = trpc.useUtils();
   const audit = trpc.compliance.audit.list.useQuery(
@@ -36,7 +38,7 @@ export default function ComplianceAdmin() {
     enabled: allowed,
   });
   const custody = trpc.compliance.custody.report.useQuery(undefined, {
-    enabled: allowed,
+    enabled: allowed && has("samples"),
   });
   const revisions = trpc.compliance.revisions.list.useQuery(undefined, {
     enabled: allowed,
@@ -106,11 +108,15 @@ export default function ComplianceAdmin() {
             value: revisions.data?.length ?? 0,
             icon: FileClock,
           },
-          {
-            label: "Custody events",
-            value: custody.data?.length ?? 0,
-            icon: PackageCheck,
-          },
+          ...(has("samples")
+            ? [
+                {
+                  label: "Custody events",
+                  value: custody.data?.length ?? 0,
+                  icon: PackageCheck,
+                },
+              ]
+            : []),
         ].map(item => (
           <Card key={item.label}>
             <CardContent className="p-5">
@@ -268,60 +274,62 @@ export default function ComplianceAdmin() {
           </div>
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="p-5">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-[18px] w-[18px] text-primary" />
-            <div>
-              <h3 className="text-base font-medium">
-                Allocation through hand-off, lot, expiry, and linked visit
-                evidence
-              </h3>
+      {has("samples") && (
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="h-[18px] w-[18px] text-primary" />
+              <div>
+                <h3 className="text-base font-medium">
+                  Allocation through hand-off, lot, expiry, and linked visit
+                  evidence
+                </h3>
+              </div>
             </div>
-          </div>
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
-              <thead className="text-start text-xs text-muted-foreground">
-                <tr>
-                  <th className="pb-3">Occurred</th>
-                  <th className="pb-3">Product / lot</th>
-                  <th className="pb-3">Expiry</th>
-                  <th className="pb-3">Custody hand-off</th>
-                  <th className="pb-3">Event</th>
-                  <th className="pb-3">Quantity</th>
-                  <th className="pb-3">Visit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {custody.data?.map(record => (
-                  <tr key={record.id} className="border-t">
-                    <td className="py-3 text-muted-foreground">
-                      {formatDateTime(record.occurredAt)}
-                    </td>
-                    <td className="py-3 font-medium">
-                      {record.productName} · {record.lotNumber}
-                    </td>
-                    <td className="py-3">{formatDate(record.expiryDate)}</td>
-                    <td className="py-3">
-                      {record.fromUserId ?? "Stock"} →{" "}
-                      {record.toUserId ?? "Stock"}
-                    </td>
-                    <td className="py-3 capitalize">
-                      {record.transactionType}
-                    </td>
-                    <td className="py-3">{record.quantity}</td>
-                    <td className="py-3 font-mono text-xs">
-                      {record.visitLogId
-                        ? `${record.visitLogId.slice(0, 10)}…`
-                        : "—"}
-                    </td>
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[920px] text-sm">
+                <thead className="text-start text-xs text-muted-foreground">
+                  <tr>
+                    <th className="pb-3">Occurred</th>
+                    <th className="pb-3">Product / lot</th>
+                    <th className="pb-3">Expiry</th>
+                    <th className="pb-3">Custody hand-off</th>
+                    <th className="pb-3">Event</th>
+                    <th className="pb-3">Quantity</th>
+                    <th className="pb-3">Visit</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                </thead>
+                <tbody>
+                  {custody.data?.map(record => (
+                    <tr key={record.id} className="border-t">
+                      <td className="py-3 text-muted-foreground">
+                        {formatDateTime(record.occurredAt)}
+                      </td>
+                      <td className="py-3 font-medium">
+                        {record.productName} · {record.lotNumber}
+                      </td>
+                      <td className="py-3">{formatDate(record.expiryDate)}</td>
+                      <td className="py-3">
+                        {record.fromUserId ?? "Stock"} →{" "}
+                        {record.toUserId ?? "Stock"}
+                      </td>
+                      <td className="py-3 capitalize">
+                        {record.transactionType}
+                      </td>
+                      <td className="py-3">{record.quantity}</td>
+                      <td className="py-3 font-mono text-xs">
+                        {record.visitLogId
+                          ? `${record.visitLogId.slice(0, 10)}…`
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </section>
   );
 }

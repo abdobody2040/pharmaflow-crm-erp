@@ -20,6 +20,7 @@ import {
   importedAccount,
   maxImportRows,
 } from "../../shared/accountImport";
+import type { Feature } from "../../shared/features";
 import { appendAuditEvent, getDb, getTenantUserById } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
@@ -457,6 +458,7 @@ export const crmRouter = router({
     .input(z.object({ accountId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
+      const has = (feature: Feature) => ctx.features.includes(feature);
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
       const account = await accountForTenant(scope.tenantId, input.accountId);
@@ -575,10 +577,10 @@ export const crmRouter = router({
                   : item.sourceAccountId)
             ) ?? null,
         })),
-        recentVisits,
-        plannedActivity,
-        opportunities: accountOpportunities,
-        commercialSignals,
+        recentVisits: has("visits") ? recentVisits : [],
+        plannedActivity: has("visits") ? plannedActivity : [],
+        opportunities: has("opportunities") ? accountOpportunities : [],
+        commercialSignals: has("ai") ? commercialSignals : [],
       };
     }),
   territories: router({

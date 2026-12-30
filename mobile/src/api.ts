@@ -16,13 +16,14 @@ async function query<T>(apiBaseUrl: string, path: string, input: unknown, token?
 }
 
 export async function mobileSignIn(apiBaseUrl: string, email: string, password: string, tenantSlug?: string) {
-  return mutation<{ token: string; user: { id: number; tenantId: string | null } }>(apiBaseUrl, "auth.localLogin", { email, password, tenantSlug: tenantSlug || undefined, returnToken: true });
+  return mutation<{ token: string; user: { id: number; tenantId: string | null; features: string[] } }>(apiBaseUrl, "auth.localLogin", { email, password, tenantSlug: tenantSlug || undefined, returnToken: true });
 }
 
-export async function beginShiftSession(apiBaseUrl: string, accessToken: string, plannedStops: Array<{ latitude: number; longitude: number }> = []): Promise<MobileSession> {
+export async function beginShiftSession(apiBaseUrl: string, accessToken: string, routesOpen: boolean, plannedStops: Array<{ latitude: number; longitude: number }> = []): Promise<MobileSession> {
   const consent = await mutation<{ id: string }>(apiBaseUrl, "rep.shift.consent", { policyVersion: "rep-location-v1", retentionDays: 90 }, accessToken);
   const shift = await mutation<{ id: string }>(apiBaseUrl, "rep.shift.start", { consentId: consent.id }, accessToken);
-  const route = await mutation<{ stops: Array<{ latitude: number; longitude: number; accountName: string; sequence: number }> }>(apiBaseUrl, "routing.mobileDaily", { date: new Date() }, accessToken);
+  // The shift has started by now, so a company without daily routes must not fail here.
+  const route = routesOpen ? await mutation<{ stops: Array<{ latitude: number; longitude: number; accountName: string; sequence: number }> }>(apiBaseUrl, "routing.mobileDaily", { date: new Date() }, accessToken) : { stops: [] };
   const session = { shiftId: shift.id, accessToken, apiBaseUrl, plannedStops: route.stops.length ? route.stops : plannedStops.map((stop, index) => ({ ...stop, accountName: `Stop ${index + 1}`, sequence: index + 1 })) }; await writeMobileSession(session); return session;
 }
 

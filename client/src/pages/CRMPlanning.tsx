@@ -7,6 +7,7 @@ import {
   formatTime,
 } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import VisitScheduler from "@/components/VisitScheduler";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -167,6 +168,7 @@ export function AccountDetail() {
   const { tr } = useLanguage();
   const [, params] = useRoute("/crm/accounts/:id");
   const { user } = useAuth();
+  const has = useFeatures();
   const utils = trpc.useUtils();
   const accounts = trpc.crm.accounts.list.useQuery(undefined, {
     enabled: !!user,
@@ -228,20 +230,27 @@ export function AccountDetail() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Contacts" value={data?.contacts.length ?? 0} />
-            <Stat
-              label="Recent visits"
-              value={data?.recentVisits.length ?? 0}
-            />
-            <Stat
-              label="Planned activity"
-              value={data?.plannedActivity.length ?? 0}
-            />
-            <Stat
-              label="Open opportunities"
-              value={
-                data?.opportunities.filter(o => o.status === "open").length ?? 0
-              }
-            />
+            {has("visits") && (
+              <>
+                <Stat
+                  label="Recent visits"
+                  value={data?.recentVisits.length ?? 0}
+                />
+                <Stat
+                  label="Planned activity"
+                  value={data?.plannedActivity.length ?? 0}
+                />
+              </>
+            )}
+            {has("opportunities") && (
+              <Stat
+                label="Open opportunities"
+                value={
+                  data?.opportunities.filter(o => o.status === "open").length ??
+                  0
+                }
+              />
+            )}
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
@@ -329,67 +338,77 @@ export function AccountDetail() {
                 )}
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-5">
-                <h3 className="text-base font-medium">
-                  Visit and planned activity
-                </h3>
-                <div className="mt-4 space-y-2">
-                  {[
-                    ...(data?.recentVisits ?? []).map(v => ({
-                      id: v.id,
-                      label: `${tr("Visit")} · ${formatDate(v.occurredAt)}`,
-                    })),
-                    ...(data?.plannedActivity ?? []).map(v => ({
-                      id: v.id,
-                      label: `${tr("Planned")} · ${formatDate(v.plannedStartAt)}`,
-                    })),
-                  ]
-                    .slice(0, 8)
-                    .map(item => (
-                      <div
-                        key={item.id}
-                        className="rounded-lg bg-muted p-3 text-sm"
-                      >
-                        {item.label}
-                      </div>
-                    )) || (
-                    <p className="text-sm text-muted-foreground">
-                      No activity.
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-5">
-                <h3 className="text-base font-medium">Commercial context</h3>
-                <div className="mt-4 space-y-2">
-                  {data?.opportunities.map(o => (
-                    <div key={o.id} className="rounded-lg bg-muted p-3 text-sm">
-                      <b>{o.name}</b>
-                      <span className="ms-2 capitalize text-muted-foreground">
-                        {o.stage}
-                      </span>
-                    </div>
-                  ))}
-                  {data?.commercialSignals.map(s => (
-                    <div key={s.id} className="rounded-lg bg-muted p-3 text-sm">
-                      {s.signalType}: {s.value}{" "}
-                      <span className="text-muted-foreground">
-                        {formatDate(s.observedAt)}
-                      </span>
-                    </div>
-                  ))}
-                  {!data?.opportunities.length &&
-                    !data?.commercialSignals.length && (
+            {has("visits") && (
+              <Card>
+                <CardContent className="p-5">
+                  <h3 className="text-base font-medium">
+                    Visit and planned activity
+                  </h3>
+                  <div className="mt-4 space-y-2">
+                    {[
+                      ...(data?.recentVisits ?? []).map(v => ({
+                        id: v.id,
+                        label: `${tr("Visit")} · ${formatDate(v.occurredAt)}`,
+                      })),
+                      ...(data?.plannedActivity ?? []).map(v => ({
+                        id: v.id,
+                        label: `${tr("Planned")} · ${formatDate(v.plannedStartAt)}`,
+                      })),
+                    ]
+                      .slice(0, 8)
+                      .map(item => (
+                        <div
+                          key={item.id}
+                          className="rounded-lg bg-muted p-3 text-sm"
+                        >
+                          {item.label}
+                        </div>
+                      )) || (
                       <p className="text-sm text-muted-foreground">
-                        No active opportunity or commercial signal.
+                        No activity.
                       </p>
                     )}
-                </div>
-              </CardContent>
-            </Card>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+            {(has("opportunities") || has("ai")) && (
+              <Card>
+                <CardContent className="p-5">
+                  <h3 className="text-base font-medium">Commercial context</h3>
+                  <div className="mt-4 space-y-2">
+                    {data?.opportunities.map(o => (
+                      <div
+                        key={o.id}
+                        className="rounded-lg bg-muted p-3 text-sm"
+                      >
+                        <b>{o.name}</b>
+                        <span className="ms-2 capitalize text-muted-foreground">
+                          {o.stage}
+                        </span>
+                      </div>
+                    ))}
+                    {data?.commercialSignals.map(s => (
+                      <div
+                        key={s.id}
+                        className="rounded-lg bg-muted p-3 text-sm"
+                      >
+                        {s.signalType}: {s.value}{" "}
+                        <span className="text-muted-foreground">
+                          {formatDate(s.observedAt)}
+                        </span>
+                      </div>
+                    ))}
+                    {!data?.opportunities.length &&
+                      !data?.commercialSignals.length && (
+                        <p className="text-sm text-muted-foreground">
+                          No active opportunity or commercial signal.
+                        </p>
+                      )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </>
       )}

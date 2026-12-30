@@ -22,7 +22,8 @@
   "pnpm": {
     "overrides": {
       "postcss": "^8.5.35",
-      "tar": "^8.0.2",
+      "tar": "^8.2.2",
+      "node-forge": "^1.5.0",
       "glob@>=10": "^14.0.6",
       "minimatch@>=9": "^11.0.8",
       "metro": "0.83.8",

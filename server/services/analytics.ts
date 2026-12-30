@@ -1,12 +1,16 @@
 import { and, eq, gte } from "drizzle-orm";
 import { accounts, expenseReports, sampleTransactions, visitLogs } from "../../drizzle/schema";
 import type { CompanyCurrency } from "../../shared/currency";
+import type { Feature } from "../../shared/features";
 import { getDb } from "../db";
 import { totalsByCurrency } from "./currency";
 
 export type AnalyticsIntent = "visit_activity" | "expense_summary" | "sample_distribution" | "account_tiers";
 export type AnalyticsPlan = { intent: AnalyticsIntent; title: string; explanation: string; chart: "bar" | "line" | "table"; xKey: string; yKey: string };
 export type AnalyticsResult = { plan: AnalyticsPlan; columns: string[]; rows: Array<Record<string, string | number>>; summary: { headline: string; value: number; unit: string } };
+
+/** The feature whose records answer each question. Customers belong to every company. */
+export const intentFeature: Record<AnalyticsIntent, Feature | null> = { visit_activity: "visits", expense_summary: "hr", sample_distribution: "samples", account_tiers: null };
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 const monthKey = (date: Date) => date.toISOString().slice(0, 7);

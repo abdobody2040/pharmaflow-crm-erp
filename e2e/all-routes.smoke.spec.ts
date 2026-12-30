@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { features } from "../shared/features";
 
 const admin = {
   id: 21,
@@ -7,6 +8,7 @@ const admin = {
   email: "qa-admin@local.example",
   role: "admin",
   status: "active",
+  features,
   openId: "local:qa-admin",
 };
 

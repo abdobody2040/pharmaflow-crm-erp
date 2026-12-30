@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Field, selectClass } from "@/components/FormField";
 import { PurchasingSection } from "@/components/PurchasingSection";
 import {
@@ -785,20 +786,21 @@ function Coaching({ canManage }: { canManage: boolean }) {
 export default function OperationsExpansion() {
   const { user } = useAuth();
   const { tr } = useLanguage();
+  const has = useFeatures();
   if (!user) return <Empty message="Loading…" />;
   const canManage = managers.includes(user.role);
   return (
     <div className="space-y-6">
       <PageHeader title={tr("Forecast, procure, operate, engage, coach")} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        <PurchasingSection role={user.role} />
-        {(canManage || user.role === "exec") && (
+        {has("purchasing") && <PurchasingSection role={user.role} />}
+        {has("forecasts") && (canManage || user.role === "exec") && (
           <Forecasts canManage={canManage} />
         )}
-        <Fleet canManage={canManage} />
-        <FuelLog />
-        <Events canManage={canManage} />
-        {(canManage || user.role === "rep") && (
+        {has("fleet") && <Fleet canManage={canManage} />}
+        {has("fleet") && <FuelLog />}
+        {has("events") && <Events canManage={canManage} />}
+        {has("coaching") && (canManage || user.role === "rep") && (
           <Coaching canManage={canManage} />
         )}
       </div>

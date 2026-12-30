@@ -487,4 +487,43 @@ export const arabicScreens: Record<string, string> = {
   sent: "تم الإرسال",
   skipped: "تم التخطي",
   voided: "ملغي",
+
+  // Company features
+  Features: "الخصائص",
+  "Company features": "خصائص الشركة",
+  "Start from": "ابدأ من",
+  Needs: "تحتاج",
+  Everything: "كل الخصائص",
+  Manufacturer: "مصنع",
+  Importer: "مستورد",
+  "Field work and promotion": "العمل الميداني والدعاية",
+  "Stock and sales": "المخزون والمبيعات",
+  "Team and administration": "الفريق والإدارة",
+  "Reports, compliance and integrations": "التقارير والامتثال والربط",
+  "Visits and visit planning": "الزيارات وتخطيطها",
+  "Medical samples": "العينات الطبية",
+  "GPS tracking": "تتبع المواقع GPS",
+  "Daily routes": "خطوط السير اليومية",
+  "Coaching and ride-alongs": "تدريب المندوبين والزيارات المشتركة",
+  "Marketing and approved content": "التسويق والمحتوى المعتمد",
+  "Conferences and events": "المؤتمرات والفعاليات",
+  "Warehouses and stock": "المخازن والمخزون",
+  "Sales, invoices and collections": "المبيعات والفواتير والتحصيل",
+  Purchasing: "المشتريات",
+  "Sales forecasts": "توقعات المبيعات",
+  "Attendance, leave, expenses and payroll":
+    "الحضور والإجازات والمصروفات والمرتبات",
+  "Vehicles and fuel": "السيارات والوقود",
+  "Analytics and alerts": "التحليلات والتنبيهات",
+  "Performance dashboards": "لوحات الأداء",
+  "AI assistant": "مساعد الذكاء الاصطناعي",
+  "Compliance review": "مراجعة الامتثال",
+  "The company features were saved.": "تم حفظ خصائص الشركة.",
+  "Save features": "حفظ الخصائص",
+  "Closing a feature hides it from the company's employees. Its records are kept and return when you open it again.":
+    "عند قفل خاصية تختفي من عند موظفي الشركة. بياناتها محفوظة وترجع لما تفتحها من جديد.",
+  "This feature is not open for your company.":
+    "هذه الخاصية غير مفتوحة لشركتك.",
+  "Ask your PharmaFlow provider to open it. Records saved earlier are kept.":
+    "اطلب من مزود PharmaFlow فتحها. البيانات المسجلة من قبل محفوظة.",
 };

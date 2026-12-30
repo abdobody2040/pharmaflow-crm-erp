@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useFeatures } from "@/_core/hooks/useFeatures";
+import type { Feature } from "@shared/features";
 import {
   Select,
   SelectContent,
@@ -31,11 +33,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const prompts = [
-  "Show visit activity for the last 90 days",
-  "Show approved expense spend by category",
-  "Show recorded sample distribution by product",
-  "Show active accounts by tier",
+const prompts: Array<{ text: string; feature?: Feature }> = [
+  { text: "Show visit activity for the last 90 days", feature: "visits" },
+  { text: "Show approved expense spend by category", feature: "hr" },
+  {
+    text: "Show recorded sample distribution by product",
+    feature: "samples",
+  },
+  { text: "Show active accounts by tier" },
 ];
 function ResultChart({ result }: { result: any }) {
   if (!result.rows.length) return null;
@@ -69,7 +74,11 @@ function ResultChart({ result }: { result: any }) {
   );
 }
 export default function Analytics() {
-  const [question, setQuestion] = useState(prompts[0]);
+  const has = useFeatures();
+  const suggestions = prompts
+    .filter(prompt => !prompt.feature || has(prompt.feature))
+    .map(prompt => prompt.text);
+  const [question, setQuestion] = useState(suggestions[0]);
   const [status, setStatus] = useState("open");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const utils = trpc.useUtils();
@@ -118,7 +127,7 @@ export default function Analytics() {
               </Button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {prompts.map(p => (
+              {suggestions.map(p => (
                 <button
                   key={p}
                   onClick={() => setQuestion(p)}

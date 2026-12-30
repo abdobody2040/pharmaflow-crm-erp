@@ -252,4 +252,5 @@
 - [x] Add purchase approval, supplier orders, and receiving into stock, and replace typed IDs with lists on the operations screen.
 - [x] Add partial returns with printable credit notes, restocking of sellable goods, refunds, and cancellation.
 - [x] Add password-confirmed visit signing for representatives and managers, with signature status in the visit log.
+- [x] Let the platform operator open or close each feature for each company, enforced by the server, menu, pages, reports, and mobile app.
 - [x] Keep values that change on screen, instead of restoring their first text while translating the page.

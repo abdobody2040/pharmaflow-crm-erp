@@ -7,6 +7,7 @@ import {
   formatTime,
 } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,6 +27,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function HRPage() {
   const { user } = useAuth();
+  const has = useFeatures();
   const utils = trpc.useUtils();
   const { tr } = useLanguage();
   const currency = trpc.company.settings.useQuery().data?.currency;
@@ -276,26 +278,28 @@ export default function HRPage() {
         )}
         <TabsContent value="attendance" className="space-y-5">
           <div className="grid gap-5 lg:grid-cols-[.75fr_1.25fr]">
-            <Card>
-              <CardContent className="p-5">
-                <h3 className="text-base font-medium">
-                  GPS attendance check-in
-                </h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  The latest active-shift location is evaluated against the
-                  assigned territory attendance geofence before a permanent
-                  attendance event is recorded.
-                </p>
-                <Button
-                  className="mt-5"
-                  disabled={checkIn.isPending}
-                  onClick={() => checkIn.mutate(undefined)}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Verify location & check in
-                </Button>
-              </CardContent>
-            </Card>
+            {has("tracking") && (
+              <Card>
+                <CardContent className="p-5">
+                  <h3 className="text-base font-medium">
+                    GPS attendance check-in
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    The latest active-shift location is evaluated against the
+                    assigned territory attendance geofence before a permanent
+                    attendance event is recorded.
+                  </p>
+                  <Button
+                    className="mt-5"
+                    disabled={checkIn.isPending}
+                    onClick={() => checkIn.mutate(undefined)}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Verify location & check in
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
             <Card>
               <CardContent className="p-5">
                 <h3 className="text-base font-medium">Attendance evidence</h3>

@@ -1,0 +1,7 @@
+# GitHub's runner sometimes keeps port 443 of 127.0.0.2 for its own proxy, so a container
+# cannot take 443 on every address there. The check only needs 127.0.0.1.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
