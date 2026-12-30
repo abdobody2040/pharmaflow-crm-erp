@@ -210,7 +210,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Cycle Planner",
         path: "/crm/cycles",
         icon: CalendarDays,
-        roles: ["admin", "manager"],
+        roles: ["admin", "manager", "rep"],
       },
       {
         label: "Opportunity Pipeline",

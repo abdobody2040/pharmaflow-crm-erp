@@ -2,6 +2,7 @@ import { PageHeader, badgeTone } from "@/components/Page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
+import CalendarLink from "@/components/CalendarLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -606,6 +607,7 @@ export default function RepWorkspace() {
           </div>
         </CardContent>
       </Card>
+      <CalendarLink />
       {has("marketing") && (
         <Card>
           <CardContent className="p-5">

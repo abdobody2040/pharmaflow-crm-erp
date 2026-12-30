@@ -7,6 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { serveCalendarFeed } from "../services/calendarFeed";
 import { dailyAnomalyMonitor } from "../scheduled/anomalyMonitor";
 import { startEInvoicing } from "../services/eInvoicing/process";
 import { registerSignerRoutes } from "../services/eInvoicing/signer";
@@ -65,6 +66,11 @@ async function startServer() {
   registerOAuthRoutes(app);
   app.post("/api/scheduled/anomaly-monitor", dailyAnomalyMonitor);
   registerSignerRoutes(app);
+  app.get(
+    "/api/calendar/:file",
+    createRateLimit({ windowMs: 60_000, max: 60, namespace: "calendar" }),
+    serveCalendarFeed
+  );
   // tRPC API
   app.use(
     "/api/trpc",

@@ -211,6 +211,13 @@
       "when": 1798616290723,
       "tag": "0029_e_invoicing",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1798617905910,
+      "tag": "0030_visit_proposals_and_calendar",
+      "breakpoints": true
     }
   ]
 }

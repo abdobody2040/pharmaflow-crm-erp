@@ -264,6 +264,32 @@ test("05 tax details, client secrets and signing keys stay inside one company", 
   await must(m("eInvoicing.documents.withdraw", { id: waiting.id }, A.manager));
 });
 
+test("05 visit plans are approved by a manager of the same company only", async () => {
+  const cycle = await must(m("crm.plans.create", { name: "Cycle", startDate: new Date("2030-01-01"), endDate: new Date("2030-01-31") }, A.admin));
+  const visit = { cyclePlanId: cycle.id, accountId: A.account, plannedStartAt: new Date("2030-01-05T10:00:00Z") };
+  assert.notEqual((await m("crm.plans.proposals.addVisit", { ...visit, accountId: B.account }, A.rep)).status, 200);
+  assert.notEqual((await m("crm.plans.proposals.addVisit", visit, B.rep)).status, 200);
+  const { proposalId } = await must(m("crm.plans.proposals.addVisit", visit, A.rep));
+  await must(m("crm.plans.proposals.submit", { id: proposalId }, A.rep));
+  const approve = who => m("crm.plans.proposals.decide", { id: proposalId, approve: true }, who);
+  assert.equal((await approve(A.rep)).status, 403);
+  assert.notEqual((await approve(B.manager)).status, 200);
+  assert.equal((await must(q("crm.plans.proposals.list", undefined, B.manager))).length, 0);
+  // Two clicks at the same moment must not plan the visits twice.
+  const answers = await Promise.all([approve(A.manager), approve(A.admin)]);
+  assert.deepEqual(answers.map(answer => answer.status).sort(), [200, 400]);
+  assert.equal((await must(q("crm.plans.visits", { cyclePlanId: cycle.id }, A.manager))).length, 1);
+});
+test("05 a calendar address stops working with its owner's account", async () => {
+  const { id } = await must(m("directory.create", { name: "Calendar", email: "calendar@example.com", role: "rep", password: PW }, A.admin));
+  const { path } = await must(m("rep.calendar.create", undefined, await login("calendar@example.com", PW, A.slug)));
+  const status = async file => (await fetch(`${BASE}${file}`)).status;
+  assert.equal(await status(path), 200);
+  assert.equal(await status(`/api/calendar/${"A".repeat(43)}.ics`), 404);
+  await must(m("directory.changeStatus", { userId: id, status: "suspended", reason: "left company" }, A.admin));
+  assert.equal(await status(path), 404);
+});
+
 test("06 negative sample quantities are refused", async () => {
   const checkout = quantity => m("rep.sampleCheckout", {
     clientMutationId: randomUUID(), productName: "Sample", lotNumber: "S1", expiryDate: new Date("2030-01-01"), quantity,
