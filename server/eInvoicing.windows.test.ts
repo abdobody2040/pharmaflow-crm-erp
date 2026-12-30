@@ -47,16 +47,26 @@ it.runIf(process.platform === "win32")(
       $seal = New-SelfSignedCertificate -Subject 'CN=Test Seal, OID.2.5.4.97=VATEG-123456789' -CertStoreLocation Cert:\\CurrentUser\\My -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256
       @{ server = 'http://127.0.0.1:${port}'; seal = $seal.Thumbprint
          key = ConvertFrom-SecureString (ConvertTo-SecureString 'the-key' -AsPlainText -Force) } | ConvertTo-Json`;
+    // Started from PowerShell 7, Windows PowerShell would inherit modules it cannot load.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) => name.toLowerCase() !== "psmodulepath"
+      )
+    );
     writeFileSync(
       settings,
-      execFileSync("powershell", ["-NoProfile", "-Command", setup])
+      execFileSync("powershell", ["-NoProfile", "-Command", setup], { env })
     );
     try {
-      const { stdout } = await promisify(execFile)("powershell", [
-        ...["-NoProfile", "-ExecutionPolicy", "Bypass"],
-        ...["-File", path.resolve("client/public/PharmaFlow-Signer.ps1")],
-        ...["-Once", "-SettingsPath", settings],
-      ]);
+      const { stdout } = await promisify(execFile)(
+        "powershell",
+        [
+          ...["-NoProfile", "-ExecutionPolicy", "Bypass"],
+          ...["-File", path.resolve("client/public/PharmaFlow-Signer.ps1")],
+          ...["-Once", "-SettingsPath", settings],
+        ],
+        { env }
+      );
       expect(problem).toBeNull();
       expect(key).toBe("Bearer the-key");
       expect(stdout).toContain("1 signed");

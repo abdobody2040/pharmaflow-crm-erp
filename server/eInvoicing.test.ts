@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import etaSample from "./eInvoicing.etaSample.json";
 import { testSeal } from "./eInvoicing.fixture";
 import { decryptSecret, encryptSecret } from "./security/secrets";
 import {
@@ -126,6 +127,12 @@ describe("the e-invoice document", () => {
     });
     expect(build(priced("24999.99")).receiver).not.toHaveProperty("id");
     expect(() => build(priced("25000"))).toThrow("national ID");
+  });
+
+  it("writes the same text to sign as the tax authority's own sample", () => {
+    // sdk.invoicing.eta.gov.eg/files/one-doc.json and one-doc-serialized.json.txt, with
+    // the numbers kept as text because JSON would shorten 5.00 to 5.
+    expect(canonicalText(etaSample.document)).toBe(etaSample.text);
   });
 
   it("writes the text to sign as the tax authority describes", () => {
