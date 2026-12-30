@@ -15,6 +15,7 @@ import { serveStatic, setupVite } from "./vite";
 import { assertProductionEnvironment } from "../security/environment";
 import { requireSameOrigin } from "../security/sameOrigin";
 import { createRateLimit, securityHeaders } from "../security/httpHardening";
+import { signedInUserId } from "../security/session";
 
 /** Files arrive inside JSON, so only the procedures that take a file accept a large body. */
 const uploadProcedures = [
@@ -74,7 +75,8 @@ async function startServer() {
   // tRPC API
   app.use(
     "/api/trpc",
-    createRateLimit({ windowMs: 60_000, max: 300, namespace: "trpc" }),
+    // Colleagues often share one address, so each signed-in person has their own limit.
+    createRateLimit({ windowMs: 60_000, max: 300, namespace: "trpc", userId: signedInUserId }),
     createExpressMiddleware({
       router: appRouter,
       createContext,
