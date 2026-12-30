@@ -38,6 +38,7 @@ import SalesInvoicePage, { SalesReturnPage } from "@/pages/SalesInvoice";
 import InventoryPage from "@/pages/Inventory";
 import DocumentsPage from "@/pages/Documents";
 import EInvoicingPage from "@/pages/EInvoicing";
+import IncentivesPage from "@/pages/Incentives";
 import IntegrationsPage from "@/pages/Integrations";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -113,6 +114,11 @@ function Router() {
       <Route path="/e-invoicing">
         <Framed>
           <EInvoicingPage />
+        </Framed>
+      </Route>
+      <Route path="/incentives">
+        <Framed>
+          <IncentivesPage />
         </Framed>
       </Route>
       <Route path="/inventory">

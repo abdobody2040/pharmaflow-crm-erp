@@ -499,6 +499,42 @@ test("03 an expired link is refused", async () => {
   );
   assert.equal((await m("auth.resetPassword", { token, newPassword: `${PW}-late` })).status, 400);
 });
+test("incentives: a representative sees only their own, and other companies see nothing", async () => {
+  const goalId = randomUUID();
+  const terms = extra => ({
+    name: "Monthly", credit: "seller", goalCap: 150, repUserIds: null,
+    goals: [{ id: goalId, measure: "net_sales", productId: null, target: 1000, weight: 100, minimum: 0 }],
+    rule: { method: "levels", bonus: 500, levels: [{ from: 80, percent: 100 }] }, ...extra,
+  });
+  const now = new Date();
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+  const create = (who, extra) => m("incentives.plans.create", { id: randomUUID(), period: "month", firstPeriod: month, terms: terms(extra) }, who);
+  const { id: planId } = await must(create(A.admin));
+  const key = { planId, period: month };
+  assert.equal((await create(B.admin, { repUserIds: [A.ids.rep] })).status, 400);
+  assert.equal((await create(B.admin, { goals: [{ ...terms().goals[0], productId: A.product }] })).status, 400);
+
+  for (const who of [A.rep, A.hr]) {
+    assert.equal((await q("incentives.plans.list", undefined, who)).status, 403);
+    assert.equal((await q("incentives.results.period", key, who)).status, 403);
+  }
+  for (const who of [A.rep, A.hr, A.exec]) {
+    assert.equal((await create(who)).status, 403);
+    assert.equal((await m("incentives.results.approve", { ...key, total: 0 }, who)).status, 403);
+    assert.equal((await m("incentives.results.setTargets", { ...key, repUserId: A.ids.rep, targets: [{ goalId, target: 1 }] }, who)).status, 403);
+  }
+  assert.deepEqual((await must(q("incentives.plans.list", undefined, B.admin))), []);
+  assert.equal((await q("incentives.results.period", key, B.admin)).status, 404);
+  assert.equal((await m("incentives.plans.update", { id: planId, terms: terms() }, B.admin)).status, 404);
+  assert.equal((await m("incentives.plans.stop", { id: planId, lastPeriod: month }, B.admin)).status, 404);
+  assert.equal((await m("incentives.results.approve", { ...key, total: 0 }, B.admin)).status, 404);
+  assert.equal((await m("incentives.results.setTargets", { ...key, repUserId: B.ids.rep, targets: [{ goalId, target: 1 }] }, A.admin)).status, 400);
+  assert.equal((await m("incentives.results.cancelApproval", { ...key, reason: "not mine" }, A.manager)).status, 403);
+
+  const total = (await must(q("incentives.results.period", key, A.manager))).rows.reduce((sum, row) => sum + row.details.amount, 0);
+  const approvals = await Promise.all([1, 2].map(() => m("incentives.results.approve", { ...key, total }, A.manager)));
+  assert.deepEqual(approvals.map(result => result.status).sort(), [200, 400], "a period was approved twice");
+});
 test("21 the signing key can change without signing anyone out", async () => {
   const next = randomBytes(32).toString("hex");
   await startServer(PORT + 1, { JWT_SECRET: next, JWT_SECRET_PREVIOUS: SECRET });

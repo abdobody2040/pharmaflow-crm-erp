@@ -10,7 +10,7 @@ type EphemeralIdentity = {
   tenantSlug: string;
 };
 
-function databaseConfig() {
+export function databaseConfig() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error(

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import {
   attendanceRecords,
   expenseReports,
   geofences,
+  incentiveResults,
   leaveRequests,
   payrollExportRuns,
   repLocationEvents,
@@ -19,6 +20,7 @@ import {
   isValidLeaveTransition,
 } from "../services/hrWorkflow";
 import { companyCurrency, totalsByCurrency } from "../services/currency";
+import { dayStart } from "../../shared/incentives";
 import { resolveTenantScope } from "../security/access";
 import { matchesType } from "../security/fileType";
 import { storagePut } from "../storage";
@@ -597,12 +599,10 @@ export const hrRouter = router({
           throw new Error("Payroll period end must follow start date");
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
-        const employees = await db
+        const everyone = await db
           .select()
           .from(users)
-          .where(
-            and(eq(users.tenantId, scope.tenantId), eq(users.status, "active"))
-          );
+          .where(eq(users.tenantId, scope.tenantId));
         const leave = await db
           .select()
           .from(leaveRequests)
@@ -625,26 +625,72 @@ export const hrRouter = router({
               lte(expenseReports.expenseDate, input.periodEnd)
             )
           );
+        const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+        // By approval date, so each approved incentive is in exactly one payroll period.
+        const incentives = await db
+          .select({
+            repUserId: incentiveResults.repUserId,
+            amount: incentiveResults.amount,
+            currency: incentiveResults.currency,
+          })
+          .from(incentiveResults)
+          .where(
+            and(
+              eq(incentiveResults.tenantId, scope.tenantId),
+              eq(incentiveResults.status, "approved"),
+              gte(
+                incentiveResults.createdAt,
+                dayStart(isoDay(input.periodStart))
+              ),
+              lt(
+                incentiveResults.createdAt,
+                dayStart(
+                  isoDay(new Date(input.periodEnd.getTime() + 86_400_000))
+                )
+              )
+            )
+          );
+        // Someone who left is still owed the incentive that was approved for them.
+        const employees = everyone.filter(
+          employee =>
+            employee.status === "active" ||
+            incentives.some(
+              item => item.repUserId === employee.id && Number(item.amount) > 0
+            )
+        );
         const currency = await companyCurrency(scope.tenantId);
         // One row per employee, and another for each other currency they were approved in.
-        const rows = employees.flatMap(employee =>
-          totalsByCurrency(
-            expenses.filter(item => item.employeeUserId === employee.id),
+        const rows = employees.flatMap(employee => {
+          const spent = expenses.filter(
+            item => item.employeeUserId === employee.id
+          );
+          const earned = incentives.filter(
+            item => item.repUserId === employee.id
+          );
+          const none = (items: { currency: string }[]) =>
+            items.map(item => ({ amount: 0, currency: item.currency }));
+          // Both lists cover the same currencies in the same order.
+          const incentiveTotals = totalsByCurrency(
+            [...none(spent), ...earned],
             currency
-          ).map((expense, index) => ({
-            employeeId: employee.id,
-            employee: employee.name ?? employee.email ?? "",
-            department: employee.department ?? "",
-            territory: employee.territory ?? "",
-            // Counted once, so a second currency row does not double the leave.
-            approvedLeaveRequests: index
-              ? 0
-              : leave.filter(item => item.employeeUserId === employee.id)
-                  .length,
-            approvedExpenseTotal: expense.total.toFixed(2),
-            currency: expense.currency,
-          }))
-        );
+          );
+          return totalsByCurrency([...spent, ...none(earned)], currency).map(
+            (expense, index) => ({
+              employeeId: employee.id,
+              employee: employee.name ?? employee.email ?? "",
+              department: employee.department ?? "",
+              territory: employee.territory ?? "",
+              // Counted once, so a second currency row does not double the leave.
+              approvedLeaveRequests: index
+                ? 0
+                : leave.filter(item => item.employeeUserId === employee.id)
+                    .length,
+              approvedExpenseTotal: expense.total.toFixed(2),
+              currency: expense.currency,
+              approvedIncentiveTotal: incentiveTotals[index].total.toFixed(2),
+            })
+          );
+        });
         const runId = randomUUID();
         await db.insert(payrollExportRuns).values({
           id: runId,
