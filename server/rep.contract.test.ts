@@ -20,9 +20,9 @@ describe("rep offline and telemetry contract", () => {
 
   it("keeps idempotent sync and immutable audit routing in every rep write path", () => {
     const source = readFileSync(new URL("./routers/rep.ts", import.meta.url), "utf8");
-    expect(source).toContain("await recordSync(scope, input.clientMutationId, \"location\"");
-    expect(source).toContain("await recordSync(scope, input.clientMutationId, \"visit\"");
-    expect(source).toContain("await recordSync(scope, input.clientMutationId, \"sample\"");
+    expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"location"/);
+    expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"visit"/);
+    expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"sample"/);
     expect(source.match(/appendAuditEvent/g)?.length).toBeGreaterThanOrEqual(4);
   });
 });

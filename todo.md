@@ -254,3 +254,5 @@
 - [x] Add password-confirmed visit signing for representatives and managers, with signature status in the visit log.
 - [x] Let the platform operator open or close each feature for each company, enforced by the server, menu, pages, reports, and mobile app.
 - [x] Keep values that change on screen, instead of restoring their first text while translating the page.
+- [x] Record visits in the mobile app in Arabic and English, keep them on the phone without a connection, and send each one exactly once when it returns.
+- [ ] Run the mobile app on real Android and iOS phones (mobile/DEVICE_E2E_HARNESS.md).
