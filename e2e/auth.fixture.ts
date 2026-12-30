@@ -145,6 +145,12 @@ export const test = base.extend<{
   authenticatedPage: import("@playwright/test").Page;
   identity: EphemeralIdentity;
 }>({
+  // Each test is a visitor with an address of its own, as behind the production proxy.
+  // Otherwise the whole suite shares one request limit and the last tests are refused.
+  extraHTTPHeaders: async ({}, use) => {
+    const [a, b] = randomBytes(2);
+    await use({ "x-forwarded-for": `10.77.${a}.${b}` });
+  },
   identity: async ({}, use) => {
     const identity = await createEphemeralIdentity();
     try {
