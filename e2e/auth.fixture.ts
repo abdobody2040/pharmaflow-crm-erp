@@ -1,9 +1,5 @@
 import { randomBytes, randomUUID } from "crypto";
-import {
-  expect,
-  test as base,
-  type APIRequestContext,
-} from "@playwright/test";
+import { expect, test as base, type APIRequestContext } from "@playwright/test";
 import mysql from "mysql2/promise";
 import { hashPassword } from "../server/security/localJwt";
 
@@ -91,7 +87,9 @@ async function createEphemeralIdentity(): Promise<EphemeralIdentity> {
   };
 }
 
-type Credentials = Pick<EphemeralIdentity, "email" | "password" | "tenantSlug">;
+type Credentials = Pick<EphemeralIdentity, "email" | "password"> & {
+  tenantSlug?: string;
+};
 
 async function signIn(
   request: APIRequestContext,
@@ -117,7 +115,33 @@ export const accessToken = (
   credentials: Credentials
 ) => signIn(request, baseURL, credentials, true);
 
+/** A platform operator in a browser of their own, for screens no company can open. */
+async function createOperator() {
+  const connection = await mysql.createConnection(databaseConfig());
+  const suffix = randomUUID().replaceAll("-", "");
+  const email = `operator-${suffix.slice(0, 16)}@e2e.local`;
+  const password = randomBytes(24).toString("base64url");
+  const [{ insertId }] = await connection.execute<mysql.ResultSetHeader>(
+    "INSERT INTO users (openId, tenantId, name, email, passwordHash, loginMethod, role, status) VALUES (?, NULL, 'Ephemeral operator', ?, ?, 'local_jwt', 'super_admin', 'active')",
+    [`e2e:${suffix}`, email, await hashPassword(password)]
+  );
+  return {
+    email,
+    password,
+    tenantSlug: undefined,
+    close: async () => {
+      // Audit evidence may name the operator, so the account is archived, not deleted.
+      await connection.execute(
+        "UPDATE users SET status = 'archived' WHERE id = ?",
+        [insertId]
+      );
+      await connection.end();
+    },
+  };
+}
+
 export const test = base.extend<{
+  operatorPage: import("@playwright/test").Page;
   authenticatedPage: import("@playwright/test").Page;
   identity: EphemeralIdentity;
 }>({
@@ -127,6 +151,18 @@ export const test = base.extend<{
       await use(identity);
     } finally {
       await identity.close();
+    }
+  },
+  operatorPage: async ({ browser, baseURL }, use) => {
+    const operator = await createOperator();
+    const context = await browser.newContext({ baseURL });
+    try {
+      const page = await context.newPage();
+      await signIn(page.request, baseURL!, operator);
+      await use(page);
+    } finally {
+      await context.close();
+      await operator.close();
     }
   },
   authenticatedPage: async ({ page, baseURL, identity }, use) => {

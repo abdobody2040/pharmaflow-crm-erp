@@ -13,6 +13,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import type { CompanyCurrency } from "../../shared/currency";
+import { features, type Feature } from "../../shared/features";
 import { totalsByCurrency } from "./currency";
 import { rowsToXlsxBase64 } from "./xlsx";
 
@@ -54,7 +55,8 @@ export async function buildBiDashboard(
   tenantId: string,
   role: string,
   userId: number,
-  currency: CompanyCurrency
+  currency: CompanyCurrency,
+  open: readonly Feature[] = features
 ): Promise<BiDashboard> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -138,6 +140,12 @@ export async function buildBiDashboard(
         .reduce((sum, [, value]) => sum + Number(value), 0) * 10
     ) / 10;
 
+  const tracking = open.includes("tracking");
+  const analytics = open.includes("analytics");
+  const openAlerts = alerts.filter(
+    (alert: any) => alert.status === "open"
+  ).length;
+
   if (role === "rep")
     return {
       title: "Personal field performance",
@@ -206,27 +214,31 @@ export async function buildBiDashboard(
         { label: "Active accounts", value: tenantAccounts.length },
         { label: "Recorded visits", value: visits.length },
         { label: "Plan achievement", value: coverage, unit: "%" },
-        {
-          label: "Active shifts",
-          value: shifts.filter((shift: any) => shift.status === "active")
-            .length,
-        },
-        { label: "Fleet mileage", value: totalMileage, unit: " km" },
-        {
-          label: "Open alerts",
-          value: alerts.filter((alert: any) => alert.status === "open").length,
-        },
-        ...totalsByCurrency(
-          expenses.filter(
-            expense =>
-              expense.status === "approved" || expense.status === "reimbursed"
-          ),
-          currency
-        ).map(expense => ({
-          label: "Approved expense",
-          value: expense.total,
-          unit: ` ${expense.currency}`,
-        })),
+        ...(tracking
+          ? [
+              {
+                label: "Active shifts",
+                value: shifts.filter((shift: any) => shift.status === "active")
+                  .length,
+              },
+              { label: "Fleet mileage", value: totalMileage, unit: " km" },
+            ]
+          : []),
+        ...(analytics ? [{ label: "Open alerts", value: openAlerts }] : []),
+        ...(open.includes("hr")
+          ? totalsByCurrency(
+              expenses.filter(
+                expense =>
+                  expense.status === "approved" ||
+                  expense.status === "reimbursed"
+              ),
+              currency
+            ).map(expense => ({
+              label: "Approved expense",
+              value: expense.total,
+              unit: ` ${expense.currency}`,
+            }))
+          : []),
       ],
       rows: [
         {
@@ -235,9 +247,10 @@ export async function buildBiDashboard(
           visits: visits.length,
           plannedCalls: plans.length,
           coverage,
-          mileageKm: totalMileage,
-          telemetryPings: pings.length,
-          alerts: alerts.filter((alert: any) => alert.status === "open").length,
+          ...(tracking
+            ? { mileageKm: totalMileage, telemetryPings: pings.length }
+            : {}),
+          ...(analytics ? { alerts: openAlerts } : {}),
         },
       ],
     };
@@ -248,10 +261,7 @@ export async function buildBiDashboard(
     kpis: [
       { label: "Team coverage", value: coverage, unit: "%" },
       { label: "Active reps", value: reps.length },
-      {
-        label: "Open alerts",
-        value: alerts.filter((alert: any) => alert.status === "open").length,
-      },
+      ...(analytics ? [{ label: "Open alerts", value: openAlerts }] : []),
     ],
     rows: reps.map((rep: any) => {
       const repVisits = visits.filter(

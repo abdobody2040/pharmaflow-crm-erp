@@ -1,6 +1,7 @@
 import { PageHeader, badgeTone } from "@/components/Page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -63,6 +64,8 @@ const isBrowserOnline = () =>
 
 export default function RepWorkspace() {
   const { user } = useAuth();
+  const has = useFeatures();
+  const inField = !!user && repRoles.includes(user.role);
   const { tr } = useLanguage();
   const utils = trpc.useUtils();
   const [query, setQuery] = useState("");
@@ -85,20 +88,20 @@ export default function RepWorkspace() {
   const [sampleExpiry, setSampleExpiry] = useState("");
   const [sampleQuantity, setSampleQuantity] = useState("");
   const dailyPlan = trpc.rep.dailyPlan.useQuery(undefined, {
-    enabled: !!user && repRoles.includes(user.role),
+    enabled: inField,
   });
   const hcpLookup = trpc.rep.hcpLookup.useQuery(
     { query },
-    { enabled: !!user && repRoles.includes(user.role) }
+    { enabled: inField }
   );
   const shift = trpc.rep.shift.current.useQuery(undefined, {
-    enabled: !!user && repRoles.includes(user.role),
+    enabled: inField && has("tracking"),
   });
   const inventory = trpc.rep.sampleInventory.useQuery(undefined, {
-    enabled: !!user && repRoles.includes(user.role),
+    enabled: inField && has("samples"),
   });
   const approvedContent = trpc.marketing.content.list.useQuery(undefined, {
-    enabled: !!user && repRoles.includes(user.role),
+    enabled: inField && has("marketing"),
   });
   const consent = trpc.rep.shift.consent.useMutation({
     onSuccess: data => start.mutate({ consentId: data.id }),
@@ -348,7 +351,7 @@ export default function RepWorkspace() {
         title="Today’s route"
         description="Visit work is captured through immutable sync operations. Web keeps a small browser queue; mobile uses its local encrypted SQLite store."
         actions={
-          shift.data ? (
+          !has("tracking") ? undefined : shift.data ? (
             <Button variant="outline" onClick={() => stop.mutate()}>
               <CircleStop className="h-4 w-4" />
               Stop shift
@@ -461,68 +464,70 @@ export default function RepWorkspace() {
             </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-5">
-            <h3 className="text-base font-medium">Sample inventory</h3>
-            <form
-              onSubmit={event => {
-                event.preventDefault();
-                checkout.mutate({
-                  clientMutationId: crypto.randomUUID(),
-                  productName: sampleProduct,
-                  lotNumber: sampleLot,
-                  expiryDate: new Date(`${sampleExpiry}T00:00:00Z`),
-                  quantity: sampleQuantity,
-                });
-              }}
-              className="mt-4 grid gap-2 sm:grid-cols-2"
-            >
-              <Input
-                required
-                value={sampleProduct}
-                onChange={event => setSampleProduct(event.target.value)}
-                placeholder="Product"
-              />
-              <Input
-                required
-                value={sampleLot}
-                onChange={event => setSampleLot(event.target.value)}
-                placeholder="Lot number"
-              />
-              <Input
-                required
-                type="date"
-                value={sampleExpiry}
-                onChange={event => setSampleExpiry(event.target.value)}
-              />
-              <Input
-                required
-                value={sampleQuantity}
-                onChange={event => setSampleQuantity(event.target.value)}
-                placeholder="Quantity"
-              />
-              <Button className="sm:col-span-2" disabled={checkout.isPending}>
-                Check out sample
-              </Button>
-            </form>
-            <div className="mt-5 space-y-3">
-              {inventory.data?.length ? (
-                inventory.data.map(item => (
-                  <div key={item.id} className="rounded-lg bg-muted p-3">
-                    <p className="text-sm font-medium">{item.productName}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Lot {item.lotNumber} · Qty {item.quantity}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  No checked-out sample records.
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        {has("samples") && (
+          <Card>
+            <CardContent className="p-5">
+              <h3 className="text-base font-medium">Sample inventory</h3>
+              <form
+                onSubmit={event => {
+                  event.preventDefault();
+                  checkout.mutate({
+                    clientMutationId: crypto.randomUUID(),
+                    productName: sampleProduct,
+                    lotNumber: sampleLot,
+                    expiryDate: new Date(`${sampleExpiry}T00:00:00Z`),
+                    quantity: sampleQuantity,
+                  });
+                }}
+                className="mt-4 grid gap-2 sm:grid-cols-2"
+              >
+                <Input
+                  required
+                  value={sampleProduct}
+                  onChange={event => setSampleProduct(event.target.value)}
+                  placeholder="Product"
+                />
+                <Input
+                  required
+                  value={sampleLot}
+                  onChange={event => setSampleLot(event.target.value)}
+                  placeholder="Lot number"
+                />
+                <Input
+                  required
+                  type="date"
+                  value={sampleExpiry}
+                  onChange={event => setSampleExpiry(event.target.value)}
+                />
+                <Input
+                  required
+                  value={sampleQuantity}
+                  onChange={event => setSampleQuantity(event.target.value)}
+                  placeholder="Quantity"
+                />
+                <Button className="sm:col-span-2" disabled={checkout.isPending}>
+                  Check out sample
+                </Button>
+              </form>
+              <div className="mt-5 space-y-3">
+                {inventory.data?.length ? (
+                  inventory.data.map(item => (
+                    <div key={item.id} className="rounded-lg bg-muted p-3">
+                      <p className="text-sm font-medium">{item.productName}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Lot {item.lotNumber} · Qty {item.quantity}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No checked-out sample records.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
       <Card>
         <CardContent className="p-5">
@@ -601,55 +606,59 @@ export default function RepWorkspace() {
           </div>
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="p-5">
-          <h3 className="text-base font-medium">
-            Approved content for HCP discussion
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Only currently approved materials can be presented. Each
-            presentation is immutable evidence tied to the selected HCP.
-          </p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {approvedContent.data?.length ? (
-              approvedContent.data.map(item => (
-                <div
-                  key={item.id}
-                  className="rounded-lg border border-border p-4"
-                >
-                  <p className="font-medium">{item.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {item.contentType} · version {item.version}
-                  </p>
-                  <p className="mt-3 line-clamp-3 text-sm text-secondary-foreground">
-                    {item.description ?? item.body}
-                  </p>
-                  <Button
-                    size="sm"
-                    className="mt-4"
-                    disabled={!selectedAccount || recordPresentation.isPending}
-                    onClick={() =>
-                      selectedAccount &&
-                      recordPresentation.mutate({
-                        contentId: item.id,
-                        accountId: selectedAccount.id,
-                        eventType: "presented",
-                        occurredAt: new Date(),
-                      })
-                    }
+      {has("marketing") && (
+        <Card>
+          <CardContent className="p-5">
+            <h3 className="text-base font-medium">
+              Approved content for HCP discussion
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Only currently approved materials can be presented. Each
+              presentation is immutable evidence tied to the selected HCP.
+            </p>
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {approvedContent.data?.length ? (
+                approvedContent.data.map(item => (
+                  <div
+                    key={item.id}
+                    className="rounded-lg border border-border p-4"
                   >
-                    Record shown
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="py-6 text-sm text-muted-foreground">
-                No approved materials are currently available.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+                    <p className="font-medium">{item.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {item.contentType} · version {item.version}
+                    </p>
+                    <p className="mt-3 line-clamp-3 text-sm text-secondary-foreground">
+                      {item.description ?? item.body}
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-4"
+                      disabled={
+                        !selectedAccount || recordPresentation.isPending
+                      }
+                      onClick={() =>
+                        selectedAccount &&
+                        recordPresentation.mutate({
+                          contentId: item.id,
+                          accountId: selectedAccount.id,
+                          eventType: "presented",
+                          occurredAt: new Date(),
+                        })
+                      }
+                    >
+                      Record shown
+                    </Button>
+                  </div>
+                ))
+              ) : (
+                <p className="py-6 text-sm text-muted-foreground">
+                  No approved materials are currently available.
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
       {queue.length > 0 && (
         <button
           onClick={() => void flushQueue()}

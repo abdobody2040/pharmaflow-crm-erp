@@ -17,6 +17,7 @@ import {
   visitLogs,
   visitSampleLinks,
 } from "../drizzle/schema";
+import type { Feature } from "../shared/features";
 import type { TenantScope } from "./security/access";
 import { recordHash, verifyPassword } from "./security/localJwt";
 import { ENV } from "./_core/env";
@@ -105,6 +106,7 @@ export type ProvisionTenantInput = {
   adminName: string;
   adminEmail: string;
   adminPasswordHash: string;
+  features: Feature[];
 };
 
 const defaultPermissions: Record<UserRole, string[]> = {
@@ -132,6 +134,7 @@ export async function provisionTenant(actorId: number, input: ProvisionTenantInp
       billingStatus: "trial",
       status: "active",
       region: input.region,
+      features: input.features,
       createdBy: actorId,
     });
 
@@ -168,7 +171,7 @@ export async function provisionTenant(actorId: number, input: ProvisionTenantInp
       eventType: "tenant.provisioned",
       operation: "provision" as const,
       oldValue: null,
-      newValue: { planTier: input.planTier, initialAdminId: admin.id },
+      newValue: { planTier: input.planTier, features: input.features, initialAdminId: admin.id },
       reason: "Super-admin provisioning",
       previousHash: null,
     };
@@ -212,6 +215,26 @@ export async function changeTenantLifecycle(
     oldValue: { status: before.status, planTier: before.planTier },
     newValue: changes,
     reason: update.reason,
+  });
+}
+
+/** Closing a feature hides it and refuses its requests; the company's records stay stored. */
+export async function setTenantFeatures(actorId: number, tenantId: string, features: Feature[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is unavailable");
+  const before = await getTenantById(tenantId);
+  if (!before) throw new TRPCError({ code: "NOT_FOUND", message: "Tenant not found" });
+  await db.update(tenants).set({ features }).where(eq(tenants.id, tenantId));
+  await appendAuditEvent({
+    tenantId,
+    actorUserId: actorId,
+    entityType: "tenant",
+    entityId: tenantId,
+    eventType: "tenant.features_changed",
+    operation: "status_change",
+    oldValue: { features: before.features },
+    newValue: { features },
+    reason: "Company features changed by the platform operator",
   });
 }
 

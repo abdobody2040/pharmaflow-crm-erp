@@ -38,6 +38,7 @@ import {
 import { useState } from "react";
 import { useLocation } from "wouter";
 import LoginPage from "@/pages/Login";
+import { pageIsOpen } from "@shared/features";
 import { CapsuleMark } from "@/components/Capsules";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -297,6 +298,22 @@ function initials(name: string | null | undefined) {
     .toUpperCase();
 }
 
+function FeatureClosed() {
+  const { tr } = useLanguage();
+  return (
+    <div className="rounded-xl border border-border bg-card p-10 text-center">
+      <h1 className="text-xl font-medium">
+        {tr("This feature is not open for your company.")}
+      </h1>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+        {tr(
+          "Ask your PharmaFlow provider to open it. Records saved earlier are kept."
+        )}
+      </p>
+    </div>
+  );
+}
+
 export default function DashboardLayout({
   children,
 }: {
@@ -318,7 +335,9 @@ export default function DashboardLayout({
     .map(section => ({
       ...section,
       items: section.items.filter(
-        item => !item.roles || item.roles.includes(user.role)
+        item =>
+          (!item.roles || item.roles.includes(user.role)) &&
+          (user.role === "super_admin" || pageIsOpen(item.path, user.features))
       ),
     }))
     .filter(section => section.items.length > 0);
@@ -463,7 +482,12 @@ export default function DashboardLayout({
           </p>
         </header>
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {children}
+          {user.role === "super_admin" ||
+          pageIsOpen(location, user.features) ? (
+            children
+          ) : (
+            <FeatureClosed />
+          )}
         </div>
       </main>
     </div>

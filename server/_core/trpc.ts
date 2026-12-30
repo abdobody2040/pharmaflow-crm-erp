@@ -3,9 +3,10 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import {
+  assertFeatureOpen,
   assertSuperAdmin,
   assertTenantRole,
-  resolveActiveTenantScope,
+  resolveActiveTenant,
 } from "../security/access";
 import type { UserRole } from "../../drizzle/schema";
 
@@ -58,9 +59,10 @@ export const superAdminProcedure = protectedProcedure.use(
 );
 
 export const tenantProcedure = protectedProcedure.use(
-  t.middleware(async ({ ctx, next }) => {
-    await resolveActiveTenantScope(ctx.user!);
-    return next({ ctx: { ...ctx, user: ctx.user! } });
+  t.middleware(async ({ ctx, next, path }) => {
+    const { features } = await resolveActiveTenant(ctx.user!);
+    assertFeatureOpen(path, features);
+    return next({ ctx: { ...ctx, user: ctx.user!, features } });
   })
 );
 

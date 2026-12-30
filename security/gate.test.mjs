@@ -190,7 +190,7 @@ test("02 short and repeated passwords are refused", async () => {
 
 test("05 admin procedures refuse visitors and representatives", async () => {
   const admin = [
-    ["query", "platform.listTenants"], ["query", "directory.list"], ["query", "hr.employees.list"], ["query", "integrations.apiKeys.list"],
+    ["mutation", "platform.setFeatures"], ["query", "platform.listTenants"], ["query", "directory.list"], ["query", "hr.employees.list"], ["query", "integrations.apiKeys.list"],
     ["query", "compliance.audit.list"], ["query", "ai.policy.get"], ["query", "analytics.alerts.list"], ["query", "marketing.segments.list"],
     ["query", "tracking.live"], ["query", "compliance.accessReviews.list"],
   ];
