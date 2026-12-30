@@ -1,8 +1,24 @@
 import SuperJSON from "superjson";
 
-export type TrpcEnvelope<T> = { result?: { data?: { json?: unknown } }; error?: { json?: { message?: string } } };
-export const encodeTrpcInput = (input: unknown) => JSON.stringify({ json: SuperJSON.serialize(input) });
-export function decodeTrpcResult<T>(envelope: TrpcEnvelope<T>): T {
-  if (envelope.error) throw new Error(envelope.error.json?.message ?? "Request failed");
-  return SuperJSON.deserialize(envelope.result?.data?.json as never) as T;
+export type TrpcEnvelope = {
+  result?: { data?: unknown };
+  error?: { json?: { message?: string } };
+};
+
+/** The server reads SuperJSON's `{ json, meta }` directly, without another wrapper around it. */
+export const encodeTrpcInput = (input: unknown) =>
+  JSON.stringify(SuperJSON.serialize(input));
+
+export const decodeTrpcResult = <T>(envelope: TrpcEnvelope): T =>
+  SuperJSON.deserialize(envelope.result?.data as never) as T;
+
+/** `status` is 0 when no answer came back. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }

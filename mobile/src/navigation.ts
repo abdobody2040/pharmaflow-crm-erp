@@ -1,5 +1,6 @@
 import { Linking } from "react-native";
-import type { MobileSession } from "./session";
-import { mapsNavigationUrl } from "./routeLinks";
+import { mapsNavigationUrl, type NavigationStop } from "./routeLinks";
 
-export async function launchNavigation(stop: MobileSession["plannedStops"][number]) { await Linking.openURL(mapsNavigationUrl(stop)); }
+export async function launchNavigation(stop: NavigationStop) {
+  await Linking.openURL(mapsNavigationUrl(stop));
+}

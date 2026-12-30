@@ -46,6 +46,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm vitest run server/eInvoicing.windows.test.ts
 
+  mobile:
+    name: Mobile app types and bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - run: corepack enable
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm expo export --platform android --platform ios --output-dir /tmp/bundles
+
   browser:
     name: Browser tests with MySQL
     runs-on: ubuntu-latest

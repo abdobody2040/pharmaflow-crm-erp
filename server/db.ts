@@ -379,8 +379,8 @@ export async function listVisits(scope: TenantScope) {
 
 export async function createVisit(scope: TenantScope, input: {
   accountName: string; accountId?: string; cyclePlanId?: string; plannedVisitId?: string; objective: string; productsDiscussed: string[]; sampleTransactionIds?: string[]; nextSteps?: string; eSignatureId?: string; occurredAt: Date; supersedesId?: string; reasonForChange?: string;
-}) {
-  const db = await getDb();
+}, options: { id?: string; db?: Pick<NonNullable<typeof _db>, "select" | "insert">; appendAudit?: typeof appendAuditEvent } = {}) {
+  const db = options.db ?? await getDb();
   if (!db) throw new Error("Database is unavailable");
   if (input.supersedesId) {
     const [original] = await db.select({ repUserId: visitLogs.repUserId }).from(visitLogs)
@@ -388,7 +388,7 @@ export async function createVisit(scope: TenantScope, input: {
     if (!original || (scope.role === "rep" && original.repUserId !== scope.userId))
       throw new TRPCError({ code: "NOT_FOUND", message: "The visit to correct was not found." });
   }
-  const id = randomUUID();
+  const id = options.id ?? randomUUID();
   await db.insert(visitLogs).values({
     id, tenantId: scope.tenantId, repUserId: scope.userId, accountId: input.accountId ?? null, cyclePlanId: input.cyclePlanId ?? null, plannedVisitId: input.plannedVisitId ?? null, accountName: input.accountName,
     objective: input.objective, productsDiscussed: input.productsDiscussed, samplesGiven: input.sampleTransactionIds ?? null, nextSteps: input.nextSteps ?? null, eSignatureId: input.eSignatureId ?? null,
@@ -405,7 +405,7 @@ export async function createVisit(scope: TenantScope, input: {
       id: randomUUID(), tenantId: scope.tenantId, visitLogId: id, sampleTransactionId, createdBy: scope.userId,
     })));
   }
-  await appendAuditEvent({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "visit_log", entityId: id,
+  await (options.appendAudit ?? appendAuditEvent)({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "visit_log", entityId: id,
     eventType: "visit.recorded", operation: "create", oldValue: null, newValue: { accountName: input.accountName, occurredAt: input.occurredAt }, reason: "Immutable visit record created" });
   return { id };
 }

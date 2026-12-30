@@ -1,9 +1,11 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, like } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { and, asc, desc, eq, gte, like, lte } from "drizzle-orm";
 import { z } from "zod";
 import {
   accounts,
   plannedVisits,
+  products,
   repLocationConsents,
   repLocationEvents,
   repShifts,
@@ -17,6 +19,16 @@ import { autoMarkAttendance } from "../services/attendance";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const repRoles = ["admin", "manager", "rep"] as const;
+const DAY = 86_400_000;
+/** MySQL stores whole seconds, so a point taken as a shift starts or ends may look just outside it. */
+const CLOCK_TOLERANCE = 2_000;
+type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Connection = Pick<Database, "select" | "insert" | "update">;
+
+const fail = (message: string) =>
+  new TRPCError({ code: "BAD_REQUEST", message });
+const isDuplicate = (error: any) =>
+  (error?.cause ?? error)?.code === "ER_DUP_ENTRY";
 export const cadenceFor = (nearPlannedStop: boolean) =>
   nearPlannedStop ? 15 : 60;
 
@@ -45,9 +57,10 @@ async function recordSync(
   scope: ReturnType<typeof resolveTenantScope>,
   clientMutationId: string,
   operationType: "visit" | "sample" | "location",
-  operationPayload: unknown
+  operationPayload: unknown,
+  connection?: Connection
 ) {
-  const db = await getDb();
+  const db = connection ?? (await getDb());
   if (!db) throw new Error("Database unavailable");
   await db.insert(repSyncOperations).values({
     id: randomUUID(),
@@ -63,10 +76,9 @@ async function recordSync(
 
 async function ownPlannedVisit(
   scope: ReturnType<typeof resolveTenantScope>,
-  id: string
+  id: string,
+  db: Connection
 ) {
-  const db = await getDb();
-  if (!db) throw new Error("Database unavailable");
   const [plan] = await db
     .select({ id: plannedVisits.id, cyclePlanId: plannedVisits.cyclePlanId })
     .from(plannedVisits)
@@ -83,10 +95,9 @@ async function ownPlannedVisit(
 
 async function completePlannedVisit(
   scope: ReturnType<typeof resolveTenantScope>,
-  id: string
+  id: string,
+  db: Connection
 ) {
-  const db = await getDb();
-  if (!db) throw new Error("Database unavailable");
   await db
     .update(plannedVisits)
     .set({ status: "completed" })
@@ -95,7 +106,86 @@ async function completePlannedVisit(
     );
 }
 
+/** Records and customers are never deleted, so an unknown id is another company's or a mistake. */
+async function ownAccountId(
+  scope: ReturnType<typeof resolveTenantScope>,
+  id: string,
+  db: Connection
+) {
+  const [account] = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.tenantId, scope.tenantId), eq(accounts.id, id)))
+    .limit(1);
+  return account?.id;
+}
+
 export const repRouter = router({
+  /** What the mobile app keeps on the phone, so visits can be recorded without a connection. */
+  offlineCopy: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
+    const scope = resolveTenantScope(ctx.user!);
+    const db = await getDb();
+    if (!db) return { plan: [], accounts: [], products: [] };
+    const now = Date.now();
+    const [plan, customers, productNames] = await Promise.all([
+      db
+        .select({
+          plannedVisitId: plannedVisits.id,
+          accountId: accounts.id,
+          accountName: accounts.name,
+          plannedStartAt: plannedVisits.plannedStartAt,
+          priority: plannedVisits.priority,
+          objective: plannedVisits.objective,
+        })
+        .from(plannedVisits)
+        .innerJoin(accounts, eq(plannedVisits.accountId, accounts.id))
+        .where(
+          and(
+            eq(plannedVisits.tenantId, scope.tenantId),
+            eq(plannedVisits.repUserId, scope.userId),
+            eq(plannedVisits.status, "planned"),
+            gte(plannedVisits.plannedStartAt, new Date(now - 30 * DAY)),
+            lte(plannedVisits.plannedStartAt, new Date(now + 14 * DAY))
+          )
+        )
+        .orderBy(asc(plannedVisits.plannedStartAt))
+        .limit(500),
+      db
+        .select({
+          id: accounts.id,
+          name: accounts.name,
+          accountType: accounts.accountType,
+          specialty: accounts.specialty,
+        })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.tenantId, scope.tenantId),
+            eq(accounts.status, "active")
+          )
+        )
+        .orderBy(asc(accounts.name))
+        .limit(5000),
+      ctx.features.includes("sales")
+        ? db
+            .select({ name: products.name })
+            .from(products)
+            .where(
+              and(
+                eq(products.tenantId, scope.tenantId),
+                eq(products.status, "active")
+              )
+            )
+            .orderBy(asc(products.name))
+            .limit(500)
+        : [],
+    ]);
+    return {
+      plan,
+      accounts: customers,
+      products: productNames.map(product => product.name),
+    };
+  }),
   dailyPlan: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
     const scope = resolveTenantScope(ctx.user!);
     const db = await getDb();
@@ -249,44 +339,55 @@ export const repRouter = router({
         });
         return { id, alreadyActive: false };
       }),
-    stop: tenantRoleProcedure(repRoles).mutation(async ({ ctx }) => {
-      const scope = resolveTenantScope(ctx.user!);
-      const db = await getDb();
-      if (!db) throw new Error("Database unavailable");
-      const [shift] = await db
-        .select()
-        .from(repShifts)
-        .where(
-          and(
-            eq(repShifts.tenantId, scope.tenantId),
-            eq(repShifts.repUserId, scope.userId),
-            eq(repShifts.status, "active")
+    /** The app may send the stop later, so it says when tracking really ended. */
+    stop: tenantRoleProcedure(repRoles)
+      .input(
+        z.object({ shiftId: z.string().uuid(), endedAt: z.date() }).optional()
+      )
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const [shift] = await db
+          .select()
+          .from(repShifts)
+          .where(
+            and(
+              eq(repShifts.tenantId, scope.tenantId),
+              eq(repShifts.repUserId, scope.userId),
+              eq(repShifts.status, "active"),
+              input && eq(repShifts.id, input.shiftId)
+            )
           )
-        )
-        .limit(1);
-      if (!shift) return { stopped: false };
-      await db
-        .update(repShifts)
-        .set({ status: "ended", endedAt: new Date() })
-        .where(
-          and(
-            eq(repShifts.id, shift.id),
-            eq(repShifts.tenantId, scope.tenantId)
-          )
-        );
-      await appendAuditEvent({
-        tenantId: scope.tenantId,
-        actorUserId: scope.userId,
-        entityType: "rep_shift",
-        entityId: shift.id,
-        eventType: "rep.shift_stopped",
-        operation: "status_change",
-        oldValue: { status: "active" },
-        newValue: { status: "ended" },
-        reason: "Rep explicitly stopped location tracking",
-      });
-      return { stopped: true };
-    }),
+          .limit(1);
+        if (!shift) return { stopped: false };
+        const now = new Date();
+        const endedAt =
+          input && input.endedAt >= shift.startedAt && input.endedAt < now
+            ? input.endedAt
+            : now;
+        await db
+          .update(repShifts)
+          .set({ status: "ended", endedAt })
+          .where(
+            and(
+              eq(repShifts.id, shift.id),
+              eq(repShifts.tenantId, scope.tenantId)
+            )
+          );
+        await appendAuditEvent({
+          tenantId: scope.tenantId,
+          actorUserId: scope.userId,
+          entityType: "rep_shift",
+          entityId: shift.id,
+          eventType: "rep.shift_stopped",
+          operation: "status_change",
+          oldValue: { status: "active" },
+          newValue: { status: "ended" },
+          reason: "Rep explicitly stopped location tracking",
+        });
+        return { stopped: true };
+      }),
   }),
   location: tenantRoleProcedure(repRoles)
     .input(
@@ -313,13 +414,21 @@ export const repRouter = router({
           and(
             eq(repShifts.id, input.shiftId),
             eq(repShifts.tenantId, scope.tenantId),
-            eq(repShifts.repUserId, scope.userId),
-            eq(repShifts.status, "active")
+            eq(repShifts.repUserId, scope.userId)
           )
         )
         .limit(1);
-      if (!shift || shift.tenantId !== scope.tenantId)
-        throw new Error(
+      // A point taken without a connection may arrive after the shift ended.
+      const duringShift =
+        shift?.tenantId === scope.tenantId &&
+        (shift.status === "active" ||
+          (shift.endedAt !== null &&
+            input.capturedAt.getTime() >=
+              shift.startedAt.getTime() - CLOCK_TOLERANCE &&
+            input.capturedAt.getTime() <=
+              shift.endedAt.getTime() + CLOCK_TOLERANCE));
+      if (!duringShift)
+        throw fail(
           "Location capture is permitted only during the active shift"
         );
       const cadenceSeconds = cadenceFor(input.nearPlannedStop);
@@ -390,7 +499,10 @@ export const repRouter = router({
         accountId: z.string().uuid().optional(),
         plannedVisitId: z.string().uuid().optional(),
         objective: z.string().trim().min(2).max(5000),
-        productsDiscussed: z.array(z.string().trim().min(1).max(120)).min(1).max(40),
+        productsDiscussed: z
+          .array(z.string().trim().min(1).max(120))
+          .min(1)
+          .max(40),
         sampleTransactionIds: z.array(z.string().uuid()).max(100).optional(),
         nextSteps: z.string().trim().max(5000).optional(),
         occurredAt: z.date(),
@@ -400,20 +512,52 @@ export const repRouter = router({
       const scope = resolveTenantScope(ctx.user!);
       const prior = await appliedSync(scope, input.clientMutationId);
       if (prior) return { applied: false, idempotent: true };
-      const plan = input.plannedVisitId
-        ? await ownPlannedVisit(scope, input.plannedVisitId)
-        : undefined;
-      // An unknown plan must not block a visit that already happened offline.
-      const visit = await createVisit(scope, {
-        ...input,
-        plannedVisitId: plan?.id,
-        cyclePlanId: plan?.cyclePlanId,
-      });
-      if (plan) await completePlannedVisit(scope, plan.id);
-      await recordSync(scope, input.clientMutationId, "visit", {
-        visitId: visit.id,
-      });
-      return { applied: true, idempotent: false, ...visit };
+      const db = await getDb();
+      if (!db) throw new Error("Database unavailable");
+      const visitId = randomUUID();
+      const audits: Parameters<typeof appendAuditEvent>[0][] = [];
+      try {
+        await db.transaction(async tx => {
+          // First, so a repeated send waits here and is refused instead of saving the visit twice.
+          await recordSync(
+            scope,
+            input.clientMutationId,
+            "visit",
+            { visitId },
+            tx
+          );
+          // An unknown plan or customer must not block a visit that already happened offline.
+          const plan = input.plannedVisitId
+            ? await ownPlannedVisit(scope, input.plannedVisitId, tx)
+            : undefined;
+          const accountId = input.accountId
+            ? await ownAccountId(scope, input.accountId, tx)
+            : undefined;
+          await createVisit(
+            scope,
+            {
+              ...input,
+              accountId,
+              plannedVisitId: plan?.id,
+              cyclePlanId: plan?.cyclePlanId,
+            },
+            {
+              id: visitId,
+              db: tx,
+              // Written below: it uses its own connection.
+              appendAudit: async event => {
+                audits.push(event);
+              },
+            }
+          );
+          if (plan) await completePlannedVisit(scope, plan.id, tx);
+        });
+      } catch (error) {
+        if (isDuplicate(error)) return { applied: false, idempotent: true };
+        throw error;
+      }
+      for (const event of audits) await appendAuditEvent(event);
+      return { applied: true, idempotent: false, id: visitId };
     }),
   sampleCheckout: tenantRoleProcedure(repRoles)
     .input(
@@ -422,7 +566,10 @@ export const repRouter = router({
         productName: z.string().min(1).max(255),
         lotNumber: z.string().min(1).max(128),
         expiryDate: z.date(),
-        quantity: z.string().regex(/^\d{1,9}(\.\d{1,3})?$/).refine(value => Number(value) > 0),
+        quantity: z
+          .string()
+          .regex(/^\d{1,9}(\.\d{1,3})?$/)
+          .refine(value => Number(value) > 0),
       })
     )
     .mutation(async ({ ctx, input }) => {
