@@ -145,6 +145,11 @@ export const test = base.extend<{
   authenticatedPage: import("@playwright/test").Page;
   identity: EphemeralIdentity;
 }>({
+  // The server limits requests per visitor, so each test arrives from its own address.
+  extraHTTPHeaders: async ({}, use) => {
+    const [a, b] = randomBytes(2);
+    await use({ "x-forwarded-for": `198.18.${a}.${b}` });
+  },
   identity: async ({}, use) => {
     const identity = await createEphemeralIdentity();
     try {

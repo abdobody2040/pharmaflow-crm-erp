@@ -1,3 +1,4 @@
+import type { SampleBag } from "../../shared/samples";
 import type { Account, Shift, Stop } from "./session";
 import type { QueuedItem } from "./queue";
 import {
@@ -110,6 +111,8 @@ export type OfflineCopy = {
   plan: PlannedVisit[];
   accounts: Customer[];
   products: string[];
+  /** Null when the company has no samples; missing in a copy saved by an older app. */
+  samples?: SampleBag | null;
 };
 
 /** Null when the session is no longer valid. */
@@ -145,6 +148,10 @@ export function sendQueued(account: Account, item: QueuedItem) {
         ...payload,
         clientMutationId: item.id,
         occurredAt: new Date(payload.occurredAt),
+        receipt: payload.receipt && {
+          ...payload.receipt,
+          signedAt: new Date(payload.receipt.signedAt),
+        },
       });
     case "location":
       return mutation(account, "rep.location", {

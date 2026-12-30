@@ -129,6 +129,19 @@ export default function VisitRecordsPage() {
                       <span className="block text-xs text-muted-foreground">
                         {visit.objective}
                       </span>
+                      {!!visit.samples.length && (
+                        <span className="mt-1 block text-xs">
+                          {tr("Samples")}:{" "}
+                          {visit.samples
+                            .map(row => `${row.productName} × ${row.quantity}`)
+                            .join(" · ")}
+                          <span className="block text-muted-foreground">
+                            {visit.samplesSignedBy
+                              ? `${tr("Received by")} ${visit.samplesSignedBy}`
+                              : tr("Samples not signed for")}
+                          </span>
+                        </span>
+                      )}
                     </Name>
                   </td>
                   <td className="px-4 py-3">

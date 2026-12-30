@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { accessReviewReports, anomalyAlerts, auditEvents, regulatedRecordRevisions, roles, sampleTransactions, users, workflowChangeControls } from "../../drizzle/schema";
-import { appendAuditEvent, createSampleTransaction, createSignature, createVisit, getDb, listSampleTransactions, listSignatures, listVisits } from "../db";
+import { appendAuditEvent, createSignature, createVisit, getDb, listSampleTransactions, listSignatures, listVisits } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
@@ -13,11 +13,10 @@ const complianceAdmins = ["admin", "exec"] as const;
 export const complianceRouter = router({
   visits: router({
     list: tenantRoleProcedure(readableRoles).query(({ ctx }) => listVisits(resolveTenantScope(ctx.user!))),
-    create: tenantRoleProcedure(operationalRoles).input(z.object({ accountName: z.string().trim().min(2).max(255), accountId: z.string().uuid().optional(), cyclePlanId: z.string().uuid().optional(), plannedVisitId: z.string().uuid().optional(), objective: z.string().trim().min(2).max(5000), productsDiscussed: z.array(z.string().trim().min(1).max(120)).min(1).max(40), sampleTransactionIds: z.array(z.string().uuid()).max(100).optional(), nextSteps: z.string().trim().max(5000).optional(), eSignatureId: z.string().uuid().optional(), occurredAt: z.date(), supersedesId: z.string().uuid().optional(), reasonForChange: z.string().trim().min(10).max(500).optional() }).superRefine((value, issue) => { if (value.supersedesId && !value.reasonForChange) issue.addIssue({ code: "custom", message: "A reason for change is required when superseding a regulated visit" }); })).mutation(({ ctx, input }) => createVisit(resolveTenantScope(ctx.user!), input)),
+    create: tenantRoleProcedure(operationalRoles).input(z.object({ accountName: z.string().trim().min(2).max(255), accountId: z.string().uuid().optional(), cyclePlanId: z.string().uuid().optional(), plannedVisitId: z.string().uuid().optional(), objective: z.string().trim().min(2).max(5000), productsDiscussed: z.array(z.string().trim().min(1).max(120)).min(1).max(40), nextSteps: z.string().trim().max(5000).optional(), eSignatureId: z.string().uuid().optional(), occurredAt: z.date(), supersedesId: z.string().uuid().optional(), reasonForChange: z.string().trim().min(10).max(500).optional() }).superRefine((value, issue) => { if (value.supersedesId && !value.reasonForChange) issue.addIssue({ code: "custom", message: "A reason for change is required when superseding a regulated visit" }); })).mutation(({ ctx, input }) => createVisit(resolveTenantScope(ctx.user!), input)),
   }),
   samples: router({
     list: tenantRoleProcedure(readableRoles).query(({ ctx }) => listSampleTransactions(resolveTenantScope(ctx.user!))),
-    create: tenantRoleProcedure(operationalRoles).input(z.object({ transactionType: z.enum(["allocation", "handoff", "return", "adjustment"]), productName: z.string().trim().min(2).max(255), lotNumber: z.string().trim().min(1).max(128), expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), quantity: z.string().regex(/^\d+(\.\d{1,3})?$/).max(16), toUserId: z.number().int().positive().optional(), visitLogId: z.string().uuid().optional(), occurredAt: z.date(), compensatesId: z.string().uuid().optional(), reasonForChange: z.string().trim().min(10).max(500).optional() }).superRefine((value, issue) => { if (value.compensatesId && !value.reasonForChange) issue.addIssue({ code: "custom", message: "A reason for change is required when compensating a regulated sample transaction" }); })).mutation(({ ctx, input }) => createSampleTransaction(resolveTenantScope(ctx.user!), input)),
   }),
   signatures: router({
     list: tenantRoleProcedure(readableRoles).query(({ ctx }) => listSignatures(resolveTenantScope(ctx.user!))),

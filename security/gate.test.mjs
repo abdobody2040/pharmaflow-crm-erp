@@ -264,11 +264,17 @@ test("05 tax details, client secrets and signing keys stay inside one company", 
   await must(m("eInvoicing.documents.withdraw", { id: waiting.id }, A.manager));
 });
 
-test("06 negative sample quantities are refused", async () => {
-  const checkout = quantity => m("rep.sampleCheckout", {
-    clientMutationId: randomUUID(), productName: "Sample", lotNumber: "S1", expiryDate: new Date("2030-01-01"), quantity,
+test("06 a representative cannot invent samples or raise their own stock of them", async () => {
+  const hand = quantity => m("rep.syncVisit", {
+    clientMutationId: randomUUID(), accountName: "Clinic", objective: "visit", productsDiscussed: ["Drug"], occurredAt: new Date(),
+    accountId: A.account, samples: [{ productName: "Sample", lotNumber: "S1", expiryDate: "2030-01-01", quantity }],
   }, A.rep);
-  assert.equal((await checkout("-500")).status, 400, "negative quantity was accepted");
+  assert.equal((await hand(-500)).status, 400, "a negative quantity was accepted");
+  assert.equal((await hand(5)).status, 400, "samples the representative does not hold were accepted");
+  const allocate = { requestId: randomUUID(), repUserId: 1, siteId: randomUUID(), productName: "Sample", quantity: 5 };
+  assert.equal((await m("samples.allocate", allocate, A.rep)).status, 403);
+  assert.equal((await m("samples.setLimit", { productName: "", maxQuantity: 9999, periodDays: 30 }, A.rep)).status, 403);
+  assert.equal((await m("samples.setSignatureRequired", { required: false }, A.manager)).status, 403);
 });
 test("06 oversized text is refused by validation", async () => {
   const result = await m("rep.syncVisit", {

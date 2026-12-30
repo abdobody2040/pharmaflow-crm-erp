@@ -10,12 +10,18 @@ import {
   repLocationEvents,
   repShifts,
   repSyncOperations,
-  sampleTransactions,
 } from "../../drizzle/schema";
 import { appendAuditEvent, createVisit, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { evaluateLocationGeofences } from "../services/geofence";
 import { autoMarkAttendance } from "../services/attendance";
+import { inCompanyLock, type Transaction } from "../services/companyLock";
+import {
+  receiptInput,
+  recordVisitSamples,
+  sampleBag,
+  samplesInput,
+} from "../services/samples";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const repRoles = ["admin", "manager", "rep"] as const;
@@ -56,7 +62,7 @@ async function appliedSync(
 async function recordSync(
   scope: ReturnType<typeof resolveTenantScope>,
   clientMutationId: string,
-  operationType: "visit" | "sample" | "location",
+  operationType: "visit" | "location",
   operationPayload: unknown,
   connection?: Connection
 ) {
@@ -125,9 +131,9 @@ export const repRouter = router({
   offlineCopy: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
     const scope = resolveTenantScope(ctx.user!);
     const db = await getDb();
-    if (!db) return { plan: [], accounts: [], products: [] };
+    if (!db) return { plan: [], accounts: [], products: [], samples: null };
     const now = Date.now();
-    const [plan, customers, productNames] = await Promise.all([
+    const [plan, customers, productNames, samples] = await Promise.all([
       db
         .select({
           plannedVisitId: plannedVisits.id,
@@ -179,11 +185,13 @@ export const repRouter = router({
             .orderBy(asc(products.name))
             .limit(500)
         : [],
+      ctx.features.includes("samples") ? sampleBag(scope) : null,
     ]);
     return {
       plan,
       accounts: customers,
       products: productNames.map(product => product.name),
+      samples,
     };
   }),
   dailyPlan: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
@@ -503,7 +511,9 @@ export const repRouter = router({
           .array(z.string().trim().min(1).max(120))
           .min(1)
           .max(40),
-        sampleTransactionIds: z.array(z.string().uuid()).max(100).optional(),
+        /** What the doctor received in this visit, and the signature for it. */
+        samples: samplesInput.optional(),
+        receipt: receiptInput.optional(),
         nextSteps: z.string().trim().max(5000).optional(),
         occurredAt: z.date(),
       })
@@ -514,10 +524,13 @@ export const repRouter = router({
       if (prior) return { applied: false, idempotent: true };
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
+      const { samples, receipt, ...visit } = input;
+      if (samples && !ctx.features.includes("samples"))
+        throw fail("Samples are not open for your company");
       const visitId = randomUUID();
       const audits: Parameters<typeof appendAuditEvent>[0][] = [];
       try {
-        await db.transaction(async tx => {
+        const save = async (tx: Transaction) => {
           // First, so a repeated send waits here and is refused instead of saving the visit twice.
           await recordSync(
             scope,
@@ -536,7 +549,7 @@ export const repRouter = router({
           await createVisit(
             scope,
             {
-              ...input,
+              ...visit,
               accountId,
               plannedVisitId: plan?.id,
               cyclePlanId: plan?.cyclePlanId,
@@ -550,8 +563,21 @@ export const repRouter = router({
               },
             }
           );
+          if (samples)
+            audits.push(
+              await recordVisitSamples(tx, scope, {
+                visitId,
+                accountId,
+                occurredAt: input.occurredAt,
+                samples,
+                receipt,
+              })
+            );
           if (plan) await completePlannedVisit(scope, plan.id, tx);
-        });
+        };
+        // Two visits must not hand over the same samples.
+        if (samples) await inCompanyLock(scope.tenantId, save);
+        else await db.transaction(save);
       } catch (error) {
         if (isDuplicate(error)) return { applied: false, idempotent: true };
         throw error;
@@ -559,73 +585,4 @@ export const repRouter = router({
       for (const event of audits) await appendAuditEvent(event);
       return { applied: true, idempotent: false, id: visitId };
     }),
-  sampleCheckout: tenantRoleProcedure(repRoles)
-    .input(
-      z.object({
-        clientMutationId: z.string().uuid(),
-        productName: z.string().min(1).max(255),
-        lotNumber: z.string().min(1).max(128),
-        expiryDate: z.date(),
-        quantity: z
-          .string()
-          .regex(/^\d{1,9}(\.\d{1,3})?$/)
-          .refine(value => Number(value) > 0),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const scope = resolveTenantScope(ctx.user!);
-      const prior = await appliedSync(scope, input.clientMutationId);
-      if (prior) return { applied: false, idempotent: true };
-      const db = await getDb();
-      if (!db) throw new Error("Database unavailable");
-      const id = randomUUID();
-      await db.insert(sampleTransactions).values({
-        id,
-        tenantId: scope.tenantId,
-        transactionType: "allocation",
-        productName: input.productName,
-        lotNumber: input.lotNumber,
-        expiryDate: input.expiryDate,
-        quantity: input.quantity,
-        toUserId: scope.userId,
-        occurredAt: new Date(),
-        status: "recorded",
-        createdBy: scope.userId,
-      });
-      await recordSync(scope, input.clientMutationId, "sample", {
-        sampleTransactionId: id,
-      });
-      await appendAuditEvent({
-        tenantId: scope.tenantId,
-        actorUserId: scope.userId,
-        entityType: "sample_transaction",
-        entityId: id,
-        eventType: "rep.sample_checked_out",
-        operation: "create",
-        oldValue: null,
-        newValue: {
-          productName: input.productName,
-          lotNumber: input.lotNumber,
-          quantity: input.quantity,
-        },
-        reason: "Rep sample inventory check-out",
-      });
-      return { applied: true, idempotent: false, id };
-    }),
-  sampleInventory: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
-    const scope = resolveTenantScope(ctx.user!);
-    const db = await getDb();
-    if (!db) return [];
-    return db
-      .select()
-      .from(sampleTransactions)
-      .where(
-        and(
-          eq(sampleTransactions.tenantId, scope.tenantId),
-          eq(sampleTransactions.toUserId, scope.userId)
-        )
-      )
-      .orderBy(desc(sampleTransactions.occurredAt))
-      .limit(200);
-  }),
 });

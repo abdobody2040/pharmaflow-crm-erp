@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardLayout from "@/components/DashboardLayout";
 import NotFound from "@/pages/NotFound";
 import ComplianceRegistry from "@/pages/ComplianceRegistry";
+import SamplesPage from "@/pages/Samples";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import CompanyCurrencyCard from "@/components/CompanyCurrencyCard";
 import EmailVerificationCard from "@/components/EmailVerificationCard";
@@ -242,12 +243,12 @@ function Router() {
       </Route>
       <Route path="/samples">
         <Framed>
-          <ComplianceRegistry kind="samples" />
+          <SamplesPage />
         </Framed>
       </Route>
       <Route path="/signatures">
         <Framed>
-          <ComplianceRegistry kind="signatures" />
+          <ComplianceRegistry />
         </Framed>
       </Route>
       <Route component={NotFound} />
