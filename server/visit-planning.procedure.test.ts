@@ -5,7 +5,7 @@ const insertValues = vi.fn(async () => undefined);
 const updateSet = vi.fn(() => ({ where: vi.fn(async () => undefined) }));
 const createVisit = vi.fn(async () => ({ id: "visit-a" }));
 const getTenantUserById = vi.fn();
-const db = {
+const db: Record<string, unknown> = {
   select: vi.fn(() => ({
     from: vi.fn(() => ({
       where: vi.fn(() => ({
@@ -15,6 +15,7 @@ const db = {
   })),
   insert: vi.fn(() => ({ values: insertValues })),
   update: vi.fn(() => ({ set: updateSet })),
+  transaction: vi.fn(async (work: (tx: unknown) => unknown) => work(db)),
 };
 vi.mock("./db", () => ({
   getDb: async () => db,
@@ -74,7 +75,8 @@ describe("visit planning", () => {
     await (await caller("rep")).rep.syncVisit(synced);
     expect(createVisit).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ plannedVisitId: id, cyclePlanId: "cycle-a" })
+      expect.objectContaining({ plannedVisitId: id, cyclePlanId: "cycle-a" }),
+      expect.anything()
     );
     expect(updateSet).toHaveBeenCalledWith({ status: "completed" });
   });
@@ -84,8 +86,32 @@ describe("visit planning", () => {
     await (await caller("rep")).rep.syncVisit(synced);
     expect(createVisit).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ plannedVisitId: undefined })
+      expect.objectContaining({ plannedVisitId: undefined }),
+      expect.anything()
     );
     expect(updateSet).not.toHaveBeenCalled();
+  });
+
+  it("does not save a visit twice when two sends of it race", async () => {
+    insertValues.mockRejectedValueOnce(
+      Object.assign(new Error("insert failed"), {
+        cause: { code: "ER_DUP_ENTRY" },
+      })
+    );
+    await expect((await caller("rep")).rep.syncVisit(synced)).resolves.toEqual({
+      applied: false,
+      idempotent: true,
+    });
+    expect(createVisit).not.toHaveBeenCalled();
+  });
+
+  it("does not link a visit to a customer the company does not have", async () => {
+    queryResults = [[], [], []];
+    await (await caller("rep")).rep.syncVisit({ ...synced, accountId: id });
+    expect(createVisit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ accountId: undefined, accountName: "Dr. A" }),
+      expect.anything()
+    );
   });
 });

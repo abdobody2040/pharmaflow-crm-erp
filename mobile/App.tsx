@@ -1,15 +1,386 @@
-import { useEffect, useState } from "react";
-import { Alert, Button, SafeAreaView, ScrollView, Text, TextInput, View } from "react-native";
-import { initializeOfflineCache, queuedMutations } from "./src/offline";
-import { requestShiftLocationConsent, startShiftLocation, stopShiftLocation } from "./src/location";
-import { readMobileSession } from "./src/session";
-import { beginShiftSession, getApprovedContent, getMobileNextBestActions, mobileSignIn, recordMobileContentUsage, structureMobileCallNote, type MobileApprovedContent, type MobileCallAssistDraft, type MobileNextBestAction } from "./src/api";
-import { launchNavigation } from "./src/navigation";
+import { randomUUID } from "expo-crypto";
+import { addNetworkStateListener } from "expo-network";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  AppState,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { fetchOfflineCopy, openFeatures } from "./src/api";
+import {
+  LanguageContext,
+  readLanguage,
+  saveLanguage,
+  translator,
+  type Language,
+} from "./src/i18n";
+import { beginShift, endShift } from "./src/location";
+import {
+  clearOfflineCopies,
+  enqueue,
+  readOfflineCopy,
+  retry,
+  savedVisits,
+  writeOfflineCopy,
+  type SavedVisit,
+} from "./src/offline";
+import type { SyncResult } from "./src/queue";
+import { ChooseCustomer } from "./src/screens/ChooseCustomer";
+import { Home } from "./src/screens/Home";
+import {
+  RecordVisit,
+  startForm,
+  type VisitTarget,
+} from "./src/screens/RecordVisit";
+import { SignIn } from "./src/screens/SignIn";
+import {
+  clearAccount,
+  ownerOf,
+  readAccount,
+  readShift,
+  writeAccount,
+  type Account,
+  type Shift,
+} from "./src/session";
+import { sync } from "./src/sync";
+import { ApiError } from "./src/transport";
+import { Button, colors, Notice, Text } from "./src/ui";
+import type { VisitForm, VisitPayload } from "./src/visit";
+
+const RETRY_EVERY = 60_000;
+const SIGN_OUT_WAIT = 5_000;
+const fieldRoles = ["admin", "manager", "rep"];
+
+type Screen =
+  | { name: "home" }
+  | { name: "sign-in" }
+  | { name: "choose" }
+  | {
+      name: "visit";
+      /** Set when a refused visit is being corrected. */
+      id?: string;
+      target: VisitTarget;
+      form: VisitForm;
+      changed: boolean;
+    };
 
 export default function App() {
-  const [tracking, setTracking] = useState(false); const [queueCount, setQueueCount] = useState(0); const [disclosureAccepted, setDisclosureAccepted] = useState(false); const [apiBaseUrl, setApiBaseUrl] = useState(process.env.EXPO_PUBLIC_PHARMAFLOW_API_URL ?? ""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [tenantSlug, setTenantSlug] = useState(""); const [accessToken, setAccessToken] = useState(""); const [features, setFeatures] = useState<string[]>([]); const [nextStop, setNextStop] = useState<{ latitude: number; longitude: number; accountName: string; accountId?: string; plannedVisitId?: string; sequence: number } | null>(null); const [content, setContent] = useState<MobileApprovedContent[]>([]); const [priorities, setPriorities] = useState<MobileNextBestAction[]>([]); const [aiNote, setAiNote] = useState(""); const [aiDraft, setAiDraft] = useState<MobileCallAssistDraft | null>(null);
-  useEffect(() => { initializeOfflineCache(); setQueueCount(queuedMutations().length); }, []); useEffect(() => { if (accessToken && apiBaseUrl) { if (features.includes("marketing")) getApprovedContent(apiBaseUrl, accessToken).then(setContent).catch(error => Alert.alert("Approved content unavailable", error instanceof Error ? error.message : "Try again")); if (features.includes("ai")) getMobileNextBestActions(apiBaseUrl, accessToken).then(setPriorities).catch(() => setPriorities([])); } }, [accessToken, apiBaseUrl, features]);
-  const signIn = async () => { try { const result = await mobileSignIn(apiBaseUrl, email, password, tenantSlug); setFeatures(result.user.features); setAccessToken(result.token); Alert.alert("Signed in", "Review the active-shift location disclosure to continue."); } catch (error) { Alert.alert("Sign-in failed", error instanceof Error ? error.message : "Unable to sign in"); } };
-  const start = async () => { if (!disclosureAccepted) return; try { const session = accessToken ? await beginShiftSession(apiBaseUrl, accessToken, features.includes("routes")) : await readMobileSession(); if (!session) return Alert.alert("Sign-in required", "Sign in through your PharmaFlow tenant before starting a tracked shift."); const allowed = await requestShiftLocationConsent(); if (!allowed) return Alert.alert("Location permission needed", "Location can only be captured after you explicitly grant shift-only permission."); await startShiftLocation(session); setNextStop(session.plannedStops[0] ?? null); setTracking(true); } catch (error) { Alert.alert("Unable to start shift", error instanceof Error ? error.message : "Try again"); } };
-  return <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f7f8" }}><ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}><View style={{ backgroundColor: "#10203d", borderRadius: 22, padding: 20 }}><Text style={{ color: "#62e0ba", fontWeight: "700", fontSize: 12 }}>PHARMAFLOW REP</Text><Text style={{ color: "#fff", fontWeight: "700", fontSize: 28, marginTop: 8 }}>Today’s field route</Text><Text style={{ color: "#c8d2e2", marginTop: 8 }}>Location is never captured outside an explicitly started shift.</Text><View style={{ marginTop: 16 }}>{tracking ? <Button title="Stop shift and tracking" color="#d26a61" onPress={async () => { await stopShiftLocation(); setTracking(false); }} /> : <Button title="Review consent and start shift" color="#36a887" onPress={() => setDisclosureAccepted(true)} />}</View></View>{!accessToken && <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16, gap: 8 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>Tenant sign-in</Text><TextInput value={apiBaseUrl} onChangeText={setApiBaseUrl} placeholder="https://your-pharmaflow-host" autoCapitalize="none" style={{ borderWidth: 1, borderColor: "#d8e0e6", borderRadius: 8, padding: 10 }}/><TextInput value={tenantSlug} onChangeText={setTenantSlug} placeholder="Tenant slug (if required)" autoCapitalize="none" style={{ borderWidth: 1, borderColor: "#d8e0e6", borderRadius: 8, padding: 10 }}/><TextInput value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" style={{ borderWidth: 1, borderColor: "#d8e0e6", borderRadius: 8, padding: 10 }}/><TextInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry style={{ borderWidth: 1, borderColor: "#d8e0e6", borderRadius: 8, padding: 10 }}/><Button title="Sign in" color="#36a887" onPress={signIn}/></View>}{disclosureAccepted && !tracking && <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>Location disclosure</Text><Text style={{ color: "#667085", marginTop: 8 }}>While your shift is active, PharmaFlow records coordinates to support planned HCP visits: every 60 seconds, or every 15 seconds within 200 metres of a planned stop. Tracking ends immediately when you stop the shift. The configured retention period is 90 days.</Text><View style={{ marginTop: 14 }}><Button title="I agree — grant permission and start" color="#36a887" onPress={start}/></View></View>}{nextStop && <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>Next optimized stop</Text><Text style={{ color: "#667085", marginTop: 6 }}>#{nextStop.sequence} · {nextStop.accountName}</Text><View style={{ marginTop: 14 }}><Button title="Open turn-by-turn navigation" color="#36a887" onPress={() => launchNavigation(nextStop)}/></View></View>}{features.includes("ai") && <><View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>AI call assistant</Text><Text style={{ color: "#667085", marginTop: 6 }}>Type a freeform note for the selected next stop. The result is a reviewable draft; it does not record a visit.</Text><TextInput value={aiNote} onChangeText={setAiNote} multiline placeholder="Type visit notes…" style={{ borderWidth: 1, borderColor: "#d8e0e6", borderRadius: 8, padding: 10, minHeight: 92, marginTop: 10, textAlignVertical: "top" }}/><View style={{ marginTop: 10 }}><Button title={nextStop?.accountId ? "Structure note" : "Start a route to select an HCP"} color="#5865cf" disabled={!nextStop?.accountId || aiNote.trim().length < 10} onPress={async () => { if (!nextStop?.accountId) return; try { const result = await structureMobileCallNote(apiBaseUrl, accessToken, { note: aiNote, accountId: nextStop.accountId }); setAiDraft(result); Alert.alert("Reviewable draft ready", `${result.draft.objective}\n\nProducts: ${result.draft.productsDiscussed.join(", ")}\n\nSample mentions: ${result.draft.samplesGiven.join(", ") || "None"}\n\nNext: ${result.draft.nextSteps}`); } catch (error) { Alert.alert("AI draft unavailable", error instanceof Error ? error.message : "Try again"); } }}/></View>{aiDraft && <Text style={{ color: "#4e59b4", marginTop: 10 }}>Draft confidence: {aiDraft.draft.confidence}% — sample mentions require separate lot/quantity checkout before any sample transaction is recorded.</Text>}</View><View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>This week’s priorities</Text><Text style={{ color: "#667085", marginTop: 6 }}>Scores reflect recency, tier, and available commercial signals.</Text><View style={{ marginTop: 10, gap: 8 }}>{priorities.length ? priorities.slice(0, 4).map(item => <View key={item.id} style={{ borderWidth: 1, borderColor: "#e4e9ed", borderRadius: 10, padding: 10 }}><Text style={{ color: "#344054" }}>{item.recommendation}</Text><Text style={{ color: "#5865cf", marginTop: 4 }}>Priority score {item.score}</Text></View>) : <Text style={{ color: "#667085" }}>No priority snapshot is available yet.</Text>}</View></View></>}{features.includes("marketing") && <View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>Approved content</Text><Text style={{ color: "#667085", marginTop: 6 }}>Only approved materials are available for HCP discussion. Recording a presentation creates immutable account evidence.</Text><View style={{ marginTop: 12, gap: 10 }}>{content.length ? content.map(item => <View key={item.id} style={{ borderWidth: 1, borderColor: "#e4e9ed", borderRadius: 10, padding: 12 }}><Text style={{ fontWeight: "700" }}>{item.title} · v{item.version}</Text><Text style={{ color: "#667085", marginTop: 4 }}>{item.description ?? item.body ?? item.contentType}</Text><View style={{ marginTop: 10 }}><Button title={nextStop?.accountId ? "Present and record" : "Choose the next HCP first"} color="#b96b22" disabled={!nextStop?.accountId} onPress={async () => { if (!nextStop?.accountId) return; try { await recordMobileContentUsage(apiBaseUrl, accessToken, { contentId: item.id, accountId: nextStop.accountId, plannedVisitId: nextStop.plannedVisitId }); Alert.alert("Presentation recorded", `Approved content was recorded for ${nextStop.accountName}.`); } catch (error) { Alert.alert("Presentation not recorded", error instanceof Error ? error.message : "Try again"); } }}/></View></View>) : <Text style={{ color: "#667085", marginTop: 10 }}>No approved materials are available.</Text>}</View></View>}<View style={{ backgroundColor: "#fff", borderRadius: 16, padding: 16 }}><Text style={{ fontWeight: "700", fontSize: 17 }}>Offline sync</Text><Text style={{ color: "#667085", marginTop: 6 }}>{queueCount} queued immutable operation{queueCount === 1 ? "" : "s"}. The app retries through the protected sync API when connectivity returns.</Text></View></ScrollView></SafeAreaView>;
+  const [ready, setReady] = useState(false);
+  const [language, setLanguage] = useState<Language>("en");
+  const [account, setAccount] = useState<Account | null>(null);
+  const [shift, setShift] = useState<Shift | null>(null);
+  const [status, setStatus] = useState<SyncResult | "sending">("done");
+  const [screen, setScreen] = useState<Screen>({ name: "home" });
+  const [justSaved, setJustSaved] = useState(false);
+  /** Bumped whenever the phone's database changed, so the screens read it again. */
+  const [, setRevision] = useState(0);
+  const reread = useCallback(() => setRevision(count => count + 1), []);
+  const scroll = useRef<ScrollView>(null);
+  const t = translator(language);
+
+  /** Sends what is waiting, then brings a fresh copy for the next time without a connection. */
+  const refresh = useCallback(async () => {
+    const current = await readAccount();
+    if (!current) return;
+    // Signing out while this waits must not bring the account or its customers back.
+    const stillHere = async () =>
+      (await readAccount())?.accessToken === current.accessToken;
+    setStatus("sending");
+    let result = await sync();
+    if (result === "done") {
+      try {
+        const features = await openFeatures(current);
+        if (!(await stillHere())) return;
+        if (!features) result = "signed-out";
+        else {
+          if (features.join() !== current.features.join()) {
+            const updated = { ...current, features };
+            await writeAccount(updated);
+            setAccount(updated);
+          }
+          if (
+            features.includes("visits") &&
+            fieldRoles.includes(current.user.role)
+          ) {
+            const copy = await fetchOfflineCopy(current);
+            if (!(await stillHere())) return;
+            writeOfflineCopy(ownerOf(current), copy);
+          }
+        }
+      } catch (error) {
+        const code = error instanceof ApiError ? error.status : 0;
+        result = code === 401 ? "signed-out" : "offline";
+      }
+    }
+    if (!(await stillHere())) return;
+    setStatus(result);
+    reread();
+  }, [reread]);
+
+  useEffect(() => {
+    void (async () => {
+      const [chosen, saved, active] = await Promise.all([
+        readLanguage(),
+        readAccount(),
+        readShift(),
+      ]);
+      setLanguage(chosen);
+      setAccount(saved);
+      setShift(active);
+      setReady(true);
+      void refresh();
+    })();
+  }, [refresh]);
+
+  const signedIn = account !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const app = AppState.addEventListener("change", state => {
+      if (state === "active") void refresh();
+    });
+    const network = addNetworkStateListener(({ isInternetReachable }) => {
+      if (isInternetReachable) void refresh();
+    });
+    return () => {
+      app.remove();
+      network.remove();
+    };
+  }, [signedIn, refresh]);
+
+  const visits = account ? savedVisits(ownerOf(account)) : [];
+  const unsent = visits.some(visit => visit.state !== "sent");
+  const waiting = visits.some(visit => visit.state === "pending");
+  useEffect(() => {
+    if (!waiting || status === "signed-out") return;
+    const timer = setInterval(() => void refresh(), RETRY_EVERY);
+    return () => clearInterval(timer);
+  }, [waiting, status, refresh]);
+
+  const open = useCallback((next: Screen) => {
+    setJustSaved(false);
+    setScreen(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, []);
+  const goBack = useCallback(() => {
+    const leave = () => open({ name: "home" });
+    if (screen.name !== "visit" || !screen.changed) return leave();
+    const text = translator(language);
+    Alert.alert(text("leave"), text("leaveText"), [
+      { text: text("stay"), style: "cancel" },
+      { text: text("leaveYes"), style: "destructive", onPress: leave },
+    ]);
+  }, [language, open, screen]);
+  useEffect(() => {
+    if (screen.name === "home") return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [goBack, screen.name]);
+
+  if (!ready) return null;
+
+  const chooseLanguage = () => {
+    const next = language === "ar" ? "en" : "ar";
+    setLanguage(next);
+    void saveLanguage(next);
+  };
+  /** Stops tracking and removes the customer list; unsent visits stay for their owner. */
+  const forget = async (previous: Account) => {
+    await endShift(previous);
+    setShift(null);
+    // Best effort: with a connection the server hears that the shift ended.
+    await Promise.race([
+      sync(),
+      new Promise(done => setTimeout(done, SIGN_OUT_WAIT)),
+    ]);
+    clearOfflineCopies();
+    await clearAccount();
+  };
+  const signedInAs = async (next: Account) => {
+    if (account && ownerOf(account) !== ownerOf(next)) await forget(account);
+    await writeAccount(next);
+    setAccount(next);
+    open({ name: "home" });
+    void refresh();
+  };
+  const signOut = () =>
+    account &&
+    Alert.alert(t("signOut"), unsent ? t("signOutUnsent") : t("signOutPlain"), [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("signOut"),
+        style: "destructive",
+        onPress: async () => {
+          await forget(account);
+          setAccount(null);
+          setStatus("done");
+          open({ name: "home" });
+        },
+      },
+    ]);
+  const saveVisit = (id: string | undefined, visit: VisitPayload) => {
+    if (!account) return;
+    enqueue(ownerOf(account), "visit", id ?? randomUUID(), visit);
+    open({ name: "home" });
+    setJustSaved(true);
+    void refresh();
+  };
+  const correct = ({ id, visit }: SavedVisit) => {
+    const { accountId, accountName, plannedVisitId } = visit;
+    open({
+      name: "visit",
+      id,
+      target: { accountId, accountName, plannedVisitId },
+      form: startForm(visit),
+      changed: false,
+    });
+  };
+  const start = async () => {
+    if (!account) return;
+    try {
+      const started = await beginShift(account);
+      if (started) setShift(started);
+      else Alert.alert(t("startShift"), t("permission"));
+    } catch (error) {
+      Alert.alert(
+        t("failed"),
+        error instanceof ApiError && error.status === 0
+          ? t("noConnection")
+          : (error as Error).message
+      );
+    }
+  };
+  const end = async () => {
+    if (!account) return;
+    await endShift(account);
+    setShift(null);
+    void refresh();
+  };
+
+  const saved = account && readOfflineCopy(ownerOf(account));
+  const body = () => {
+    if (!account) return <SignIn previous={null} onSignedIn={signedInAs} />;
+    if (screen.name === "sign-in")
+      return (
+        <SignIn previous={account} onSignedIn={signedInAs} onCancel={goBack} />
+      );
+    if (!fieldRoles.includes(account.user.role))
+      return <Notice tone="warning" text={t("notField")} />;
+    if (!account.features.includes("visits"))
+      return <Notice tone="warning" text={t("closed")} />;
+    if (screen.name === "choose")
+      return (
+        <ChooseCustomer
+          customers={saved?.copy.accounts ?? []}
+          onBack={goBack}
+          onChoose={customer =>
+            open({
+              name: "visit",
+              target: { accountId: customer.id, accountName: customer.name },
+              form: startForm(),
+              changed: false,
+            })
+          }
+        />
+      );
+    if (screen.name === "visit")
+      return (
+        <RecordVisit
+          account={account}
+          target={screen.target}
+          form={screen.form}
+          products={saved?.copy.products ?? []}
+          onChange={form => setScreen({ ...screen, form, changed: true })}
+          onSave={visit => saveVisit(screen.id, visit)}
+          onBack={goBack}
+        />
+      );
+    return (
+      <>
+        {justSaved && waiting && (
+          <Notice
+            tone="success"
+            text={`${t("savedTitle")}. ${t("savedText")}`}
+          />
+        )}
+        <Home
+          account={account}
+          copy={saved?.copy ?? null}
+          updatedAt={saved?.updatedAt ?? null}
+          visits={visits}
+          status={status}
+          shift={shift}
+          onChoose={() => open({ name: "choose" })}
+          onRecord={target =>
+            open({ name: "visit", target, form: startForm(), changed: false })
+          }
+          onCorrect={correct}
+          onRetry={id => {
+            retry(id);
+            void refresh();
+          }}
+          onSend={() => void refresh()}
+          onSignIn={() => open({ name: "sign-in" })}
+          onStartShift={start}
+          onEndShift={end}
+        />
+      </>
+    );
+  };
+
+  return (
+    <LanguageContext.Provider value={language}>
+      <SafeAreaProvider>
+        <SafeAreaView
+          style={{
+            flex: 1,
+            backgroundColor: colors.background,
+            direction: language === "ar" ? "rtl" : "ltr",
+          }}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <ScrollView
+              ref={scroll}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ padding: 16, gap: 16 }}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text bold size={20}>
+                    {t("appName")}
+                  </Text>
+                  {account && (
+                    <Text size={13} tone="muted">
+                      {account.user.name ?? account.user.email}
+                    </Text>
+                  )}
+                </View>
+                <Button
+                  kind="plain"
+                  title={t("switchLanguage")}
+                  onPress={chooseLanguage}
+                />
+                {account && screen.name === "home" && (
+                  <Button kind="plain" title={t("signOut")} onPress={signOut} />
+                )}
+              </View>
+              {body()}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </LanguageContext.Provider>
+  );
 }

@@ -1,82 +1,132 @@
 import * as SQLite from "expo-sqlite";
+import type { OfflineCopy } from "./api";
+import type { Operation, QueuedItem, QueueStore } from "./queue";
+import type { VisitPayload } from "./visit";
 
 const db = SQLite.openDatabaseSync("pharmaflow-rep.db");
+const DAY = 86_400_000;
 
-export type OfflineMutation = {
+// Runs on import, because location updates can start the app without its screens.
+db.execSync(`
+  CREATE TABLE IF NOT EXISTS outbox (
+    id TEXT PRIMARY KEY NOT NULL,
+    owner TEXT NOT NULL,
+    type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    createdAt TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'pending',
+    reason TEXT,
+    sentAt TEXT
+  );
+  CREATE TABLE IF NOT EXISTS offline_copy (
+    owner TEXT PRIMARY KEY NOT NULL,
+    payload TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+`);
+
+export type SavedVisit = {
   id: string;
-  type: "visit" | "sample" | "location";
-  payload: string;
-  createdAt: string;
-  syncAttempts: number;
-  lastAttemptAt?: string;
-  lastFailureReason?: string;
+  visit: VisitPayload;
+  state: "pending" | "refused" | "sent";
+  reason: string | null;
 };
 
-export function initializeOfflineCache() {
-  db.execSync(
-    "CREATE TABLE IF NOT EXISTS queued_mutations (id TEXT PRIMARY KEY NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, sync_attempts INTEGER NOT NULL DEFAULT 0, last_attempt_at TEXT, last_failure_reason TEXT); CREATE TABLE IF NOT EXISTS cached_stops (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL);"
-  );
-  try {
-    db.execSync(
-      "ALTER TABLE queued_mutations ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0"
-    );
-  } catch {
-    // Column already exists on an initialized database.
-  }
-  try {
-    db.execSync("ALTER TABLE queued_mutations ADD COLUMN last_attempt_at TEXT");
-  } catch {
-    // Column already exists on an initialized database.
-  }
-  try {
-    db.execSync(
-      "ALTER TABLE queued_mutations ADD COLUMN last_failure_reason TEXT"
-    );
-  } catch {
-    // Column already exists on an initialized database.
-  }
-}
-
-export function enqueueMutation(mutation: OfflineMutation) {
-  db.runSync(
-    "INSERT OR IGNORE INTO queued_mutations (id, type, payload, created_at, sync_attempts, last_attempt_at, last_failure_reason) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    mutation.id,
-    mutation.type,
-    mutation.payload,
-    mutation.createdAt,
-    mutation.syncAttempts ?? 0,
-    mutation.lastAttemptAt ?? null,
-    mutation.lastFailureReason ?? null
-  );
-}
-
-export function queuedMutations(): OfflineMutation[] {
-  return db.getAllSync<OfflineMutation>(
-    "SELECT id, type, payload, created_at as createdAt, sync_attempts as syncAttempts, last_attempt_at as lastAttemptAt, last_failure_reason as lastFailureReason FROM queued_mutations ORDER BY created_at ASC"
-  );
-}
-
-export function markMutationAttempt(id: string, attemptedAt: string) {
-  db.runSync(
-    "UPDATE queued_mutations SET sync_attempts = sync_attempts + 1, last_attempt_at = ?, last_failure_reason = NULL WHERE id = ?",
-    attemptedAt,
-    id
-  );
-}
-
-export function markMutationFailure(
+export function enqueue(
+  owner: string,
+  type: Operation,
   id: string,
-  reason: string,
-  failedAt: string
+  payload: unknown
 ) {
+  // A refused visit is corrected under the same id, so it can never be saved twice.
   db.runSync(
-    "UPDATE queued_mutations SET last_attempt_at = ?, last_failure_reason = ? WHERE id = ?",
-    failedAt,
-    reason,
-    id
+    `INSERT INTO outbox (id, owner, type, payload, createdAt) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET payload = excluded.payload, state = 'pending', reason = NULL
+     WHERE outbox.state = 'refused'`,
+    id,
+    owner,
+    type,
+    JSON.stringify(payload),
+    new Date().toISOString()
   );
 }
 
-export function removeQueuedMutation(id: string) {
-  db.runSync("DELETE FROM queued_mutations WHERE id = ?", id);
+export const queueFor = (owner: string): QueueStore => ({
+  pending: () =>
+    db.getAllSync<QueuedItem>(
+      `SELECT id, type, payload FROM outbox WHERE owner = ? AND state = 'pending'
+       ORDER BY type = 'visit' DESC, createdAt, rowid`,
+      owner
+    ),
+  sent: item =>
+    item.type === "visit"
+      ? db.runSync(
+          "UPDATE outbox SET state = 'sent', reason = NULL, sentAt = ? WHERE id = ?",
+          new Date().toISOString(),
+          item.id
+        )
+      : remove(item.id),
+  failed: (item, reason) =>
+    db.runSync("UPDATE outbox SET reason = ? WHERE id = ?", reason, item.id),
+  refused: (item, reason) =>
+    item.type === "visit"
+      ? db.runSync(
+          "UPDATE outbox SET state = 'refused', reason = ? WHERE id = ?",
+          reason,
+          item.id
+        )
+      : // Nobody can correct a location point.
+        remove(item.id),
+});
+
+export const remove = (id: string) =>
+  db.runSync("DELETE FROM outbox WHERE id = ?", id);
+
+export const retry = (id: string) =>
+  db.runSync(
+    "UPDATE outbox SET state = 'pending', reason = NULL WHERE id = ? AND state = 'refused'",
+    id
+  );
+
+export const isWaiting = (owner: string, type: Operation) =>
+  queueFor(owner)
+    .pending()
+    .some(item => item.type === type);
+
+/** Unsent visits stay until they are sent. Sent ones stay for a week, as a receipt. */
+export function savedVisits(owner: string): SavedVisit[] {
+  const weekAgo = new Date(Date.now() - 7 * DAY).toISOString();
+  db.runSync(
+    `DELETE FROM outbox WHERE sentAt < ? OR (type <> 'visit' AND createdAt < ?)`,
+    weekAgo,
+    weekAgo
+  );
+  return db
+    .getAllSync<Omit<SavedVisit, "visit"> & { payload: string }>(
+      "SELECT id, payload, state, reason FROM outbox WHERE owner = ? AND type = 'visit' ORDER BY createdAt DESC",
+      owner
+    )
+    .map(({ payload, ...row }) => ({ ...row, visit: JSON.parse(payload) }));
 }
+
+export function writeOfflineCopy(owner: string, copy: OfflineCopy) {
+  db.runSync(
+    "INSERT OR REPLACE INTO offline_copy (owner, payload, updatedAt) VALUES (?, ?, ?)",
+    owner,
+    JSON.stringify(copy),
+    new Date().toISOString()
+  );
+}
+
+export function readOfflineCopy(
+  owner: string
+): { copy: OfflineCopy; updatedAt: string } | null {
+  const row = db.getFirstSync<{ payload: string; updatedAt: string }>(
+    "SELECT payload, updatedAt FROM offline_copy WHERE owner = ?",
+    owner
+  );
+  return row && { copy: JSON.parse(row.payload), updatedAt: row.updatedAt };
+}
+
+/** The customer list leaves the phone with its owner; unsent visits do not. */
+export const clearOfflineCopies = () => db.runSync("DELETE FROM offline_copy");
