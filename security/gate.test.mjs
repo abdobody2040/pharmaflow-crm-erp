@@ -30,7 +30,7 @@ async function startServer(port, env = {}) {
     env: {
       PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), DATABASE_URL: process.env.DATABASE_URL,
       JWT_SECRET: SECRET, APP_URL: BASE, MAIL_FROM: "test@example.com",
-      SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
+      SECRETS_KEY: SECRET, SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
       BUILT_IN_FORGE_API_URL: `http://127.0.0.1:${storageServer.address().port}`, BUILT_IN_FORGE_API_KEY: "x", ...env,
     },
     stdio: ["ignore", "ignore", "ignore"],
@@ -207,6 +207,61 @@ test("05 one company cannot read or change another", async () => {
   assert.notEqual((await m("directory.resetPassword", { userId: A.ids.rep, password: PW }, B.admin)).status, 200);
   assert.notEqual((await m("sales.products.update", { id: A.product, unitPrice: 1, taxRate: 0, status: "active" }, B.admin)).status, 200);
   assert.notEqual((await m("sales.payments.record", { requestId: randomUUID(), invoiceId: sold.id, amount: 1, method: "cash" }, B.admin)).status, 200);
+});
+
+test("05 tax details, client secrets and signing keys stay inside one company", async () => {
+  const address = { governorate: "Cairo", city: "Nasr", street: "Abbas", buildingNumber: "1" };
+  const settings = {
+    environment: "preprod", registrationNumber: "123456789", legalName: "Alpha", activityCode: "2100", branchCode: "0",
+    ...address, clientId: "client", clientSecret: "very-secret-value",
+  };
+  assert.equal((await m("eInvoicing.settings.save", settings, A.manager)).status, 403);
+  await must(m("eInvoicing.settings.save", settings, A.admin));
+  assert.ok(!(await q("eInvoicing.settings.get", undefined, A.admin)).text.includes("very-secret-value"));
+  const [[stored]] = await database.execute(
+    "SELECT clientSecretEncrypted FROM eInvoiceSettings s JOIN tenants t ON t.id = s.tenantId WHERE t.slug = ?", [A.slug]);
+  assert.ok(!stored.clientSecretEncrypted.includes("very-secret-value"));
+
+  const customer = { accountId: A.account, receiverType: "B", registrationId: "987654321", legalName: "Pharmacy", country: "EG", ...address };
+  const code = { productId: A.product, itemType: "GS1", itemCode: "6221234567890", unitType: "BOX", taxSubtype: "V009" };
+  for (const [proc, input] of [["customers", customer], ["products", code]]) {
+    assert.equal((await m(`eInvoicing.${proc}.save`, input, A.rep)).status, 403);
+    assert.equal((await m(`eInvoicing.${proc}.save`, input, B.admin)).status, 404);
+    await must(m(`eInvoicing.${proc}.save`, input, A.manager));
+  }
+  const sold = await invoice(A.rep);
+  assert.equal((await m("eInvoicing.documents.prepare", { invoiceId: sold.id }, A.rep)).status, 403);
+  const waiting = await must(m("eInvoicing.documents.prepare", { invoiceId: sold.id }, A.manager));
+  assert.equal((await m("eInvoicing.documents.prepare", { invoiceId: sold.id }, A.manager)).status, 409, "the same invoice was prepared twice");
+
+  await must(m("eInvoicing.settings.save", { ...settings, registrationNumber: "111111111" }, B.admin));
+  assert.equal((await m("eInvoicing.documents.prepare", { invoiceId: sold.id }, B.admin)).status, 404);
+  assert.notEqual((await m("eInvoicing.documents.withdraw", { id: waiting.id }, B.admin)).status, 200);
+  assert.equal((await m("eInvoicing.documents.refresh", { id: waiting.id }, B.admin)).status, 404);
+
+  const signer = (path, key, body) => fetch(`${BASE}/api/e-invoicing/signer/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { "content-type": "application/json", "x-forwarded-for": ip(), ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    body: body && JSON.stringify(body),
+  });
+  const keyOf = async who => (await must(m("eInvoicing.settings.issueSignerKey", undefined, who))).key;
+  const oldKey = await keyOf(A.admin);
+  const keyA = await keyOf(A.admin);
+  const keyB = await keyOf(B.admin);
+  for (const key of [undefined, A.admin, `pfsign_${"a".repeat(43)}`, oldKey])
+    assert.equal((await signer("pending", key)).status, 401);
+  assert.equal((await (await signer("pending", keyA)).json()).documents.length, 1);
+  assert.equal((await (await signer("pending", keyB)).json()).documents.length, 0);
+  const forged = { id: waiting.id, signature: "AAAA" };
+  assert.equal((await signer("signatures", keyB, forged)).status, 409);
+  assert.equal((await signer("signatures", keyA, forged)).status, 422, "a forged signature was accepted");
+  // Closing the feature stops the screens and the signing program alike.
+  const features = value => database.execute("UPDATE tenants SET features = ? WHERE slug = ?", [value, A.slug]);
+  await features(JSON.stringify(["inventory", "sales"]));
+  assert.equal((await signer("pending", keyA)).status, 401);
+  assert.equal((await q("eInvoicing.documents.list", undefined, A.admin)).status, 403);
+  await features(null);
+  await must(m("eInvoicing.documents.withdraw", { id: waiting.id }, A.manager));
 });
 
 test("06 negative sample quantities are refused", async () => {

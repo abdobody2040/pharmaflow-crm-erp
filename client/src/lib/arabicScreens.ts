@@ -488,6 +488,185 @@ export const arabicScreens: Record<string, string> = {
   skipped: "تم التخطي",
   voided: "ملغي",
 
+  // E-invoicing
+  "Egyptian e-invoicing": "الفاتورة الإلكترونية المصرية",
+  "E-invoicing": "الفاتورة الإلكترونية",
+  "Send invoices and credit notes to the Egyptian Tax Authority and follow what it answers.":
+    "أرسل الفواتير وإشعارات المرتجع إلى مصلحة الضرائب المصرية وتابع ردها.",
+  Documents: "المستندات",
+  "Waiting for the signature": "في انتظار التوقيع",
+  "Being sent": "جارٍ الإرسال",
+  "Being checked": "جارٍ الفحص",
+  Accepted: "مقبولة",
+  "Not accepted": "غير مقبولة",
+  "Refused by the customer": "رفضها العميل",
+  "Not sent": "لم تُرسل",
+  "Not sent yet": "لم تُرسل بعد",
+  Withdrawn: "تم سحبها",
+  Governorate: "المحافظة",
+  "City or district": "المدينة أو الحي",
+  Street: "الشارع",
+  "Building number": "رقم المبنى",
+  "Document withdrawn.": "تم سحب المستند.",
+  "Cancellation sent to the tax authority.":
+    "تم إرسال طلب الإلغاء إلى مصلحة الضرائب.",
+  "Start with the Settings tab: enter the company's tax registration and connect the signing program.":
+    "ابدأ من تبويب الإعدادات: أدخل بيانات التسجيل الضريبي للشركة ووصّل برنامج التوقيع.",
+  "Test environment: these documents have no legal effect. Switch to the real one in Settings.":
+    "بيئة تجريبية: هذه المستندات ليس لها أثر قانوني. يمكن التحويل إلى البيئة الفعلية من الإعدادات.",
+  "Send everything that is ready": "إرسال كل الجاهز",
+  "Exchange rate: pounds for one dollar": "سعر الصرف: كم جنيهاً للدولار الواحد",
+  "Cancellation requested. The customer may have to agree first.":
+    "تم طلب الإلغاء. قد يلزم أن يوافق العميل أولاً.",
+  "The customer's tax details are missing.": "بيانات العميل الضريبية ناقصة.",
+  "No tax code": "بدون كود ضريبي",
+  "Can be sent once the tax authority accepts its invoice.":
+    "يمكن إرساله بعد أن تقبل المصلحة فاتورته.",
+  Back: "رجوع",
+  "Send again": "إرسال مرة أخرى",
+  Send: "إرسال",
+  "Open at the tax authority": "فتح على موقع المصلحة",
+  Withdraw: "سحب",
+  "Check now": "تحقق الآن",
+  "Tax registration number": "رقم التسجيل الضريبي",
+  "National ID": "الرقم القومي",
+  "Passport or foreign tax number": "رقم جواز السفر أو الرقم الضريبي الأجنبي",
+  "Tax details saved.": "تم حفظ البيانات الضريبية.",
+  "Customer tax details": "بيانات العميل الضريبية",
+  "Customer type": "نوع العميل",
+  "Company in Egypt": "شركة في مصر",
+  "Person in Egypt": "فرد في مصر",
+  Foreigner: "أجنبي",
+  "Registered name": "الاسم المسجل",
+  "Country code, two letters": "كود الدولة من حرفين",
+  "Registration number": "رقم التسجيل",
+  "Tax details missing": "البيانات الضريبية ناقصة",
+  "Enter tax details": "إدخال البيانات الضريبية",
+  "Only the first 200 are shown. Search to find the others.":
+    "يظهر أول 200 فقط. استخدم البحث للوصول إلى الباقي.",
+  "Tax code saved.": "تم حفظ الكود الضريبي.",
+  "Product tax code": "كود الصنف الضريبي",
+  "Code type": "نوع الكود",
+  "GS1 (international barcode)": "GS1 (الباركود الدولي)",
+  "EGS (the company's own code)": "EGS (كود الشركة الداخلي)",
+  "Code registered at the tax authority": "الكود المسجل لدى المصلحة",
+  Unit: "الوحدة",
+  Each: "قطعة",
+  Box: "علبة",
+  Pack: "عبوة",
+  Bottle: "زجاجة",
+  Vial: "فيال",
+  Carton: "كرتونة",
+  Kilogram: "كيلوجرام",
+  "Tax category": "الفئة الضريبية",
+  "Tax code": "الكود الضريبي",
+  "Enter tax code": "إدخال الكود الضريبي",
+  "Standard VAT rate": "ضريبة القيمة المضافة بالسعر العام",
+  "Another VAT rate": "ضريبة القيمة المضافة بسعر آخر",
+  "Table tax (percentage)": "ضريبة الجدول (نسبية)",
+  "Exempt goods or services": "سلع أو خدمات معفاة",
+  "Not subject to VAT": "غير خاضع لضريبة القيمة المضافة",
+  "Exemption for diplomats": "إعفاء دبلوماسي",
+  "Exemption for defence and security": "إعفاء للدفاع والأمن القومي",
+  "Exemption by agreement": "إعفاء بموجب اتفاقية",
+  "Special exemption": "إعفاء خاص",
+  "Tax authority settings saved.": "تم حفظ إعدادات مصلحة الضرائب.",
+  "The tax authority accepted the client ID and secret.":
+    "قبلت المصلحة بيانات الربط.",
+  "Company tax details": "بيانات الشركة الضريبية",
+  "Write these exactly as they are in the company's profile on the tax authority's e-invoicing portal. The client ID and secret come from the ERP systems page there.":
+    "اكتب هذه البيانات كما هي في ملف الشركة على بوابة الفاتورة الإلكترونية. تحصل على Client ID وClient secret من صفحة أنظمة ERP هناك.",
+  Environment: "البيئة",
+  "Test (no legal effect)": "تجريبية (بلا أثر قانوني)",
+  "Real invoices": "فواتير فعلية",
+  "Activity code": "كود النشاط",
+  "Branch code": "كود الفرع",
+  "Client ID": "معرّف الربط (Client ID)",
+  "Client secret": "الرقم السري للربط (Client secret)",
+  "Saved. Leave empty to keep it.": "محفوظ. اتركه فارغاً ليبقى كما هو.",
+  "Test the connection": "اختبار الاتصال",
+  "Signing program": "برنامج التوقيع",
+  "The tax authority accepts only documents signed with the company's electronic seal. This small program runs on the Windows computer where the seal's USB token is plugged in, and signs waiting documents by itself.":
+    "لا تقبل المصلحة إلا المستندات الموقّعة بالختم الإلكتروني للشركة. يعمل هذا البرنامج الصغير على جهاز Windows الموصّل به فلاشة الختم، ويوقّع المستندات المنتظرة تلقائياً.",
+  "Last contact": "آخر اتصال",
+  Never: "لم يتصل بعد",
+  "Download the signing program": "تحميل برنامج التوقيع",
+  "Create a signing key here and copy it.": "أنشئ مفتاح توقيع من هنا وانسخه.",
+  "On that computer, open PowerShell in the download folder and run:":
+    "على ذلك الجهاز، افتح PowerShell داخل مجلد التحميل واكتب:",
+  "Enter this site's address and the key, choose the company's seal, and leave the window open.":
+    "أدخل عنوان هذا الموقع والمفتاح، واختر ختم الشركة، واترك النافذة مفتوحة.",
+  "Copy this key now. It is not shown again.":
+    "انسخ هذا المفتاح الآن، فلن يظهر مرة أخرى.",
+  "Create a new key and stop the old one": "إنشاء مفتاح جديد وإيقاف القديم",
+  "Create a signing key": "إنشاء مفتاح توقيع",
+  "Electronic invoice number": "رقم الفاتورة الإلكترونية",
+  "The tax registration number has 9 digits":
+    "رقم التسجيل الضريبي مكوّن من 9 أرقام",
+  "Save the company's tax details first": "احفظ بيانات الشركة الضريبية أولاً",
+  "Document not found": "المستند غير موجود",
+  "The activity code has 4 digits": "كود النشاط مكوّن من 4 أرقام",
+  "SECRETS_KEY is not set on the server, so the client secret cannot be stored safely":
+    "لم يُضبط SECRETS_KEY على الخادم، لذلك لا يمكن حفظ الرقم السري بأمان",
+  "Enter the client secret": "أدخل الرقم السري للربط",
+  "Some documents are still on their way to the tax authority. Wait for them or withdraw them first.":
+    "توجد مستندات في طريقها إلى المصلحة. انتظرها أو اسحبها أولاً.",
+  "The national ID has 14 digits": "الرقم القومي مكوّن من 14 رقماً",
+  "Enter the passport or foreign tax number":
+    "أدخل رقم جواز السفر أو الرقم الضريبي الأجنبي",
+  "A company or person in Egypt has the country EG":
+    "كود الدولة لشركة أو فرد في مصر هو EG",
+  "Customer not found": "العميل غير موجود",
+  "Product not found": "الصنف غير موجود",
+  "A GS1 code has 8 to 14 digits": "كود GS1 مكوّن من 8 إلى 14 رقماً",
+  "An EGS code looks like EG-123456789-CODE, with the tax registration number in the middle":
+    "شكل كود EGS هو EG-123456789-CODE، وفي وسطه رقم التسجيل الضريبي",
+  "The tax category does not fit the product's tax rate. An exempt product has a rate of 0.":
+    "الفئة الضريبية لا تناسب نسبة ضريبة الصنف. نسبة الصنف المعفى هي 0.",
+  "Enter the customer's tax details first": "أدخل بيانات العميل الضريبية أولاً",
+  "The customer has the same tax registration number as your company":
+    "رقم التسجيل الضريبي للعميل هو نفسه رقم شركتك",
+  "The tax authority must accept the invoice before its credit note":
+    "يجب أن تقبل المصلحة الفاتورة قبل إرسال إشعار المرتجع",
+  "This document is already at the tax authority or on its way":
+    "هذا المستند لدى المصلحة بالفعل أو في طريقه إليها",
+  "Enter the tax codes of the invoice's products first":
+    "أدخل الأكواد الضريبية لأصناف الفاتورة أولاً",
+  "A product's tax category does not fit the tax rate on this invoice":
+    "الفئة الضريبية لأحد الأصناف لا تناسب نسبة الضريبة في هذه الفاتورة",
+  "Only a document waiting for its signature can be withdrawn":
+    "يمكن سحب المستند فقط وهو في انتظار التوقيع",
+  "Only a document the tax authority accepted can be cancelled":
+    "يمكن إلغاء المستند فقط بعد أن تقبله المصلحة",
+  "The time allowed for cancelling has passed. Record a return and send its credit note instead.":
+    "انتهت المدة المسموحة للإلغاء. سجّل مرتجعاً وأرسل إشعاره بدلاً من ذلك.",
+  "Cancel the credit notes of this invoice at the tax authority first.":
+    "ألغِ إشعارات المرتجع الخاصة بهذه الفاتورة لدى المصلحة أولاً.",
+  "The tax authority does not allow this for the document now.":
+    "لا تسمح المصلحة بهذا الإجراء على المستند حالياً.",
+  "The tax authority says this client ID may not send documents for this registration number.":
+    "تفيد المصلحة بأن بيانات الربط غير مصرح لها بالإرسال لرقم التسجيل هذا.",
+  "The tax authority could not be reached": "تعذر الوصول إلى مصلحة الضرائب",
+  "The tax authority refused the client ID or client secret":
+    "رفضت المصلحة بيانات الربط",
+  "The tax authority sent an answer that was not understood":
+    "أرسلت المصلحة رداً غير مفهوم",
+  "The tax authority refused the document": "رفضت المصلحة المستند",
+  "Enter the exchange rate to the Egyptian pound":
+    "أدخل سعر الصرف مقابل الجنيه المصري",
+  "An invoice this large needs the customer's national ID":
+    "فاتورة بهذه القيمة تحتاج إلى الرقم القومي للعميل",
+  "The signature could not be read": "تعذرت قراءة التوقيع",
+  "The signature is not in the form the tax authority accepts":
+    "التوقيع ليس بالشكل الذي تقبله المصلحة",
+  "The signature belongs to another document": "التوقيع يخص مستنداً آخر",
+  "The signature is not genuine": "التوقيع غير صحيح",
+  "The signing certificate has expired or is not valid yet":
+    "شهادة التوقيع منتهية أو لم يبدأ سريانها",
+  "The signing certificate belongs to another taxpayer":
+    "شهادة التوقيع تخص ممولاً آخر",
+  "Cancel or withdraw this document on the E-invoicing screen first":
+    "ألغِ هذا المستند أو اسحبه من شاشة الفاتورة الإلكترونية أولاً",
   // Company features
   Features: "الخصائص",
   "Company features": "خصائص الشركة",

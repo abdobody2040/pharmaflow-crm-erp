@@ -20,8 +20,9 @@ fi
 secret() { openssl rand -hex 32; }
 if [ -f .env ]; then
   echo "Keeping the existing .env."
-  # Installations made before webhooks had their own key.
+  # Installations made before these keys existed.
   grep -q '^WEBHOOK_SIGNING_KEY=.' .env || echo "WEBHOOK_SIGNING_KEY=$(secret)" >> .env
+  grep -q '^SECRETS_KEY=.' .env || echo "SECRETS_KEY=$(secret)" >> .env
 else
   (
     umask 077
@@ -29,6 +30,7 @@ else
       -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(secret)|" \
       -e "s|^JWT_SECRET=.*|JWT_SECRET=$(secret)|" \
       -e "s|^WEBHOOK_SIGNING_KEY=.*|WEBHOOK_SIGNING_KEY=$(secret)|" \
+      -e "s|^SECRETS_KEY=.*|SECRETS_KEY=$(secret)|" \
       -e "s|^BACKUP_PASSPHRASE=.*|BACKUP_PASSPHRASE=$(secret)|" \
       -e "s|^AI_LOCAL_MODEL_API_KEY=.*|AI_LOCAL_MODEL_API_KEY=$(secret)|" \
       -e "s|^APP_URL=.*|APP_URL=https://$domain|" \

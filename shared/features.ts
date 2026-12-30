@@ -96,6 +96,13 @@ const definitions = {
     pages: ["/sales"],
     requires: ["inventory"],
   },
+  eInvoicing: {
+    label: "Egyptian e-invoicing",
+    group: "sales",
+    procedures: ["eInvoicing"],
+    pages: ["/e-invoicing"],
+    requires: ["sales"],
+  },
   purchasing: {
     label: "Purchasing",
     group: "sales",
@@ -214,6 +221,7 @@ export const featurePresets: Record<
     features: [
       "inventory",
       "sales",
+      "eInvoicing",
       "purchasing",
       "opportunities",
       "forecasts",

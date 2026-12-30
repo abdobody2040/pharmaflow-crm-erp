@@ -31,6 +31,7 @@ The application disables Express fingerprinting, caps JSON/form requests at 1 MB
 | `MYSQL_ROOT_PASSWORD` | Database administration credential | Separate long random secret |
 | `JWT_SECRET` | HMAC key for local JWT issuance and validation | 48-byte random value |
 | `JWT_SECRET_PREVIOUS` | Old signing key, kept for 8 hours after a planned change of `JWT_SECRET`. Leave empty if the old key leaked | Empty |
+| `SECRETS_KEY` | Encrypts the tax authority client secrets in the database | 48-byte random value |
 | `WEBHOOK_SIGNING_KEY` | HMAC key for outgoing webhook signatures | 48-byte random value |
 | `SMTP_URL` / `MAIL_FROM` | Mail server and sender for password reset and email confirmation links. Both features are off while empty | `smtps://user:password@smtp.example.com:465` |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Optional customer-approved hosted-provider credentials | Leave each unused provider blank |

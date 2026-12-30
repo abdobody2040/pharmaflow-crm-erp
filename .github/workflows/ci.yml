@@ -32,6 +32,20 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  signer:
+    name: Signing program on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: corepack enable
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm vitest run server/eInvoicing.windows.test.ts
+
   mobile:
     name: Mobile app types and bundles
     runs-on: ubuntu-latest
