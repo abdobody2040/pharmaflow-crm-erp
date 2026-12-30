@@ -5,6 +5,7 @@ import {
   index,
   int,
   json,
+  mediumtext,
   mysqlEnum,
   mysqlTable,
   text,
@@ -3473,3 +3474,137 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type UserRole = (typeof userRoles)[number];
 export type TenantPlan = (typeof tenantPlans)[number];
+
+export const eInvoiceEnvironments = ["preprod", "production"] as const;
+
+/**
+ * A company's registration with the Egyptian Tax Authority (ETA). The client secret is
+ * encrypted with SECRETS_KEY, and only a hash of the signing program's key is kept.
+ */
+export const eInvoiceSettings = mysqlTable(
+  "eInvoiceSettings",
+  {
+    tenantId: tenantRef().primaryKey(),
+    environment: mysqlEnum("environment", eInvoiceEnvironments)
+      .notNull()
+      .default("preprod"),
+    registrationNumber: varchar("registrationNumber", { length: 9 }).notNull(),
+    legalName: varchar("legalName", { length: 200 }).notNull(),
+    activityCode: varchar("activityCode", { length: 10 }).notNull(),
+    branchCode: varchar("branchCode", { length: 50 }).notNull(),
+    governorate: varchar("governorate", { length: 100 }).notNull(),
+    city: varchar("city", { length: 100 }).notNull(),
+    street: varchar("street", { length: 200 }).notNull(),
+    buildingNumber: varchar("buildingNumber", { length: 100 }).notNull(),
+    clientId: varchar("clientId", { length: 128 }).notNull(),
+    clientSecretEncrypted: varchar("clientSecretEncrypted", {
+      length: 1024,
+    }).notNull(),
+    signerKeyHash: varchar("signerKeyHash", { length: 64 }),
+    signerSeenAt: timestamp("signerSeenAt"),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [uniqueIndex("e_invoice_signer_key_unique").on(table.signerKeyHash)]
+);
+
+/** What the tax authority needs to know about a customer. */
+export const accountTaxDetails = mysqlTable("accountTaxDetails", {
+  accountId: varchar("accountId", { length: 36 })
+    .primaryKey()
+    .references(() => accounts.id, restrict),
+  tenantId: tenantRef(),
+  /** Business in Egypt, natural person in Egypt, or foreigner. */
+  receiverType: mysqlEnum("receiverType", ["B", "P", "F"]).notNull(),
+  /** Tax registration number, national ID, or passport or foreign tax number. */
+  registrationId: varchar("registrationId", { length: 30 }),
+  legalName: varchar("legalName", { length: 200 }).notNull(),
+  country: varchar("country", { length: 2 }).notNull().default("EG"),
+  governorate: varchar("governorate", { length: 100 }).notNull(),
+  city: varchar("city", { length: 100 }).notNull(),
+  street: varchar("street", { length: 200 }).notNull(),
+  buildingNumber: varchar("buildingNumber", { length: 100 }).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedBy: int("updatedBy")
+    .notNull()
+    .references(() => users.id, restrict),
+});
+
+/** The product's code and tax category as registered with the tax authority. */
+export const productTaxCodes = mysqlTable("productTaxCodes", {
+  productId: varchar("productId", { length: 36 })
+    .primaryKey()
+    .references(() => products.id, restrict),
+  tenantId: tenantRef(),
+  itemType: mysqlEnum("itemType", ["GS1", "EGS"]).notNull(),
+  itemCode: varchar("itemCode", { length: 100 }).notNull(),
+  unitType: varchar("unitType", { length: 10 }).notNull(),
+  taxSubtype: varchar("taxSubtype", { length: 10 }).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedBy: int("updatedBy")
+    .notNull()
+    .references(() => users.id, restrict),
+});
+
+export const eInvoiceStatuses = [
+  "awaiting_signature",
+  "signed",
+  "submitted",
+  "valid",
+  "invalid",
+  "rejected",
+  "cancelled",
+  "failed",
+  "withdrawn",
+] as const;
+
+/**
+ * One invoice or credit note as it was prepared for the tax authority. The document is
+ * kept exactly as it was signed. After a refusal a new row is added, so a sales invoice
+ * can have several rows but only one that is still going or accepted.
+ */
+export const eInvoiceDocuments = mysqlTable(
+  "eInvoiceDocuments",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    environment: mysqlEnum("environment", eInvoiceEnvironments).notNull(),
+    invoiceId: varchar("invoiceId", { length: 36 })
+      .notNull()
+      .references(() => salesInvoices.id, restrict),
+    /** Set for a credit note, empty for the invoice itself. */
+    returnId: varchar("returnId", { length: 36 }).references(
+      () => salesReturns.id,
+      restrict
+    ),
+    internalId: varchar("internalId", { length: 50 }).notNull(),
+    document: mediumtext("document").notNull(),
+    signature: mediumtext("signature"),
+    status: mysqlEnum("status", eInvoiceStatuses)
+      .notNull()
+      .default("awaiting_signature"),
+    /** Tax authority identifiers, known after it has received the document. */
+    uuid: varchar("uuid", { length: 64 }),
+    longId: varchar("longId", { length: 128 }),
+    submissionId: varchar("submissionId", { length: 64 }),
+    problem: text("problem"),
+    /** A cancellation the tax authority received but may still be waiting for the buyer. */
+    cancelRequestedAt: timestamp("cancelRequestedAt"),
+    attempts: int("attempts").notNull().default(0),
+    /** When the server sends or checks this document next; empty when nothing is left to do. */
+    nextCheckAt: timestamp("nextCheckAt"),
+    submittedAt: timestamp("submittedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("e_invoice_documents_tenant_invoice_idx").on(
+      table.tenantId,
+      table.invoiceId
+    ),
+    index("e_invoice_documents_due_idx").on(table.status, table.nextCheckAt),
+  ]
+);

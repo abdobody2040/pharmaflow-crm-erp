@@ -8,6 +8,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { dailyAnomalyMonitor } from "../scheduled/anomalyMonitor";
+import { startEInvoicing } from "../services/eInvoicing/process";
+import { registerSignerRoutes } from "../services/eInvoicing/signer";
 import { serveStatic, setupVite } from "./vite";
 import { assertProductionEnvironment } from "../security/environment";
 import { requireSameOrigin } from "../security/sameOrigin";
@@ -62,6 +64,7 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   app.post("/api/scheduled/anomaly-monitor", dailyAnomalyMonitor);
+  registerSignerRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",
@@ -90,6 +93,7 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    startEInvoicing();
   });
 }
 

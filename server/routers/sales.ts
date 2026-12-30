@@ -25,6 +25,7 @@ import {
   returnCredit,
   toCents,
 } from "../services/sales";
+import { hasLiveDocument } from "../services/eInvoicing/process";
 import { companyCurrency } from "../services/currency";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
@@ -42,6 +43,8 @@ const paymentInput = z.object({
   reference: z.string().trim().max(160).optional(),
 });
 const why = z.string().trim().min(5).max(500);
+const atTaxAuthority =
+  "Cancel or withdraw this document on the E-invoicing screen first";
 /** Business decision: the largest discount a representative may give without a manager. */
 const maxRepDiscount = 10;
 const percent = z.number().min(0).max(100).multipleOf(0.01);
@@ -757,6 +760,10 @@ export const salesRouter = router({
             throw fail("Reverse the invoice's payments before voiding it");
           if (await returnedCents(tx, scope.tenantId, invoice.id))
             throw fail("An invoice with returned goods cannot be voided");
+          if (
+            await hasLiveDocument(tx, scope.tenantId, { invoiceId: invoice.id })
+          )
+            throw fail(atTaxAuthority);
           const issued = await stockIssuedFor(tx, scope.tenantId, invoice.id);
           const now = new Date();
           await tx.insert(inventoryStockLedger).values(
@@ -993,6 +1000,8 @@ export const salesRouter = router({
             .limit(1);
           if (row?.status !== "issued")
             throw fail("This return is already cancelled");
+          if (await hasLiveDocument(tx, scope.tenantId, { returnId: row.id }))
+            throw fail(atTaxAuthority);
           const entries = await tx
             .select()
             .from(inventoryStockLedger)

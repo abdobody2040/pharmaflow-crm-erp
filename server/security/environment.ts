@@ -10,6 +10,7 @@ export function assertProductionEnvironment(env = process.env) {
     "JWT_SECRET",
     "JWT_SECRET_PREVIOUS",
     "WEBHOOK_SIGNING_KEY",
+    "SECRETS_KEY",
   ]) {
     const value = env[key];
     if (value && (value.length < 32 || value.startsWith("replace_with")))
