@@ -254,3 +254,5 @@
 - [x] Add password-confirmed visit signing for representatives and managers, with signature status in the visit log.
 - [x] Let the platform operator open or close each feature for each company, enforced by the server, menu, pages, reports, and mobile app.
 - [x] Keep values that change on screen, instead of restoring their first text while translating the page.
+- [x] Add Egyptian e-invoicing: company, customer and product tax details, signed invoices and credit notes, a Windows signing program, and status tracking, tested against a local stand-in for the tax authority.
+- [ ] Send a real test invoice to the tax authority's test environment with a customer's own registration and USB seal.

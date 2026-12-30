@@ -15,6 +15,7 @@ services:
       # Accepts sessions signed with the old key for a while after JWT_SECRET was changed.
       JWT_SECRET_PREVIOUS: ${JWT_SECRET_PREVIOUS:-}
       WEBHOOK_SIGNING_KEY: ${WEBHOOK_SIGNING_KEY:-}
+      SECRETS_KEY: ${SECRETS_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       APP_URL: ${APP_URL:-http://localhost}

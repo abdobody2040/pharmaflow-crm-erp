@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "wouter";
 import { toast } from "sonner";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SalesReturnForm } from "@/components/SalesReturnForm";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,18 @@ export default function SalesInvoicePage() {
   const { id = "" } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { tr } = useLanguage();
+  const has = useFeatures();
   const utils = trpc.useUtils();
   const query = trpc.sales.invoices.get.useQuery({ id }, { enabled: !!user });
+  const electronic = trpc.eInvoicing.documents.forInvoice
+    .useQuery(
+      { invoiceId: id },
+      {
+        enabled: !!user && user.role !== "rep" && has("eInvoicing"),
+        retry: false,
+      }
+    )
+    .data?.find(row => !row.returnId);
   // What the reason form is open for: "void" (the invoice), or a payment or return ID.
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -152,6 +163,20 @@ export default function SalesInvoicePage() {
           <p>
             {tr("Payment due")}: {formatDate(`${invoice.dueDate}T12:00:00`)}
           </p>
+          {electronic && (
+            <p className="mt-2 text-xs">
+              {tr("Electronic invoice number")}:{" "}
+              <a
+                dir="ltr"
+                data-i18n-dynamic="true"
+                href={electronic.link ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {electronic.uuid}
+              </a>
+            </p>
+          )}
           {invoice.status === "voided" && (
             <p className="mt-2 text-lg font-medium text-destructive">
               {tr("Voided")}
@@ -333,8 +358,18 @@ export function SalesReturnPage() {
   const { id = "", returnId } = useParams<{ id: string; returnId: string }>();
   const { user } = useAuth();
   const { tr } = useLanguage();
+  const has = useFeatures();
   const query = trpc.sales.invoices.get.useQuery({ id }, { enabled: !!user });
   const row = query.data?.returns.find(item => item.id === returnId);
+  const electronic = trpc.eInvoicing.documents.forInvoice
+    .useQuery(
+      { invoiceId: id },
+      {
+        enabled: !!user && user.role !== "rep" && has("eInvoicing"),
+        retry: false,
+      }
+    )
+    .data?.find(item => item.returnId === returnId);
   if (!query.data || !row)
     return (
       <p className="p-10 text-center text-muted-foreground">
@@ -368,6 +403,14 @@ export function SalesReturnPage() {
           <p>
             {tr("Invoice")} #{invoice.invoiceNumber}
           </p>
+          {electronic && (
+            <p className="mt-2 text-xs">
+              {tr("Electronic invoice number")}:{" "}
+              <span dir="ltr" data-i18n-dynamic="true">
+                {electronic.uuid}
+              </span>
+            </p>
+          )}
           {row.status === "voided" && (
             <p className="mt-2 text-lg font-medium text-destructive">
               {tr("Cancelled")}
