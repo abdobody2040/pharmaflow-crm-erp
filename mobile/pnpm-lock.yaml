@@ -6,7 +6,8 @@ settings:
 
 overrides:
   postcss: ^8.5.35
-  tar: ^8.0.2
+  tar: ^8.2.2
+  node-forge: ^1.5.0
   glob@>=10: ^14.0.6
   minimatch@>=9: ^11.0.8
   metro: 0.83.8
@@ -1955,8 +1956,8 @@ packages:
   nested-error-stacks@2.0.1:
     resolution: {integrity: sha512-SrQrok4CATudVzBS7coSz26QRSmlK9TzzoFbeKfcPBUFPjcQM9Rqvr/DlJkOrwI/0KcgvMub1n1g5Jt9EgRn4A==}
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -2363,8 +2364,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  tar@8.2.1:
-    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   terminal-link@2.1.1:
@@ -3237,7 +3238,7 @@ snapshots:
       glob: 14.0.9
       lan-network: 0.2.1
       minimatch: 11.0.26
-      node-forge: 1.4.5
+      node-forge: 1.6.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -3257,7 +3258,7 @@ snapshots:
       source-map-support: 0.5.21
       stacktrace-parser: 0.1.11
       structured-headers: 0.4.1
-      tar: 8.2.1
+      tar: 8.2.3
       terminal-link: 2.1.1
       undici: 6.29.2
       wrap-ansi: 7.0.0
@@ -3273,7 +3274,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.6':
     dependencies:
-      node-forge: 1.4.5
+      node-forge: 1.6.0
 
   '@expo/config-plugins@54.0.6':
     dependencies:
@@ -3817,9 +3818,7 @@ snapshots:
       metro-runtime: 0.83.8
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
     optional: true
 
   '@react-native/normalize-colors@0.81.5': {}
@@ -5047,7 +5046,7 @@ snapshots:
 
   nested-error-stacks@2.0.1: {}
 
-  node-forge@1.4.5: {}
+  node-forge@1.6.0: {}
 
   node-int64@0.4.0: {}
 
@@ -5458,7 +5457,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  tar@8.2.1: {}
+  tar@8.2.3: {}
 
   terminal-link@2.1.1:
     dependencies:
