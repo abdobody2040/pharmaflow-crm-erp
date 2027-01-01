@@ -48,5 +48,17 @@ deploy/restrict-db-user.sh
 docker compose up -d --wait app nginx caddy
 docker compose exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD app node scripts/create-admin.mjs
 
+mkdir -p backups
+if ! command -v crontab >/dev/null; then
+  echo "Schedule deploy/backup.sh to run every day: this server has no crontab."
+elif ! crontab -l 2>/dev/null | grep -q 'deploy/backup\.sh'; then
+  (crontab -l 2>/dev/null || true
+    echo "0 2 * * * cd '$PWD' && deploy/backup.sh >> backups/backup.log 2>&1") | crontab -
+  echo "A backup will run every day at 2:00, server time. Its log is backups/backup.log."
+fi
+
 echo "PharmaFlow is running at https://$domain"
-echo "Copy BACKUP_PASSPHRASE from .env to a safe place outside this server."
+echo "Copy .env to a safe place outside this server. Backups cannot be opened without it."
+if ! grep -q '^BACKUP_REMOTE=.' .env; then
+  echo "Backups stay only on this server until BACKUP_REMOTE is set in .env."
+fi

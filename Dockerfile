@@ -16,6 +16,8 @@ RUN npm install -g corepack@latest \
 COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY --from=build /app/dist ./dist
-ENV NODE_ENV=production
+# Uploaded files. The volume in docker-compose.yml takes its owner from this directory.
+RUN mkdir -p /data/uploads && chown node:node /data/uploads
+ENV NODE_ENV=production STORAGE_DIR=/data/uploads
 USER node
 CMD ["node", "dist/index.js"]

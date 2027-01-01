@@ -12,10 +12,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { formatDate } from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 import { Archive, FilePlus2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+import {
+  documentTypes,
+  maxDocumentBytes,
+} from "@shared/documents";
 
 const classifications = [
   "general",
@@ -29,18 +35,16 @@ const dateInput = () =>
 type Form = {
   documentNumber: string;
   title: string;
-  fileKey: string;
   fileName: string;
-  mimeType: string;
+  fileBase64: string;
   classification: (typeof classifications)[number];
   retentionDate: string;
 };
 const blank = (): Form => ({
   documentNumber: "",
   title: "",
-  fileKey: "",
   fileName: "",
-  mimeType: "application/pdf",
+  fileBase64: "",
   classification: "general",
   retentionDate: dateInput(),
 });
@@ -50,6 +54,9 @@ export default function DocumentsPage() {
   const canEdit = ["admin", "manager", "hr"].includes(user?.role ?? "");
   const docs = trpc.documents.list.useQuery();
   const utils = trpc.useUtils();
+  const { tr } = useLanguage();
+  // A file field can only be emptied by drawing it again.
+  const [fileInput, setFileInput] = useState(0);
   const [form, setForm] = useState<Form>(blank);
   const [versionOf, setVersionOf] = useState<{
     id: string;
@@ -57,18 +64,37 @@ export default function DocumentsPage() {
     nextVersion: number;
   } | null>(null);
   const refresh = () => utils.documents.list.invalidate();
+  const reset = () => {
+    setForm(blank());
+    setVersionOf(null);
+    setFileInput(current => current + 1);
+    refresh();
+  };
+  const onError = (error: { message: string }) =>
+    toast.error(tr(error.message));
+  const chooseFile = async (file?: File) => {
+    let fileBase64 = "";
+    if (file && file.size > maxDocumentBytes)
+      toast.error(tr("The file must be 10 MB or smaller."));
+    else if (file)
+      fileBase64 = await new Promise<string>(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+        reader.readAsDataURL(file);
+      });
+    setForm(current => ({
+      ...current,
+      fileBase64,
+      fileName: file?.name ?? "",
+    }));
+  };
   const register = trpc.documents.register.useMutation({
-    onSuccess: () => {
-      setForm(blank());
-      refresh();
-    },
+    onSuccess: reset,
+    onError,
   });
   const createVersion = trpc.documents.createVersion.useMutation({
-    onSuccess: () => {
-      setForm(blank());
-      setVersionOf(null);
-      refresh();
-    },
+    onSuccess: reset,
+    onError,
   });
   const activate = trpc.documents.activate.useMutation({ onSuccess: refresh });
   const archive = trpc.documents.archive.useMutation({ onSuccess: refresh });
@@ -83,8 +109,7 @@ export default function DocumentsPage() {
   };
   const valid =
     form.title.trim().length >= 2 &&
-    form.fileKey.trim().length >= 3 &&
-    form.fileName.trim().length >= 1 &&
+    form.fileBase64 !== "" &&
     (!versionOf ? form.documentNumber.trim().length >= 2 : true);
   return (
     <div className="space-y-6">
@@ -146,42 +171,19 @@ export default function DocumentsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Storage key</Label>
+              <Label htmlFor="document-file">File</Label>
               <Input
-                placeholder="tenant/docs/file.pdf"
-                value={form.fileKey}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    fileKey: event.target.value,
-                  }))
-                }
+                key={fileInput}
+                id="document-file"
+                type="file"
+                accept={Object.keys(documentTypes)
+                  .map(extension => `.${extension}`)
+                  .join(",")}
+                onChange={event => void chooseFile(event.target.files?.[0])}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label>File name</Label>
-              <Input
-                placeholder="policy.pdf"
-                value={form.fileName}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    fileName: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>MIME type</Label>
-              <Input
-                value={form.mimeType}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    mimeType: event.target.value,
-                  }))
-                }
-              />
+              <p className="text-xs text-muted-foreground">
+                {tr("PDF, Word, Excel or a picture, up to 10 MB.")}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label>Classification</Label>
@@ -269,7 +271,26 @@ export default function DocumentsPage() {
                   <td className="py-4">
                     <p className="font-medium">{item.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {item.documentNumber} · {item.fileName}
+                      {item.documentNumber} ·{" "}
+                      {item.fileUrl ? (
+                        <a
+                          className="text-primary underline"
+                          href={item.fileUrl}
+                          // Office files are downloaded, so they get their own name back.
+                          download={
+                            /\.(docx|xlsx)$/i.test(item.fileName)
+                              ? item.fileName
+                              : undefined
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          data-i18n-dynamic="true"
+                        >
+                          {item.fileName}
+                        </a>
+                      ) : (
+                        item.fileName
+                      )}
                     </p>
                   </td>
                   <td className="py-4">

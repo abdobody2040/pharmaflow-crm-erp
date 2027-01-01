@@ -695,7 +695,17 @@ export default function RepWorkspace() {
                   >
                     <p className="font-medium">{item.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {item.contentType} · version {item.version}
+                      {item.contentType} · version {item.version}{" "}
+                      {item.assetUrl && (
+                        <a
+                          className="text-primary underline"
+                          href={item.assetUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {tr("Open file")}
+                        </a>
+                      )}
                     </p>
                     <p className="mt-3 line-clamp-3 text-sm text-secondary-foreground">
                       {item.description ?? item.body}

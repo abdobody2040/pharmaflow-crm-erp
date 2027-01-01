@@ -194,6 +194,14 @@ export const arabicScreens: Record<string, string> = {
   "parent of": "الشركة الأم لـ",
 
   // Compliance, documents, integrations
+  "PDF, Word, Excel or a picture, up to 10 MB.":
+    "ملف PDF أو Word أو Excel أو صورة، بحد أقصى 10 ميجابايت.",
+  "The file must be 10 MB or smaller.":
+    "لازم حجم الملف يكون 10 ميجابايت أو أقل.",
+  "Choose a PDF, Word, Excel, PNG, JPEG or WEBP file.":
+    "اختر ملف PDF أو Word أو Excel أو صورة PNG أو JPEG أو WEBP.",
+  "Open file": "فتح الملف",
+  "Open receipt": "فتح الإيصال",
   "Access review accepted with immutable evidence.":
     "تم اعتماد مراجعة الصلاحيات.",
   "Change-control request recorded.": "تم تسجيل طلب التغيير.",
@@ -329,7 +337,6 @@ export const arabicScreens: Record<string, string> = {
   "Approved URL": "الرابط المعتمد",
   "Approved talking points": "نقاط العرض المعتمدة",
   "· version": "· إصدار",
-  "· asset attached": "· ملف مرفق",
   html: "نص",
   pdf: "PDF",
   image: "صورة",

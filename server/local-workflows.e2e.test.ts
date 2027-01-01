@@ -30,6 +30,10 @@ vi.mock("./db", () => ({
   },
 }));
 
+vi.mock("./storage", () => ({
+  storagePut: async (key: string) => ({ key, url: `/manus-storage/${key}` }),
+}));
+
 import {
   coachingScorecards,
   documentRecords,
@@ -188,9 +192,8 @@ describe("local workflow end-to-end evidence", () => {
     const initial = await caller(manager).documents.register({
       documentNumber: "QMS-100",
       title: "Field SOP",
-      fileKey: "tenant/docs/qms-100-v1.pdf",
       fileName: "qms-100-v1.pdf",
-      mimeType: "application/pdf",
+      fileBase64: "JVBERi0xLjQ=",
       classification: "quality",
       retentionDate: new Date("2030-01-01T00:00:00Z"),
       activateNow: true,
@@ -201,9 +204,8 @@ describe("local workflow end-to-end evidence", () => {
     const successor = await caller(manager).documents.createVersion({
       previousVersionId: initial.id,
       title: "Field SOP revised",
-      fileKey: "tenant/docs/qms-100-v2.pdf",
       fileName: "qms-100-v2.pdf",
-      mimeType: "application/pdf",
+      fileBase64: "JVBERi0xLjQ=",
       classification: "quality",
       retentionDate: new Date("2030-01-01T00:00:00Z"),
       activateNow: false,

@@ -4,13 +4,13 @@ This repository includes a **three-service Docker Compose stack**: the Node.js a
 
 | Service | Responsibility | Persistent state |
 |---|---|---|
-| `app` | React build, Express/tRPC API, JWT validation, tenant-scoped authorization | None; designed to be replaced safely |
+| `app` | React build, Express/tRPC API, JWT validation, tenant-scoped authorization | Uploaded files in the named `uploads` volume; the container itself can be replaced safely |
 | `mysql` | Authoritative transactional and compliance data | Named `mysql_data` volume |
 | `nginx` | Reverse proxy, edge rate limiting, request-size cap, and response security headers | Configuration from a read-only template |
 
 ## First Deployment
 
-The quickest path is `deploy/setup.sh <domain> <admin-email>` on a server with Docker Compose 2.24 or later, after pointing the domain's DNS record at the server and opening ports 80 and 443. It generates the secrets, starts the core services with automatic HTTPS through Caddy, applies the migrations, and creates the first platform administrator. `deploy/backup.sh` writes an encrypted backup and `deploy/check-backup.sh` proves it can be restored. The manual equivalent follows.
+The quickest path is `deploy/setup.sh <domain> <admin-email>` on a server with Docker Compose 2.24 or later, after pointing the domain's DNS record at the server and opening ports 80 and 443. It generates the secrets, starts the core services with automatic HTTPS through Caddy, applies the migrations, and creates the first platform administrator. It also schedules `deploy/backup.sh`, described under [Uploaded Files and Backups](#uploaded-files-and-backups). The manual equivalent follows.
 
 Copy the repository to the VPS, then create the runtime environment file with `cp deploy/env.template .env`. Replace every placeholder with strong, unique values. In particular, generate a random `JWT_SECRET` with at least 32 characters, and use separate long random credentials for the application database user and MySQL root account. Passwords used in `DATABASE_URL` must be URL-safe or percent-encoded.
 
@@ -20,9 +20,9 @@ Build with `docker compose build app`, start the database with `docker compose u
 
 ## TLS and VPS Hardening
 
-With `deploy/compose.https.yml`, which `deploy/setup.sh` enables, Caddy obtains and renews the HTTPS certificate and redirects HTTP. Without it, the supplied Nginx configuration listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and perform encrypted, restore-tested backups of the `mysql_data` volume.
+With `deploy/compose.https.yml`, which `deploy/setup.sh` enables, Caddy obtains and renews the HTTPS certificate and redirects HTTP. Without it, the supplied Nginx configuration listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and keep the encrypted backups described below.
 
-The application disables Express fingerprinting, caps JSON/form requests at 1 MB (24 MB for the three procedures that accept a file), applies production security headers, disables API caching, and uses an in-process application API limit of 300 requests per minute for each signed-in user, or for each IP address when nobody is signed in. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 24 MB, which accommodates approved content files and dictated audio. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
+The application disables Express fingerprinting, caps JSON/form requests at 1 MB (24 MB for the procedures that accept a file), applies production security headers, disables API caching, and uses an in-process application API limit of 300 requests per minute for each signed-in user, or for each IP address when nobody is signed in. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 24 MB, which accommodates approved content files and dictated audio. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
 
 | Variable | Purpose | Example |
 |---|---|---|
@@ -35,6 +35,10 @@ The application disables Express fingerprinting, caps JSON/form requests at 1 MB
 | `WEBHOOK_SIGNING_KEY` | HMAC key for outgoing webhook signatures | 48-byte random value |
 | `SMTP_URL` / `MAIL_FROM` | Mail server and sender for password reset and email confirmation links. Both features are off while empty | `smtps://user:password@smtp.example.com:465` |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Optional customer-approved hosted-provider credentials | Leave each unused provider blank |
+| `BACKUP_PASSPHRASE` | Encrypts backups. They cannot be opened without it | 48-byte random value |
+| `BACKUP_KEEP_DAYS` | Days to keep backups, on the server and outside it. `0` keeps all | `30` |
+| `BACKUP_REMOTE` | Where backups are copied outside the server. Empty turns the copy off | `offsite:my-bucket/pharmaflow` |
+| `RCLONE_CONFIG_OFFSITE_*` | The storage account for `BACKUP_REMOTE`; see `deploy/env.template` | S3-compatible account |
 | `APP_PORT` | Internal Node.js listener consumed by Nginx | `3000` |
 | `PUBLIC_HTTP_PORT` | Host port published by Nginx | `80` |
 | `APP_URL` | Canonical public application URL | `https://crm.example.com` |
@@ -44,6 +48,21 @@ The application disables Express fingerprinting, caps JSON/form requests at 1 MB
 | `OSRM_DATA_DIR` / `OSRM_DATASET` | Host directory and prepared regional OSRM dataset name | `./osrm-data` / `region-latest.osrm` |
 | `AI_LOCAL_MODEL_BASE_URL` / `AI_LOCAL_MODEL_API_KEY` | Private OpenAI-compatible inference endpoint and access key | `http://local-ai:8000` / private secret |
 | `AI_LOCAL_MODEL_MODEL` | Open-weight model served by the optional GPU profile | `Qwen/Qwen2.5-7B-Instruct` |
+
+## Uploaded Files and Backups
+
+Receipts, approved content and registered documents are kept on the server, in the `uploads` volume. The application serves them only to signed-in people of the same company who may see the record: an expense receipt opens for its owner and the reviewers, a registered document for administrators, managers, HR and executives. Outside Docker, `STORAGE_DIR` names the folder; the default is `uploads` under the working directory.
+
+`deploy/backup.sh` writes two encrypted files to `backups/`, one with the database and one with the uploaded files. With `BACKUP_REMOTE` set it copies them outside the server through rclone, and only after a good backup and a good copy does it delete the ones older than `BACKUP_KEEP_DAYS`, in both places. It deletes nothing but its own files. `deploy/setup.sh` schedules it for 2:00 every day when the server has `crontab`, with its log in `backups/backup.log`. A failure ends with a non-zero status and a message in that log; nobody is notified, so look at the log regularly.
+
+| Command | What it does |
+|---|---|
+| `deploy/check-backup.sh` | Restores the newest backup in a temporary database and confirms that every uploaded file it names is in the archive |
+| `deploy/check-backup.sh --remote` | The same, with the newest copy outside the server |
+| `deploy/restore.sh --fetch` | Downloads the newest copy from outside to `backups/` |
+| `deploy/restore.sh <backup-file>` | **Replaces the live database** with the backup, after asking, and puts the uploaded files back |
+
+For a new server: copy the old `.env` into the project folder, run `deploy/setup.sh`, then `deploy/restore.sh --fetch` and `deploy/restore.sh <backup-file>`. Without the old `.env`, backups cannot be opened, and the tax authority and two-step sign-in secrets cannot be read. An account that can also delete on the storage side can be misused by whoever takes over the server, so turn on versioning or object lock at the storage provider where it is offered. A restore also brings back personal data that was erased after the backup was made, so repeat those erasures.
 
 ## Self-Hosted Map Tiles
 

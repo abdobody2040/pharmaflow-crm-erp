@@ -593,7 +593,16 @@ export default function HRPage() {
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {formatDate(report.expenseDate)}{" "}
-                            {report.receiptUrl ? "· receipt attached" : ""}
+                            {report.receiptUrl && (
+                              <a
+                                className="text-primary underline"
+                                href={report.receiptUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {tr("Open receipt")}
+                              </a>
+                            )}
                           </p>
                         </div>
                         <Badge className={badgeTone(report.status)}>

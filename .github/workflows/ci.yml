@@ -105,8 +105,10 @@ jobs:
       - run: deploy/setup.sh localhost ci@example.com
       - name: The app answers over HTTPS
         run: curl --fail --silent --show-error --insecure --output /dev/null https://localhost/
-      - run: deploy/backup.sh
-      - run: deploy/check-backup.sh
+      - name: Back up, lose everything, restore
+        run: .github/rehearse-backup.sh
+        env:
+          ADMIN_EMAIL: ci@example.com
       - if: failure()
         run: |
           sudo ss -ltnp
