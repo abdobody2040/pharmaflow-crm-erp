@@ -382,7 +382,10 @@ export async function postPending(tx: Transaction, tenantId: string) {
         date: businessDay(payment.createdAt),
         sourceType: "sales_payment",
         sourceId: payment.id,
-        description: `${invoiceNumber} · ${name}`,
+        // The transfer or cheque number lets the bank statement find it.
+        description: [invoiceNumber, name, payment.reference]
+          .filter(Boolean)
+          .join(" · "),
         lines: [
           {
             accountId:
@@ -489,7 +492,7 @@ export async function postPending(tx: Transaction, tenantId: string) {
         date: payment.paidOn,
         sourceType: "supplier_payment",
         sourceId: payment.id,
-        description: name,
+        description: [name, payment.reference].filter(Boolean).join(" · "),
         lines: [
           { accountId: key.payable, amount },
           {
@@ -777,7 +780,10 @@ export async function postPending(tx: Transaction, tenantId: string) {
       eq(stockValues.ledgerEntryId, inventoryStockLedger.id)
     )
     .where(
-      and(eq(stockValues.tenantId, tenantId), isNull(stockValues.journalEntryId))
+      and(
+        eq(stockValues.tenantId, tenantId),
+        isNull(stockValues.journalEntryId)
+      )
     )
     .orderBy(inventoryStockLedger.createdAt);
   const movements = Array.from(
@@ -792,7 +798,10 @@ export async function postPending(tx: Transaction, tenantId: string) {
   );
   const written = await journal.write(
     movements.map(rows => {
-      const amount = rows.reduce((sum, row) => sum + toCents(row.value.value), 0);
+      const amount = rows.reduce(
+        (sum, row) => sum + toCents(row.value.value),
+        0
+      );
       return {
         date: businessDay(rows[0].occurredAt),
         sourceType: "stock",

@@ -314,7 +314,10 @@ export async function setUnitCost(
   const difference = value - (saved ? toCents(saved.value) : 0);
   const next = { unitCost: unitCost.toFixed(4), value: fromCents(value) };
   if (saved)
-    await tx.update(productCosts).set(next).where(eq(productCosts.id, saved.id));
+    await tx
+      .update(productCosts)
+      .set(next)
+      .where(eq(productCosts.id, saved.id));
   else await tx.insert(productCosts).values({ tenantId, productName, ...next });
   const id = randomUUID();
   await tx.insert(costChanges).values({

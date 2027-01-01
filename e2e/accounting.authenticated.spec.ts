@@ -133,6 +133,19 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
     cheque: { dueDate: "2035-03-01" },
   });
   expect(pay.error).toBeUndefined();
+  const left = (await admin.get("suppliers.get", { id: supplier.id })).data;
+  expect(left.invoices.map((row: { left: string }) => row.left).sort()).toEqual(
+    ["1000.00", "292.80"]
+  );
+  const tooMuch = await admin.post("suppliers.payments.record", {
+    requestId: crypto.randomUUID(),
+    supplierId: supplier.id,
+    invoiceId: goods.data.id,
+    amount: 300,
+    method: "cash",
+    paidOn: today,
+  });
+  expect(tooMuch.error).toMatch(/more than what is left/);
 
   const cheques = (await admin.get("accounting.cheques.list")).data;
   const cheque = (number: string) =>
@@ -196,8 +209,9 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
   });
   expect([result.gross, result.net]).toEqual(["130.00", "-920.00"]);
 
-  const sheet = (await admin.get("accounting.reports.balanceSheet", { on: today }))
-    .data;
+  const sheet = (
+    await admin.get("accounting.reports.balanceSheet", { on: today })
+  ).data;
   expect(amounts(sheet.assets)).toEqual({
     "Main cash box": "43.00",
     "Main bank account": "150.00",
@@ -214,13 +228,16 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
   );
 
   const tax = (await admin.get("accounting.reports.tax", month)).data;
-  expect(tax.sales).toEqual([{ taxRate: "14.00", base: "300.00", tax: "42.00" }]);
+  expect(tax.sales).toEqual([
+    { taxRate: "14.00", base: "300.00", tax: "42.00" },
+  ]);
   expect(tax.purchases).toEqual([
     { taxRate: "14.00", base: "570.00", tax: "79.80" },
     { taxRate: "0.00", base: "1000.00", tax: "0.00" },
   ]);
   expect(tax.due).toBe("-37.80");
-  const trial = (await admin.get("accounting.reports.trialBalance", month)).data;
+  const trial = (await admin.get("accounting.reports.trialBalance", month))
+    .data;
   expect(trial.debit).toBe(trial.credit);
 
   expect(
@@ -238,8 +255,9 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
     id: returned.id,
     reason: "It was not returned",
   });
-  const again = (await admin.get("accounting.reports.balanceSheet", { on: today }))
-    .data;
+  const again = (
+    await admin.get("accounting.reports.balanceSheet", { on: today })
+  ).data;
   expect(amounts(again.assets)).toMatchObject({
     Customers: "206.00",
     Stock: "300.00",
@@ -321,7 +339,9 @@ test("a bank statement is matched with the books and a closed month stays closed
 }) => {
   const admin = await adminOf(page.request, baseURL!, identity);
   const money = (await admin.get("accounting.accounts.money")).data;
-  const bank = money.find((row: { name: string }) => row.name === "Main bank account").id;
+  const bank = money.find(
+    (row: { name: string }) => row.name === "Main bank account"
+  ).id;
   const chart = (await admin.get("accounting.accounts.list")).data;
   const account = (name: string) =>
     chart.find((row: { name: string }) => row.name === name).id;
@@ -354,13 +374,20 @@ test("a bank statement is matched with the books and a closed month stays closed
   await page.getByRole("button", { name: "Add 3 lines" }).click();
   const charges = page.getByRole("row", { name: /Monthly charges/ });
   await expect(charges).toBeVisible();
-  await expect(page.getByRole("row", { name: /Transfer out/ })).toHaveCount(0);
+  // The other two found their match by themselves.
+  await expect(
+    page
+      .getByRole("row", { name: /Transfer out/ })
+      .getByRole("button", { name: "Remove match" })
+  ).toBeVisible();
   await charges.getByRole("button", { name: "Enter in the books" }).click();
   await charges
     .getByRole("combobox", { name: /^Account/ })
     .selectOption({ label: "Bank charges" });
   await charges.getByRole("button", { name: "Save" }).click();
-  await expect(charges).toHaveCount(0);
+  await expect(
+    charges.getByRole("button", { name: "Remove match" })
+  ).toBeVisible();
   const open = (await admin.get("accounting.bank.open", { accountId: bank }))
     .data;
   expect(open).toMatchObject({ balance: "3975.00", open: [], book: [] });
@@ -396,7 +423,13 @@ test("only the people who keep the books can see or change them", async ({
 }) => {
   const admin = await adminOf(page.request, baseURL!, identity);
   for (const role of ["rep", "hr", "manager"]) {
-    const person = await signInAs(page.request, baseURL!, identity, admin, role);
+    const person = await signInAs(
+      page.request,
+      baseURL!,
+      identity,
+      admin,
+      role
+    );
     expect((await person.get("accounting.overview")).code).toBe("FORBIDDEN");
     expect(
       (await person.get("accounting.reports.profitLoss", month)).code
@@ -414,4 +447,57 @@ test("only the people who keep the books can see or change them", async ({
   );
   expect((await accountant.get("accounting.overview")).code).toBeUndefined();
   expect((await accountant.get("hr.expenses.list")).code).toBe("FORBIDDEN");
+});
+
+test("a supplier invoice is recorded, paid from an advance, and taken back on the screen", async ({
+  authenticatedPage: page,
+}) => {
+  await page.goto("/suppliers");
+  await page.getByRole("button", { name: "Add supplier" }).click();
+  await page.getByLabel("Supplier name").fill("Delta Cold Transport");
+  await page.getByRole("button", { name: "Save supplier" }).click();
+  await page
+    .getByRole("row", { name: /Delta Cold Transport/ })
+    .getByRole("link", { name: "Open" })
+    .click();
+
+  await page.getByRole("button", { name: "Pay in advance" }).click();
+  await page.getByLabel("Amount", { exact: true }).fill("200");
+  await page.getByRole("button", { name: "Save the payment" }).click();
+  await expect(page.getByText("Nothing was paid")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Record an invoice" }).click();
+  await page.getByLabel("Number on the supplier's invoice").fill("TR-55");
+  await page.getByRole("button", { name: "Add a service or expense" }).click();
+  await page.getByLabel("Expense").selectOption({ label: "Other expenses" });
+  await page.getByLabel("Description").fill("Refrigerated truck");
+  await page.getByLabel("Unit cost").fill("500");
+  await page.getByLabel("Tax %").fill("14");
+  await page.getByRole("button", { name: "Save invoice" }).click();
+  const invoice = page.getByRole("row", { name: /TR-55.*Refrigerated/ });
+  await expect(invoice).toContainText("570.00");
+
+  await invoice.getByRole("button", { name: "Use the advance" }).click();
+  await expect(invoice).toContainText("370.00");
+  await invoice.getByRole("button", { name: "Pay", exact: true }).click();
+  await invoice.getByRole("button", { name: "Save the payment" }).click();
+  await expect(invoice).toContainText("Paid");
+  await expect(invoice.getByRole("button", { name: "Pay" })).toHaveCount(0);
+
+  // The bank transfer is taken back first; voiding then frees the advance again.
+  await page
+    .getByRole("row", { name: /Bank transfer.*370\.00/ })
+    .getByRole("button", { name: "Take back the payment" })
+    .click();
+  await page.getByLabel("Reason").fill("Wrong supplier");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(invoice).toContainText("370.00");
+  await invoice.getByRole("button", { name: "Void" }).click();
+  await page.getByLabel("Reason").fill("Wrong supplier");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(invoice).toContainText("Voided");
+  await page.goto("/suppliers");
+  await expect(
+    page.getByRole("row", { name: /Delta Cold Transport/ })
+  ).toContainText("200.00");
 });

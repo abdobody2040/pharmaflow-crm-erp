@@ -222,10 +222,8 @@ async function writeByHand(
   return written;
 }
 
-const lineText = (entry: {
-  description: string;
-  reference: string | null;
-}) => `${entry.description} ${entry.reference ?? ""}`;
+const lineText = (entry: { description: string; reference: string | null }) =>
+  `${entry.description} ${entry.reference ?? ""}`;
 
 /** Lines of a bank account that no statement line has confirmed yet. */
 const unmatchedBookLines = (

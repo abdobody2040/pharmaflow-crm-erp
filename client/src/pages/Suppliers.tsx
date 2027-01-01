@@ -82,7 +82,11 @@ function SupplierForm({
             />
           </Field>
           <Field label="Phone">
-            <Input name="phone" dir="ltr" defaultValue={supplier?.phone ?? ""} />
+            <Input
+              name="phone"
+              dir="ltr"
+              defaultValue={supplier?.phone ?? ""}
+            />
           </Field>
           <Field label="Email">
             <Input
@@ -182,7 +186,9 @@ export default function SuppliersPage() {
                 </span>
               )}
               <p className="text-xs font-normal text-muted-foreground">
-                <Name>{[row.contactName, row.phone].filter(Boolean).join(" · ")}</Name>
+                <Name>
+                  {[row.contactName, row.phone].filter(Boolean).join(" · ")}
+                </Name>
               </p>
             </Cell>
             <Cell className="font-medium">
@@ -378,7 +384,11 @@ function InvoiceForm({
                 </div>
               )}
               <Field label="Quantity">
-                {input(line, "quantity", { min: "1", max: line.max, step: "1" })}
+                {input(line, "quantity", {
+                  min: "1",
+                  max: line.max,
+                  step: "1",
+                })}
               </Field>
               <Field label="Unit cost">
                 {input(line, "unitCost", { min: "0", step: "0.01" })}
@@ -466,7 +476,7 @@ function PaymentForm({
     (field: keyof typeof form) => (event: { target: { value: string } }) =>
       setForm(current => ({ ...current, [field]: event.target.value }));
   const record = trpc.suppliers.payments.record.useMutation(
-    saved("Payment recorded.", async () => {
+    saved("Payment to the supplier saved.", async () => {
       await utils.suppliers.invalidate();
       onDone();
     })
@@ -566,7 +576,7 @@ function PaymentForm({
           </Field>
         </>
       )}
-      <Button disabled={record.isPending}>{tr("Save payment")}</Button>
+      <Button disabled={record.isPending}>{tr("Save the payment")}</Button>
       <Button type="button" variant="outline" onClick={onDone}>
         {tr("Cancel")}
       </Button>
@@ -655,7 +665,9 @@ export function SupplierDetail() {
         }
       />
       {open === "edit" && <SupplierForm supplier={supplier} onDone={close} />}
-      {open === "invoice" && <InvoiceForm details={query.data} onDone={close} />}
+      {open === "invoice" && (
+        <InvoiceForm details={query.data} onDone={close} />
+      )}
       {open === "advance" && (
         <Card>
           <CardContent className="p-5">
@@ -775,7 +787,7 @@ export function SupplierDetail() {
           );
         })}
       </DataTable>
-      <h2 className="text-base font-medium">{tr("Payments")}</h2>
+      <h2 className="text-base font-medium">{tr("Paid to the supplier")}</h2>
       <DataTable
         headers={["Date", "Payment method", "Amount", ""]}
         empty={!payments.length && "Nothing was paid to this supplier yet."}
@@ -794,7 +806,7 @@ export function SupplierDetail() {
               )}
               <p className="text-xs text-muted-foreground">
                 {payment.reversesPaymentId
-                  ? tr("Reversal")
+                  ? tr("Taken back")
                   : payment.invoiceId
                     ? `${tr("Invoice")} ${invoices.find(row => row.id === payment.invoiceId)?.reference}`
                     : tr("Paid in advance")}
@@ -822,7 +834,7 @@ export function SupplierDetail() {
                       variant="outline"
                       onClick={() => setOpen(`undo:${payment.id}`)}
                     >
-                      {tr("Reverse payment")}
+                      {tr("Take back the payment")}
                     </Button>
                   </div>
                 )

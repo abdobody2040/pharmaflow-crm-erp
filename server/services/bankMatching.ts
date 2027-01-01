@@ -33,8 +33,8 @@ export function matchStatement(statement: StatementLine[], books: BookLine[]) {
     const fits = Array.from(free)
       .filter(book => book.amount === line.amount)
       .map(book => ({ book, score: score(book) }))
-      .filter((fit): fit is { book: BookLine; score: number } =>
-        fit.score !== null
+      .filter(
+        (fit): fit is { book: BookLine; score: number } => fit.score !== null
       )
       .sort((a, b) => a.score - b.score);
     if (!fits.length || fits[1]?.score === fits[0].score) return false;

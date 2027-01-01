@@ -43,9 +43,6 @@ export function DataTable({
   );
 }
 
-export const Cell = ({
-  className,
-  ...props
-}: React.ComponentProps<"td">) => (
+export const Cell = ({ className, ...props }: React.ComponentProps<"td">) => (
   <td className={cn("px-4 py-3", className)} {...props} />
 );

@@ -56,6 +56,21 @@ export const costingRouter = router({
         })
         .from(products)
         .where(eq(products.tenantId, tenantId));
+      const uncounted = waiting.length
+        ? await tx
+            .select({
+              name: inventoryStockLedger.productName,
+              quantity: sql<string>`SUM(${inventoryStockLedger.quantityDelta})`,
+            })
+            .from(inventoryStockLedger)
+            .where(
+              and(
+                eq(inventoryStockLedger.tenantId, tenantId),
+                inArray(inventoryStockLedger.productName, waiting)
+              )
+            )
+            .groupBy(inventoryStockLedger.productName)
+        : [];
       const known = new Set(costs.map(row => row.productName));
       // A product on the price list can be given a cost before any of it arrives.
       const unknown = Array.from(
@@ -73,7 +88,8 @@ export const costingRouter = router({
           ...costs,
           ...unknown.map(productName => ({
             productName,
-            quantity: null,
+            quantity:
+              uncounted.find(row => row.name === productName)?.quantity ?? null,
             value: null,
             unitCost: null,
           })),

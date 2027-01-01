@@ -272,8 +272,7 @@ function Settle({
               }
             />
             <span>
-              {formatDate(atNoon(row.date))} ·{" "}
-              <Name>{row.description}</Name> ·{" "}
+              {formatDate(atNoon(row.date))} · <Name>{row.description}</Name> ·{" "}
               {formatCurrency(row.amount, currency)}
             </span>
           </label>
@@ -389,14 +388,18 @@ function OpenLines({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setSettling({ id: line.id, mode: "match" })}
+                      onClick={() =>
+                        setSettling({ id: line.id, mode: "match" })
+                      }
                     >
                       {tr("Choose the match")}
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setSettling({ id: line.id, mode: "enter" })}
+                      onClick={() =>
+                        setSettling({ id: line.id, mode: "enter" })
+                      }
                     >
                       {tr("Enter in the books")}
                     </Button>
@@ -429,7 +432,9 @@ function OpenLines({
       </DataTable>
       {!!data.matched.length && (
         <>
-          <h2 className="text-base font-medium">{tr("Latest matched lines")}</h2>
+          <h2 className="text-base font-medium">
+            {tr("Latest matched lines")}
+          </h2>
           <DataTable headers={["Date", "Description", "Amount", ""]}>
             {data.matched.map(line => (
               <tr key={line.id}>

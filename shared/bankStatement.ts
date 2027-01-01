@@ -22,7 +22,11 @@ export const maxStatementRows = 2000;
 
 // The value date comes last, because many statements print it beside the posting date.
 const names: Record<StatementField, RegExp[]> = {
-  date: [/^(transaction |posting )?date$/, /^(ال)?تاريخ( العملية)?$/, /date|تاريخ/],
+  date: [
+    /^(transaction |posting )?date$/,
+    /^(ال)?تاريخ( العملية)?$/,
+    /date|تاريخ/,
+  ],
   description: [/desc|details|narrative|particular/, /بيان|وصف|تفاصيل/],
   reference: [/ref|cheque|check/, /مرجع|شيك/],
   // On a bank's own statement money coming in is a credit and money going out a debit.
@@ -33,9 +37,7 @@ const names: Record<StatementField, RegExp[]> = {
 
 /** Finds the heading row and guesses which column is which; the person can correct it. */
 export function guessColumns(rows: string[][]) {
-  for (const [headerRow, cells] of Array.from(
-    rows.slice(0, 30).entries()
-  )) {
+  for (const [headerRow, cells] of Array.from(rows.slice(0, 30).entries())) {
     const taken = new Set<number>();
     const columns = Object.fromEntries(
       statementFields.map(field => {
@@ -136,10 +138,11 @@ export function readStatement(
 /** Splits a CSV file, including quoted cells that hold commas or line breaks. */
 export function readCsv(text: string): string[][] {
   const plain = text.replace(/^\uFEFF/, "");
-  const firstLine = plain.split(/\r?\n/, 1)[0];
-  const separator = [",", ";", "\t"].sort(
-    (a, b) => firstLine.split(b).length - firstLine.split(a).length
-  )[0];
+  // The first line is often a title without any separator, so more lines are looked at.
+  const firstLines = plain.split(/\r?\n/, 30);
+  const most = (separator: string) =>
+    Math.max(...firstLines.map(line => line.split(separator).length));
+  const separator = [",", ";", "\t"].sort((a, b) => most(b) - most(a))[0];
   const rows: string[][] = [[""]];
   let quoted = false;
   for (let index = 0; index < plain.length; index++) {

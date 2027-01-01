@@ -13,7 +13,7 @@ import { atNoon, isoDay } from "@/lib/days";
 import { formatCurrency, formatDate, formatMoney } from "@/lib/locale";
 import { downloadSheet } from "@/lib/sheet";
 import { trpc } from "@/lib/trpc";
-import { entrySources } from "./sources";
+import { entrySources, entryText } from "./sources";
 
 const newLine = () => ({
   key: crypto.randomUUID(),
@@ -221,7 +221,7 @@ export function Journal({ role }: { role: string }) {
                     entry.entryNumber,
                     entry.entryDate,
                     tr(entrySources[entry.sourceType] ?? entry.sourceType),
-                    entry.description,
+                    entryText(tr, entry.description),
                     tr(line.accountName),
                     Number(line.debit),
                     Number(line.credit),
@@ -254,7 +254,7 @@ export function Journal({ role }: { role: string }) {
             <Cell className="max-w-xs">
               {tr(entrySources[entry.sourceType] ?? entry.sourceType)}
               <p className="text-xs text-muted-foreground">
-                <Name>{entry.description}</Name>
+                <Name>{entryText(tr, entry.description)}</Name>
               </p>
             </Cell>
             <Cell>

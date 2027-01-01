@@ -118,7 +118,9 @@ function StockCosts({ role }: { role: string }) {
                 ? "—"
                 : formatCurrency(row.unitCost, currency)}
             </Cell>
-            <Cell>{formatCurrency(row.value ?? 0, currency)}</Cell>
+            <Cell>
+              {row.value === null ? "—" : formatCurrency(row.value, currency)}
+            </Cell>
             <Cell>
               {row.unitPrice === null
                 ? "—"
@@ -232,8 +234,8 @@ function Margins() {
               value={formatCurrency(data.cost, data.currency)}
             />
             <Stat
-              label={tr("Profit on goods")}
-              value={`${formatCurrency(data.profit, data.currency)} · ${share(Number(data.profit), Number(data.revenue))}`}
+              label={`${tr("Profit on goods")} · ${share(Number(data.profit), Number(data.revenue))}`}
+              value={formatCurrency(data.profit, data.currency)}
             />
           </div>
           <DataTable

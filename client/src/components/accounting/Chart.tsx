@@ -1,9 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
-import {
-  ledgerAccountTypes,
-  type LedgerAccountType,
-} from "@shared/accounting";
+import { ledgerAccountTypes, type LedgerAccountType } from "@shared/accounting";
 import { Cell, DataTable } from "@/components/DataTable";
 import { DayRange, thisMonth } from "@/components/DayRange";
 import { Field, selectClass } from "@/components/FormField";
@@ -16,7 +13,7 @@ import { atNoon } from "@/lib/days";
 import { formatCurrency, formatDate } from "@/lib/locale";
 import { downloadSheet } from "@/lib/sheet";
 import { RouterOutputs, trpc } from "@/lib/trpc";
-import { entrySources } from "./sources";
+import { entrySources, entryText } from "./sources";
 
 type Account = RouterOutputs["accounting"]["accounts"]["list"][number];
 export const typeNames: Record<LedgerAccountType, string> = {
@@ -172,10 +169,16 @@ function Statement({
                 tr("Account statement"),
                 ["Date", "Description", "Debit", "Credit", "Balance"].map(tr),
                 [
-                  [range.from, tr("Opening balance"), 0, 0, Number(data.opening)],
+                  [
+                    range.from,
+                    tr("Opening balance"),
+                    0,
+                    0,
+                    Number(data.opening),
+                  ],
                   ...data.rows.map(row => [
                     row.date,
-                    `${tr(entrySources[row.sourceType] ?? "")} ${row.description}`,
+                    `${tr(entrySources[row.sourceType] ?? "")} ${entryText(tr, row.description)}`,
                     Number(row.debit),
                     Number(row.credit),
                     Number(row.balance),
@@ -202,7 +205,7 @@ function Statement({
             <Cell>
               {tr(entrySources[row.sourceType] ?? row.sourceType)}
               <p className="text-xs text-muted-foreground">
-                <Name>{row.description}</Name>
+                <Name>{entryText(tr, row.description)}</Name>
               </p>
             </Cell>
             <Cell>{Number(row.debit) ? money(row.debit) : ""}</Cell>

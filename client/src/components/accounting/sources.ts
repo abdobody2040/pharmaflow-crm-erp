@@ -18,3 +18,15 @@ export const entrySources: Record<string, string> = {
   manual: "Written by hand",
   reversal: "Reversal of an entry",
 };
+
+/** The wording the system itself puts on stock movements; names and notes stay as typed. */
+export const entryText = (tr: (english: string) => string, text: string) =>
+  text
+    .split(" · ")
+    .map(part => {
+      if (part === "Purchase order received") return tr(part);
+      const [, kind, rest] =
+        part.match(/^(Sales invoice|Sales return)( \d.*)$/) ?? [];
+      return kind ? tr(kind) + rest : part;
+    })
+    .join(" · ");

@@ -103,7 +103,9 @@ function Waiting({ products }: { products: string[] }) {
   if (!products.length) return null;
   return (
     <p className="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-      {tr("The cost of some products is not known, so the profit looks higher:")}{" "}
+      {tr(
+        "The cost of some products is not known, so the profit may look higher:"
+      )}{" "}
       <Name>{products.join("، ")}</Name>
     </p>
   );

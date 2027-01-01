@@ -110,9 +110,7 @@ function MoneyForm({ kind, onDone }: { kind: Kind; onDone: () => void }) {
           <Field label={kind === "received" ? "Into account" : "From account"}>
             {choose("moneyAccountId", money)}
           </Field>
-          <Field label={kinds[kind].other}>
-            {choose("accountId", others)}
-          </Field>
+          <Field label={kinds[kind].other}>{choose("accountId", others)}</Field>
           <Field label={kind === "paid" ? "Amount with tax" : "Amount"}>
             <Input
               required

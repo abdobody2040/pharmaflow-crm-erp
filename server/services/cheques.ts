@@ -74,7 +74,9 @@ async function endCheque(
     .limit(1);
   if (!cheque) return;
   if (cheque.status === "cleared")
-    throw fail("The bank already cleared this cheque. Undo the clearing first.");
+    throw fail(
+      "The bank already cleared this cheque. Undo the clearing first."
+    );
   await tx
     .update(cheques)
     .set({ status: end.status })

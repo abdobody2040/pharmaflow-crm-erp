@@ -14,8 +14,7 @@ type Step = "deposited" | "cleared" | "uncleared" | "returned";
 
 const states = (cheque: Cheque) =>
   ({
-    held:
-      cheque.direction === "received" ? "With us" : "Given to the supplier",
+    held: cheque.direction === "received" ? "With us" : "Given to the supplier",
     deposited: "Deposited at the bank",
     cleared: "Cleared",
     returned: "Returned unpaid",

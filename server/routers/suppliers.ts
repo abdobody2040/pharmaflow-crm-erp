@@ -30,7 +30,12 @@ const readers = ["admin", "manager", "accountant", "exec"] as const;
 const writers = ["admin", "manager", "accountant"] as const;
 /** Recording what is owed and paying it are kept to the people who keep the books. */
 const bookkeepers = ["admin", "accountant"] as const;
-const stockAccounts = ["costOfSales", "priceDifference", "stockLoss", "samples"];
+const stockAccounts = [
+  "costOfSales",
+  "priceDifference",
+  "stockLoss",
+  "samples",
+];
 const id = z.string().uuid();
 const day = z.string().date();
 const amount = z.number().positive().max(999_999_999).multipleOf(0.01);
@@ -40,7 +45,9 @@ const supplierFields = z.object({
   name: z.string().trim().min(2).max(255),
   contactName: optional(160),
   phone: optional(64),
-  email: z.union([z.literal(""), z.string().trim().email().max(320)]).optional(),
+  email: z
+    .union([z.literal(""), z.string().trim().email().max(320)])
+    .optional(),
   address: optional(1000),
   taxNumber: optional(30),
   paymentDays: z.number().int().min(0).max(365).default(30),
@@ -159,8 +166,10 @@ async function awaitingInvoice(
     .filter(order => order.quantity > 0);
 }
 
-const paidOn = (invoiceId: unknown) =>
-  sql<string>`COALESCE((SELECT SUM(p.amount) FROM supplierPayments p WHERE p.invoiceId = ${invoiceId}), 0)`;
+const paidOn = () =>
+  // The table is written out, because drizzle leaves it off when only one is selected from
+  // and `id` would then mean the payment's own id.
+  sql<string>`COALESCE((SELECT SUM(p.amount) FROM supplierPayments p WHERE p.invoiceId = supplierInvoices.id), 0)`;
 
 async function invoiceLeft(
   tx: Transaction,
@@ -170,7 +179,7 @@ async function invoiceLeft(
   const [row] = await tx
     .select({
       invoice: supplierInvoices,
-      paid: paidOn(supplierInvoices.id),
+      paid: paidOn(),
     })
     .from(supplierInvoices)
     .where(
@@ -247,7 +256,7 @@ export const suppliersRouter = router({
         supplierId: supplierInvoices.supplierId,
         total: supplierInvoices.total,
         dueDate: supplierInvoices.dueDate,
-        paid: paidOn(supplierInvoices.id),
+        paid: paidOn(),
       })
       .from(supplierInvoices)
       .where(
@@ -351,7 +360,7 @@ export const suppliersRouter = router({
       const invoices = await db
         .select({
           invoice: supplierInvoices,
-          paid: paidOn(supplierInvoices.id),
+          paid: paidOn(),
         })
         .from(supplierInvoices)
         .where(
@@ -422,7 +431,8 @@ export const suppliersRouter = router({
         // Stock costs are entered by the system, not chosen on an invoice.
         charge: rows.filter(
           row =>
-            (row.type === "expense" && !stockAccounts.includes(row.systemKey ?? "")) ||
+            (row.type === "expense" &&
+              !stockAccounts.includes(row.systemKey ?? "")) ||
             row.systemKey === "fixedAssets"
         ),
       };
@@ -494,11 +504,7 @@ export const suppliersRouter = router({
             .limit(1);
           if (duplicate)
             throw fail("This supplier's invoice number is already recorded");
-          const orders = await awaitingInvoice(
-            tx,
-            scope.tenantId,
-            supplier.id
-          );
+          const orders = await awaitingInvoice(tx, scope.tenantId, supplier.id);
           const left = new Map(
             orders
               .filter(order => order.currency === currency)
@@ -604,8 +610,7 @@ export const suppliersRouter = router({
             );
           if (paid !== toCents(advance.used))
             throw fail("Reverse the invoice's payments before voiding it");
-          if (paid)
-            await moveAdvance(tx, scope, invoice, -paid);
+          if (paid) await moveAdvance(tx, scope, invoice, -paid);
           await tx
             .update(supplierInvoices)
             .set({

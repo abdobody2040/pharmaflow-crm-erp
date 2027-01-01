@@ -209,6 +209,22 @@ test("05 one company cannot read or change another", async () => {
   assert.notEqual((await m("sales.payments.record", { requestId: randomUUID(), invoiceId: sold.id, amount: 1, method: "cash" }, B.admin)).status, 200);
 });
 
+test("05 suppliers and accounts stay inside one company and away from representatives", async () => {
+  const supplier = await must(m("suppliers.create", { name: "Supplier", paymentDays: 30 }, A.admin));
+  const { money, charge } = await must(q("suppliers.accounts", undefined, A.admin));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+  const spend = { requestId: randomUUID(), kind: "paid", moneyAccountId: money[0].id, accountId: charge[0].id, amount: 5, date: today, description: "Paper" };
+  for (const proc of ["suppliers.list", "costing.stock", "accounting.overview", "accounting.accounts.list", "accounting.cheques.list"])
+    assert.equal((await q(proc, undefined, A.rep)).status, 403, `${proc} as rep`);
+  assert.equal((await m("accounting.money.record", spend, A.rep)).status, 403);
+  assert.notEqual((await q("suppliers.get", { id: supplier.id }, B.admin)).status, 200);
+  assert.notEqual((await m("suppliers.update", { id: supplier.id, name: "Mine", paymentDays: 1, status: "active" }, B.admin)).status, 200);
+  assert.notEqual((await m("suppliers.payments.record", { requestId: randomUUID(), supplierId: supplier.id, amount: 1, method: "cash", paidOn: today }, B.admin)).status, 200);
+  assert.notEqual((await m("accounting.money.record", spend, B.admin)).status, 200, "another company's accounts were used");
+  const entry = await must(m("accounting.money.record", spend, A.admin));
+  assert.match((await m("accounting.entries.reverse", { id: entry.id, date: today, reason: "Not mine" }, B.admin)).error, /Correct this/);
+});
+
 test("05 tax details, client secrets and signing keys stay inside one company", async () => {
   const address = { governorate: "Cairo", city: "Nasr", street: "Abbas", buildingNumber: "1" };
   const settings = {
