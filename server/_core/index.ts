@@ -28,6 +28,7 @@ const uploadProcedures = [
   "ai.callAssist.transcribe",
   "documents.register",
   "documents.createVersion",
+  "traceability.lists.import",
   "distributorSales.files.upload",
 ];
 const isUploadPath = (path: string) =>

@@ -29,6 +29,11 @@ import { hasLiveDocument } from "../services/eInvoicing/process";
 import { companyCurrency } from "../services/currency";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
 import {
+  batchKey,
+  hasShippedPacks,
+  recalledBatches,
+} from "../services/traceability";
+import {
   addCheque,
   chequeDetails,
   reverseSalesPayment,
@@ -776,6 +781,21 @@ export const salesRouter = router({
                 )
               )
             );
+          const recalled = ctx.features.includes("traceability")
+            ? await recalledBatches(tx, scope.tenantId)
+            : new Map();
+          const productIds = new Map(
+            lines.map(line => [line.productName, line.productId] as const)
+          );
+          const sellable = stock.filter(
+            row =>
+              !recalled.has(
+                batchKey(
+                  productIds.get(row.productName) ?? "",
+                  row.lotNumber ?? ""
+                )
+              )
+          );
           const now = new Date();
           const entries: (typeof inventoryStockLedger.$inferInsert)[] = [];
           const [last] = await tx
@@ -787,7 +807,7 @@ export const salesRouter = router({
           const invoiceNumber = Number(last.value) + 1;
           for (const [productName, quantity] of Array.from(needed)) {
             const { taken, missing } = allocateStock(
-              stock,
+              sellable,
               productName,
               quantity,
               now
@@ -868,6 +888,11 @@ export const salesRouter = router({
             await hasLiveDocument(tx, scope.tenantId, { invoiceId: invoice.id })
           )
             throw fail(atTaxAuthority);
+          if (
+            ctx.features.includes("traceability") &&
+            (await hasShippedPacks(tx, scope.tenantId, invoice.id))
+          )
+            throw fail("Cancel the scanned shipment of this invoice first");
           const issued = await stockIssuedFor(tx, scope.tenantId, invoice.id);
           const now = new Date();
           await tx.insert(inventoryStockLedger).values(

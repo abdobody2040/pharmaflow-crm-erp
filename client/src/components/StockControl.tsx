@@ -1,4 +1,8 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { toast } from "sonner";
+import { readCode } from "@shared/gs1";
+import { useFeatures } from "@/_core/hooks/useFeatures";
+import { ScanInput, useMessage } from "@/components/traceability/parts";
 import { DataTable, Name, useSalesRefresh } from "@/components/sales/parts";
 import { Field, selectClass } from "@/components/FormField";
 import { badgeTone } from "@/components/Page";
@@ -125,6 +129,51 @@ function CountSheet({
     refresh("Stock count closed.")
   );
   const editable = canManage && count.status === "open";
+  const translate = useMessage();
+  const canScan = useFeatures()("traceability");
+  const products = trpc.traceability.products.useQuery(undefined, {
+    enabled: editable && canScan,
+  });
+  const counted = useRef(new Set<string>());
+  /** Each scan adds one pack to the line of its product and batch. */
+  const scan = (text: string) => {
+    try {
+      const code = readCode(text);
+      if (code.type === "container")
+        throw new Error("Scan the packs one by one, not the carton");
+      const name = products.data?.find(
+        row => row.gtin === code.gtin
+      )?.productName;
+      if (!name) throw new Error(`No product has this code: ${code.gtin}`);
+      const serial = code.type === "pack" && `${code.gtin} ${code.serial}`;
+      if (serial && counted.current.has(serial))
+        throw new Error("This pack was already counted");
+      const matches = (lines.data ?? []).filter(
+        line =>
+          line.productName.toLowerCase() === name.toLowerCase() &&
+          (!code.lotNumber ||
+            line.lotNumber?.toLowerCase() === code.lotNumber.toLowerCase())
+      );
+      if (!matches.length)
+        throw new Error(
+          "This product and batch is not on the list. Add it below"
+        );
+      if (matches.length > 1)
+        throw new Error(
+          "This product has several batches. Type the quantity of each batch"
+        );
+      if (serial) counted.current.add(serial);
+      const [line] = matches;
+      setTyped(current => ({
+        ...current,
+        [line.id]: String(
+          Number(current[line.id] ?? line.countedQuantity ?? 0) + 1
+        ),
+      }));
+    } catch (error) {
+      toast.error(translate((error as Error).message));
+    }
+  };
   const unsaved = Object.keys(typed).length > 0;
   const addFound = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -143,6 +192,11 @@ function CountSheet({
   };
   return (
     <div className="space-y-4">
+      {editable && !!products.data?.length && (
+        <div className="max-w-xl">
+          <ScanInput label="Scan each pack to count it" onScan={scan} />
+        </div>
+      )}
       <DataTable
         headers={["Product", "Batch", "In the books", "Counted", "Difference"]}
         empty={lines.data?.length === 0 && "This warehouse has no stock."}

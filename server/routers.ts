@@ -29,6 +29,7 @@ import { incentivesRouter } from "./routers/incentives";
 import { payrollRouter } from "./routers/payroll";
 import { distributorSalesRouter } from "./routers/distributorSales";
 import { documentsRouter } from "./routers/documents";
+import { traceabilityRouter } from "./routers/traceability";
 import { integrationsRouter } from "./routers/integrations";
 
 export const appRouter = router({
@@ -53,6 +54,7 @@ export const appRouter = router({
   inventory: inventoryRouter,
   sales: salesRouter,
   samples: samplesRouter,
+  traceability: traceabilityRouter,
   eInvoicing: eInvoicingRouter,
   suppliers: suppliersRouter,
   costing: costingRouter,
