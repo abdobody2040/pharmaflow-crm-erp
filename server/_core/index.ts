@@ -24,6 +24,7 @@ const uploadProcedures = [
   "hr.expenses.submit",
   "marketing.content.create",
   "ai.callAssist.transcribe",
+  "distributorSales.files.upload",
 ];
 const isUploadPath = (path: string) =>
   path.startsWith("/api/trpc/") &&

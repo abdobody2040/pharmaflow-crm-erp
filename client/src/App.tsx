@@ -47,6 +47,9 @@ import CostsPage from "@/pages/Costs";
 import AccountingPage from "@/pages/Accounting";
 import EInvoicingPage from "@/pages/EInvoicing";
 import IncentivesPage from "@/pages/Incentives";
+import DistributorSalesPage from "@/pages/DistributorSales";
+import PayrollPage from "@/pages/Payroll";
+import PayslipPage from "@/pages/Payslip";
 import IntegrationsPage from "@/pages/Integrations";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -157,6 +160,19 @@ function Router() {
       <Route path="/incentives">
         <Framed>
           <IncentivesPage />
+        </Framed>
+      </Route>
+      <Route path="/distributor-sales">
+        <Framed>
+          <DistributorSalesPage />
+        </Framed>
+      </Route>
+      <Route path="/payroll/slips/:id">
+        <PayslipPage />
+      </Route>
+      <Route path="/payroll">
+        <Framed>
+          <PayrollPage />
         </Framed>
       </Route>
       <Route path="/inventory">

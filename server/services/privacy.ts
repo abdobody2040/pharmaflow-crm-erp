@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, like, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
+import { alias as aliasOf } from "drizzle-orm/mysql-core";
 import {
   accounts,
   accountTaxDetails,
@@ -9,6 +10,9 @@ import {
   cheques,
   collectionFollowUps,
   contacts,
+  distributorFiles,
+  distributorNames,
+  distributorSalesRows,
   fieldEventAttendees,
   fieldEvents,
   geofences,
@@ -16,6 +20,7 @@ import {
   messageConsents,
   plannedVisits,
   privacySettings,
+  products,
   salesInvoices,
   salesOrders,
   salesPayments,
@@ -36,6 +41,8 @@ export type Person = { kind: "contact" | "account"; id: string };
 export const ERASED = "—";
 /** One person or their own shop. A hospital is not a person whose data can be erased. */
 const personAccountTypes = ["hcp", "pharmacy"] as const;
+
+const productNames = aliasOf(distributorNames, "productNames");
 
 async function database() {
   const db = await getDb();
@@ -172,6 +179,8 @@ const words = {
     event: "Events",
     invoice: "Invoices",
     cheque: "Cheques",
+    distributor: "Bought from a distributor",
+    distributorName: "Name at the distributor",
     sample: "Samples received",
     followUp: "Payment follow-up",
     name: "Name",
@@ -199,6 +208,8 @@ const words = {
     event: "الفعاليات",
     invoice: "الفواتير",
     cheque: "الشيكات",
+    distributor: "مشتريات من موزع",
+    distributorName: "الاسم عند الموزع",
     sample: "عينة مستلمة",
     followUp: "متابعة سداد",
     name: "الاسم",
@@ -240,7 +251,7 @@ export async function exportPerson(
       ],
       [t.customer, t.added, day(account.createdAt)]
     );
-    const [[tax], visits, invoices, paidByCheque, samples, followUps] = await Promise.all([
+    const [[tax], visits, invoices, paidByCheque, samples, followUps, distributorAliases, bought] = await Promise.all([
       db
         .select()
         .from(accountTaxDetails)
@@ -309,6 +320,43 @@ export async function exportPerson(
           )
         )
         .orderBy(desc(collectionFollowUps.createdAt)),
+      db
+        .select({ name: distributorNames.name, code: distributorNames.code })
+        .from(distributorNames)
+        .where(
+          and(
+            eq(distributorNames.tenantId, tenantId),
+            eq(distributorNames.accountId, account.id)
+          )
+        ),
+      db
+        .select({
+          month: distributorFiles.month,
+          product: sql<string>`COALESCE(${products.name}, ${productNames.name})`,
+          quantity: distributorSalesRows.quantity,
+        })
+        .from(distributorSalesRows)
+        .innerJoin(
+          distributorFiles,
+          eq(distributorSalesRows.fileId, distributorFiles.id)
+        )
+        .innerJoin(
+          distributorNames,
+          eq(distributorSalesRows.customerNameId, distributorNames.id)
+        )
+        .innerJoin(
+          productNames,
+          eq(distributorSalesRows.productNameId, productNames.id)
+        )
+        .leftJoin(products, eq(productNames.productId, products.id))
+        .where(
+          and(
+            eq(distributorNames.tenantId, tenantId),
+            eq(distributorNames.accountId, account.id),
+            eq(distributorFiles.status, "active")
+          )
+        )
+        .orderBy(desc(distributorFiles.month)),
     ]);
     if (tax)
       rows.push(
@@ -348,6 +396,18 @@ export async function exportPerson(
       ]);
     for (const followUp of followUps)
       rows.push([t.followUp, day(followUp.createdAt), followUp.note]);
+    for (const alias of distributorAliases)
+      rows.push([
+        t.distributor,
+        t.distributorName,
+        [alias.name, alias.code].filter(Boolean).join(" - "),
+      ]);
+    for (const sale of bought)
+      rows.push([
+        t.distributor,
+        sale.month.slice(0, 7),
+        `${sale.product} (${Number(sale.quantity)})`,
+      ]);
   }
   for (const contact of people)
     rows.push(
@@ -563,6 +623,16 @@ export async function erasePerson(
         and(
           eq(collectionFollowUps.tenantId, tenantId),
           eq(collectionFollowUps.accountId, account.id)
+        )
+      );
+    // The link and the hash stay, so a later file does not bring the name back.
+    await tx
+      .update(distributorNames)
+      .set({ name: ERASED, code: null })
+      .where(
+        and(
+          eq(distributorNames.tenantId, tenantId),
+          eq(distributorNames.accountId, account.id)
         )
       );
     await tx

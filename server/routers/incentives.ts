@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   incentivePlans,
@@ -449,6 +449,22 @@ export const incentivesRouter = router({
         const scope = resolveTenantScope(ctx.user!);
         await inCompanyLock(scope.tenantId, async tx => {
           const plan = await findPlan(tx, scope, input.planId);
+          const [paid] = await tx
+            .select({ id: incentiveResults.id })
+            .from(incentiveResults)
+            .where(
+              and(
+                eq(incentiveResults.planId, plan.id),
+                eq(incentiveResults.period, input.period),
+                eq(incentiveResults.status, "approved"),
+                isNotNull(incentiveResults.payrollRunId)
+              )
+            )
+            .limit(1);
+          if (paid)
+            throw fail(
+              "These incentives are in an approved month of salaries. Cancel that month first."
+            );
           const [result] = await tx
             .update(incentiveResults)
             .set({ status: "cancelled", cancelReason: input.reason })

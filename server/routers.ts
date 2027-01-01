@@ -26,6 +26,8 @@ import { costingRouter } from "./routers/costing";
 import { accountingRouter } from "./routers/accounting";
 import { privacyRouter } from "./routers/privacy";
 import { incentivesRouter } from "./routers/incentives";
+import { payrollRouter } from "./routers/payroll";
+import { distributorSalesRouter } from "./routers/distributorSales";
 import { documentsRouter } from "./routers/documents";
 import { integrationsRouter } from "./routers/integrations";
 
@@ -56,6 +58,8 @@ export const appRouter = router({
   costing: costingRouter,
   accounting: accountingRouter,
   incentives: incentivesRouter,
+  payroll: payrollRouter,
+  distributorSales: distributorSalesRouter,
   visitRecords: visitRecordsRouter,
   documents: documentsRouter,
   integrations: integrationsRouter,
