@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "6c35f22d-ca55-459f-bfa7-b6857fe5c86d",
+  "id": "4e8bc11d-2b24-4690-8e5e-4b8df2b6659a",
   "prevId": "932c5e2b-3763-4d2f-8888-eb2bac96e50b",
   "tables": {
     "accessReviewReports": {
@@ -6124,6 +6124,304 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "incentivePlans": {
+      "name": "incentivePlans",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "period": {
+          "name": "period",
+          "type": "enum('month','quarter')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "firstPeriod": {
+          "name": "firstPeriod",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lastPeriod": {
+          "name": "lastPeriod",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "enum('EGP','USD')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "terms": {
+          "name": "terms",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "onUpdate": true,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "incentive_plans_tenant_idx": {
+          "name": "incentive_plans_tenant_idx",
+          "columns": [
+            "tenantId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "incentivePlans_tenantId_tenants_id_fk": {
+          "name": "incentivePlans_tenantId_tenants_id_fk",
+          "tableFrom": "incentivePlans",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "incentivePlans_createdBy_users_id_fk": {
+          "name": "incentivePlans_createdBy_users_id_fk",
+          "tableFrom": "incentivePlans",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "incentivePlans_id": {
+          "name": "incentivePlans_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "incentiveResults": {
+      "name": "incentiveResults",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planId": {
+          "name": "planId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "period": {
+          "name": "period",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "repUserId": {
+          "name": "repUserId",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "decimal(14,2)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "enum('EGP','USD')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('approved','cancelled')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'approved'"
+        },
+        "cancelReason": {
+          "name": "cancelReason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "incentive_results_plan_period_idx": {
+          "name": "incentive_results_plan_period_idx",
+          "columns": [
+            "planId",
+            "period"
+          ],
+          "isUnique": false
+        },
+        "incentive_results_tenant_created_idx": {
+          "name": "incentive_results_tenant_created_idx",
+          "columns": [
+            "tenantId",
+            "createdAt"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "incentiveResults_tenantId_tenants_id_fk": {
+          "name": "incentiveResults_tenantId_tenants_id_fk",
+          "tableFrom": "incentiveResults",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "incentiveResults_planId_incentivePlans_id_fk": {
+          "name": "incentiveResults_planId_incentivePlans_id_fk",
+          "tableFrom": "incentiveResults",
+          "tableTo": "incentivePlans",
+          "columnsFrom": [
+            "planId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "incentiveResults_repUserId_users_id_fk": {
+          "name": "incentiveResults_repUserId_users_id_fk",
+          "tableFrom": "incentiveResults",
+          "tableTo": "users",
+          "columnsFrom": [
+            "repUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "incentiveResults_createdBy_users_id_fk": {
+          "name": "incentiveResults_createdBy_users_id_fk",
+          "tableFrom": "incentiveResults",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "incentiveResults_id": {
+          "name": "incentiveResults_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "integrationApiKeys": {
       "name": "integrationApiKeys",
       "columns": {
@@ -9176,6 +9474,152 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "repTargets": {
+      "name": "repTargets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planId": {
+          "name": "planId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "repUserId": {
+          "name": "repUserId",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "period": {
+          "name": "period",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "goalId": {
+          "name": "goalId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target": {
+          "name": "target",
+          "type": "decimal(14,2)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "onUpdate": true,
+          "default": "(now())"
+        },
+        "updatedBy": {
+          "name": "updatedBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rep_targets_unique": {
+          "name": "rep_targets_unique",
+          "columns": [
+            "planId",
+            "period",
+            "repUserId",
+            "goalId"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "repTargets_tenantId_tenants_id_fk": {
+          "name": "repTargets_tenantId_tenants_id_fk",
+          "tableFrom": "repTargets",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "repTargets_planId_incentivePlans_id_fk": {
+          "name": "repTargets_planId_incentivePlans_id_fk",
+          "tableFrom": "repTargets",
+          "tableTo": "incentivePlans",
+          "columnsFrom": [
+            "planId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "repTargets_repUserId_users_id_fk": {
+          "name": "repTargets_repUserId_users_id_fk",
+          "tableFrom": "repTargets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "repUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "repTargets_updatedBy_users_id_fk": {
+          "name": "repTargets_updatedBy_users_id_fk",
+          "tableFrom": "repTargets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updatedBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "repTargets_id": {
+          "name": "repTargets_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "rideAlongSessions": {
       "name": "rideAlongSessions",
       "columns": {
@@ -9551,6 +9995,13 @@
         "voidReason": {
           "name": "voidReason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "voidedAt": {
+          "name": "voidedAt",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -10372,6 +10823,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "voidedAt": {
+          "name": "voidedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
@@ -10458,269 +10916,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "sampleLimits": {
-      "name": "sampleLimits",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "productName": {
-          "name": "productName",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "maxQuantity": {
-          "name": "maxQuantity",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "periodDays": {
-          "name": "periodDays",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('active','inactive')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'active'"
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "sample_limits_tenant_product_unique": {
-          "name": "sample_limits_tenant_product_unique",
-          "columns": [
-            "tenantId",
-            "productName"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "sampleLimits_tenantId_tenants_id_fk": {
-          "name": "sampleLimits_tenantId_tenants_id_fk",
-          "tableFrom": "sampleLimits",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "sampleLimits_createdBy_users_id_fk": {
-          "name": "sampleLimits_createdBy_users_id_fk",
-          "tableFrom": "sampleLimits",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "sampleLimits_id": {
-          "name": "sampleLimits_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "sampleReceipts": {
-      "name": "sampleReceipts",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "visitLogId": {
-          "name": "visitLogId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "signerName": {
-          "name": "signerName",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "statement": {
-          "name": "statement",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "strokes": {
-          "name": "strokes",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "signedAt": {
-          "name": "signedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "recordHash": {
-          "name": "recordHash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "sample_receipts_visit_unique": {
-          "name": "sample_receipts_visit_unique",
-          "columns": [
-            "visitLogId"
-          ],
-          "isUnique": true
-        },
-        "sample_receipts_tenant_idx": {
-          "name": "sample_receipts_tenant_idx",
-          "columns": [
-            "tenantId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "sampleReceipts_tenantId_tenants_id_fk": {
-          "name": "sampleReceipts_tenantId_tenants_id_fk",
-          "tableFrom": "sampleReceipts",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "sampleReceipts_visitLogId_visitLogs_id_fk": {
-          "name": "sampleReceipts_visitLogId_visitLogs_id_fk",
-          "tableFrom": "sampleReceipts",
-          "tableTo": "visitLogs",
-          "columnsFrom": [
-            "visitLogId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "sampleReceipts_createdBy_users_id_fk": {
-          "name": "sampleReceipts_createdBy_users_id_fk",
-          "tableFrom": "sampleReceipts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "sampleReceipts_id": {
-          "name": "sampleReceipts_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "sampleTransactions": {
       "name": "sampleTransactions",
       "columns": {
@@ -10794,35 +10989,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "siteId": {
-          "name": "siteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "overLimit": {
-          "name": "overLimit",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "occurredAt": {
           "name": "occurredAt",
           "type": "timestamp",
@@ -10877,38 +11043,6 @@
             "lotNumber"
           ],
           "isUnique": false
-        },
-        "sample_transactions_tenant_from_idx": {
-          "name": "sample_transactions_tenant_from_idx",
-          "columns": [
-            "tenantId",
-            "fromUserId"
-          ],
-          "isUnique": false
-        },
-        "sample_transactions_tenant_to_idx": {
-          "name": "sample_transactions_tenant_to_idx",
-          "columns": [
-            "tenantId",
-            "toUserId"
-          ],
-          "isUnique": false
-        },
-        "sample_transactions_tenant_account_idx": {
-          "name": "sample_transactions_tenant_account_idx",
-          "columns": [
-            "tenantId",
-            "accountId",
-            "occurredAt"
-          ],
-          "isUnique": false
-        },
-        "sample_transactions_compensates_idx": {
-          "name": "sample_transactions_compensates_idx",
-          "columns": [
-            "compensatesId"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -10957,32 +11091,6 @@
           "tableTo": "visitLogs",
           "columnsFrom": [
             "visitLogId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "sampleTransactions_accountId_accounts_id_fk": {
-          "name": "sampleTransactions_accountId_accounts_id_fk",
-          "tableFrom": "sampleTransactions",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "sampleTransactions_siteId_inventorySites_id_fk": {
-          "name": "sampleTransactions_siteId_inventorySites_id_fk",
-          "tableFrom": "sampleTransactions",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "siteId"
           ],
           "columnsTo": [
             "id"
@@ -11235,14 +11343,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "sampleSignatureRequired": {
-          "name": "sampleSignatureRequired",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
         },
         "statusReason": {
           "name": "statusReason",

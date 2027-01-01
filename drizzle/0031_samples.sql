@@ -43,7 +43,8 @@ ALTER TABLE `sampleTransactions` ADD CONSTRAINT `sampleTransactions_siteId_inven
 CREATE INDEX `sample_transactions_tenant_from_idx` ON `sampleTransactions` (`tenantId`,`fromUserId`);--> statement-breakpoint
 CREATE INDEX `sample_transactions_tenant_to_idx` ON `sampleTransactions` (`tenantId`,`toUserId`);--> statement-breakpoint
 CREATE INDEX `sample_transactions_tenant_account_idx` ON `sampleTransactions` (`tenantId`,`accountId`,`occurredAt`);--> statement-breakpoint
-CREATE INDEX `sample_transactions_compensates_idx` ON `sampleTransactions` (`compensatesId`);--> statement-breakpoint
+CREATE INDEX `sample_transactions_compensates_idx` ON `sampleTransactions` (`compensatesId`);
+--> statement-breakpoint
 CREATE TRIGGER `sample_receipts_insert_only_no_update` BEFORE UPDATE ON `sampleReceipts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sampleReceipts is append-only';
 --> statement-breakpoint
 CREATE TRIGGER `sample_receipts_insert_only_no_delete` BEFORE DELETE ON `sampleReceipts` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'sampleReceipts is append-only';

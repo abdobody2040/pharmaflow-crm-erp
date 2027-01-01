@@ -82,12 +82,21 @@ describe("company currency", () => {
 
   it("never adds two currencies together in payroll", async () => {
     state.results = [
-      [{ id: 1, name: "Sara" }],
+      [
+        { id: 1, name: "Sara", status: "active" },
+        { id: 2, name: "Left", status: "archived" },
+        { id: 3, name: "Left unpaid", status: "archived" },
+      ],
       [{ employeeUserId: 1 }],
       [
         { employeeUserId: 1, amount: "10.10", currency: "USD" },
         { employeeUserId: 1, amount: "100.20", currency: "EGP" },
         { employeeUserId: 1, amount: "50", currency: "EGP" },
+      ],
+      [
+        { repUserId: 1, amount: "1200.50", currency: "EGP" },
+        { repUserId: 2, amount: "300", currency: "EGP" },
+        { repUserId: 3, amount: "0", currency: "EGP" },
       ],
     ];
     const { content } = await caller("hr").hr.payroll.export({
@@ -96,8 +105,10 @@ describe("company currency", () => {
       format: "csv",
     });
     expect(content.split("\n").slice(1)).toEqual([
-      '"1","Sara","","","1","150.20","EGP"',
-      '"1","Sara","","","0","10.10","USD"',
+      '"1","Sara","","","1","150.20","EGP","1200.50"',
+      '"1","Sara","","","0","10.10","USD","0.00"',
+      // Someone who left still gets the incentive that was approved for them.
+      '"2","Left","","","0","0.00","EGP","300.00"',
     ]);
   });
 

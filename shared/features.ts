@@ -126,6 +126,13 @@ const definitions = {
     pages: ["/hr"],
     requires: [],
   },
+  incentives: {
+    label: "Sales targets and incentives",
+    group: "team",
+    procedures: ["incentives"],
+    pages: ["/incentives"],
+    requires: [],
+  },
   fleet: {
     label: "Vehicles and fuel",
     group: "team",
@@ -221,6 +228,7 @@ export const featurePresets: Record<
       "opportunities",
       "forecasts",
       "hr",
+      "incentives",
       "fleet",
       "documents",
       "analytics",

@@ -53,11 +53,11 @@ describe("HR procedure safeguards", () => {
   });
 
   it("returns CSV and XLSX payroll exports with audited, stable response shapes", async () => {
-    const employees = [{ id: 8, name: "HR User", email: "hr@example.com", department: "Field", territory: "North" }];
+    const employees = [{ id: 8, name: "HR User", email: "hr@example.com", department: "Field", territory: "North", status: "active" }];
     reset([employees, [], []]);
     const csv = await (await caller("hr")).hr.payroll.export({ periodStart: new Date("2026-08-01"), periodEnd: new Date("2026-08-31"), format: "csv" });
     expect(csv).toMatchObject({ filename: "payroll-2026-08-01-2026-08-31.csv", mimeType: "text/csv" });
-    expect(csv.content.split("\n")[0]).toBe("employeeId,employee,department,territory,approvedLeaveRequests,approvedExpenseTotal,currency");
+    expect(csv.content.split("\n")[0]).toBe("employeeId,employee,department,territory,approvedLeaveRequests,approvedExpenseTotal,currency,approvedIncentiveTotal");
     reset([employees, [], []]);
     const xlsx = await (await caller("hr")).hr.payroll.export({ periodStart: new Date("2026-08-01"), periodEnd: new Date("2026-08-31"), format: "xlsx" });
     expect(xlsx).toMatchObject({ filename: "payroll-2026-08-01-2026-08-31.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

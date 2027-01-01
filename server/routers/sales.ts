@@ -780,7 +780,11 @@ export const salesRouter = router({
           );
           await tx
             .update(salesInvoices)
-            .set({ status: "voided", voidReason: input.reason })
+            .set({
+              status: "voided",
+              voidReason: input.reason,
+              voidedAt: now,
+            })
             .where(eq(salesInvoices.id, invoice.id));
         });
         await audit(
@@ -1042,7 +1046,11 @@ export const salesRouter = router({
           }
           await tx
             .update(salesReturns)
-            .set({ status: "voided", voidReason: input.reason })
+            .set({
+              status: "voided",
+              voidReason: input.reason,
+              voidedAt: now,
+            })
             .where(eq(salesReturns.id, row.id));
         });
         await audit(
