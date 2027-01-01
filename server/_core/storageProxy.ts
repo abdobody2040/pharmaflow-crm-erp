@@ -1,6 +1,37 @@
 import type { Express } from "express";
 import { createContext } from "./context";
 import { ENV } from "./env";
+import type { User } from "../../drizzle/schema";
+import { expenseReports } from "../../drizzle/schema";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "../db";
+import { reviewerRoles as expenseReviewers } from "../routers/hr";
+import { readers as documentReaders } from "../routers/documents";
+import { storageDirectory, usesStorageService } from "../storage";
+
+const includes = (roles: readonly string[], role: string) => roles.includes(role);
+
+/** The same people who see the record on screen. An area nobody has listed stays closed. */
+async function mayOpen(user: User, key: string) {
+  const [tenantId, area] = key.split("/");
+  if (!user.tenantId || tenantId !== user.tenantId) return false;
+  if (area === "clm") return true;
+  if (area === "documents") return includes(documentReaders, user.role);
+  if (area !== "expenses") return false;
+  if (includes(expenseReviewers, user.role)) return true;
+  const [own] = await (await getDb())!
+    .select({ id: expenseReports.id })
+    .from(expenseReports)
+    .where(
+      and(
+        eq(expenseReports.tenantId, tenantId),
+        eq(expenseReports.employeeUserId, user.id),
+        eq(expenseReports.receiptKey, key)
+      )
+    )
+    .limit(1);
+  return Boolean(own);
+}
 
 export function registerStorageProxy(app: Express) {
   app.get("/manus-storage/*", async (req, res) => {
@@ -15,14 +46,18 @@ export function registerStorageProxy(app: Express) {
       res.status(401).send("Sign in first");
       return;
     }
-    const owned = [`${user.tenantId}/`, `tenants/${user.tenantId}/`].some(prefix => key.startsWith(prefix));
-    if (!user.tenantId || !owned || key.includes("..")) {
+    if (key.includes("..") || !(await mayOpen(user, key).catch(() => false))) {
       res.status(403).send("Not allowed");
       return;
     }
 
-    if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-      res.status(500).send("Storage proxy not configured");
+    if (!usesStorageService()) {
+      res.set("Cache-Control", "private, no-store");
+      // Browsers show pictures, PDF files and videos themselves. Office files are downloaded.
+      if (/\.(docx|xlsx)$/.test(key)) res.attachment();
+      res.sendFile(key, { root: storageDirectory(), cacheControl: false }, error => {
+        if (error && !res.headersSent) res.status(404).send("File not found");
+      });
       return;
     }
 

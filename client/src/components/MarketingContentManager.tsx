@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { trpc } from "@/lib/trpc";
 import { FileUp } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 export default function MarketingContentManager() {
+  const { tr } = useLanguage();
   const utils = trpc.useUtils();
   const [content, setContent] = useState({
     title: "",
@@ -186,8 +188,17 @@ export default function MarketingContentManager() {
                     <div>
                       <p className="font-medium">{item.title}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {item.contentType} · version {item.version}
-                        {item.assetUrl ? " · asset attached" : ""}
+                        {item.contentType} · version {item.version}{" "}
+                        {item.assetUrl && (
+                          <a
+                            className="text-primary underline"
+                            href={item.assetUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {tr("Open file")}
+                          </a>
+                        )}
                       </p>
                     </div>
                     <Badge className={badgeTone(item.status)}>

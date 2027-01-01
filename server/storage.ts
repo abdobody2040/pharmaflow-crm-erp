@@ -1,8 +1,15 @@
-// Preconfigured storage helpers for Manus WebDev templates
-// Uploads via Forge Server presigned URL to S3 (PUT direct).
-// Downloads return /manus-storage/{key} paths served via 307 redirect.
+// Files are kept on this server's own disk, in STORAGE_DIR. On the Manus platform, which has
+// no lasting disk, they go to its storage service through a presigned URL instead.
+// Either way they are read through /manus-storage/{key}, which checks who is asking.
 
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { ENV } from "./_core/env";
+
+export const usesStorageService = () =>
+  Boolean(ENV.forgeApiUrl && ENV.forgeApiKey);
+export const storageDirectory = () =>
+  path.resolve(process.env.STORAGE_DIR || "uploads");
 
 function getForgeConfig() {
   const forgeUrl = ENV.forgeApiUrl;
@@ -33,8 +40,16 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
+  if (!usesStorageService()) {
+    const file = path.join(storageDirectory(), key);
+    await mkdir(path.dirname(file), { recursive: true });
+    // Under its real name only once complete, so a backup never copies half a file.
+    await writeFile(`${file}.partial`, data);
+    await rename(`${file}.partial`, file);
+    return { key, url: `/manus-storage/${key}` };
+  }
+  const { forgeUrl, forgeKey } = getForgeConfig();
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
@@ -69,29 +84,4 @@ export async function storagePut(
   }
 
   return { key, url: `/manus-storage/${key}` };
-}
-
-export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
-  const key = normalizeKey(relKey);
-  return { key, url: `/manus-storage/${key}` };
-}
-
-export async function storageGetSignedUrl(relKey: string): Promise<string> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
-  const key = normalizeKey(relKey);
-
-  const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
-  getUrl.searchParams.set("path", key);
-
-  const resp = await fetch(getUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
-
-  if (!resp.ok) {
-    const msg = await resp.text().catch(() => resp.statusText);
-    throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
-  }
-
-  const { url } = (await resp.json()) as { url: string };
-  return url;
 }

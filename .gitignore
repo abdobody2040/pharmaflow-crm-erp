@@ -120,3 +120,6 @@ test-results/
 # Server data
 backups/
 osrm-data/
+
+# Files people upload, when STORAGE_DIR is not set
+/uploads/

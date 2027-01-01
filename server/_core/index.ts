@@ -26,6 +26,8 @@ const uploadProcedures = [
   "hr.expenses.submit",
   "marketing.content.create",
   "ai.callAssist.transcribe",
+  "documents.register",
+  "documents.createVersion",
   "traceability.lists.import",
   "distributorSales.files.upload",
 ];

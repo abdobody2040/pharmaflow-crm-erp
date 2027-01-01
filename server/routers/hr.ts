@@ -27,7 +27,7 @@ import { storagePut } from "../storage";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const employeeRoles = ["admin", "manager", "rep", "hr"] as const;
-const reviewerRoles = ["admin", "manager", "hr"] as const;
+export const reviewerRoles = ["admin", "manager", "hr"] as const;
 const payrollRoles = ["admin", "hr"] as const;
 const dateInput = z.coerce.date();
 const attendanceDate = () => new Date();

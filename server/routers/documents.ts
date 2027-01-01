@@ -1,23 +1,49 @@
 import { randomUUID } from "crypto";
 import { and, desc, eq } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { documentRecords } from "../../drizzle/schema";
+import { documentTypes, extensionOf, maxDocumentBytes } from "../../shared/documents";
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
+import { matchesType } from "../security/fileType";
+import { storagePut } from "../storage";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
-const readers = ["admin", "manager", "hr", "exec"] as const;
+export const readers = ["admin", "manager", "hr", "exec"] as const;
 const editors = ["admin", "manager", "hr"] as const;
 const details = z.object({
   title: z.string().trim().min(2).max(255),
-  fileKey: z.string().trim().min(3).max(1024),
   fileName: z.string().trim().min(1).max(512),
-  mimeType: z.string().trim().min(3).max(255),
+  fileBase64: z.string().min(1).max(Math.ceil(maxDocumentBytes / 3) * 4),
   classification: z
     .enum(["general", "quality", "hr", "commercial", "compliance"])
     .default("general"),
   retentionDate: z.date(),
 });
+/** Keeps the file and returns what the record says about it. */
+async function storeFile(
+  tenantId: string,
+  id: string,
+  { fileName, fileBase64 }: { fileName: string; fileBase64: string }
+) {
+  const extension = extensionOf(fileName);
+  const mimeType = Object.hasOwn(documentTypes, extension)
+    ? documentTypes[extension]
+    : undefined;
+  const file = Buffer.from(fileBase64, "base64");
+  if (!mimeType || !matchesType(file, mimeType))
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Choose a PDF, Word, Excel, PNG, JPEG or WEBP file.",
+    });
+  const { key } = await storagePut(
+    `${tenantId}/documents/${id}/file.${extension}`,
+    file,
+    mimeType
+  );
+  return { fileKey: key, fileName, mimeType };
+}
 async function evidence(
   scope: ReturnType<typeof resolveTenantScope>,
   entityId: string,
@@ -69,12 +95,19 @@ export const documentsRouter = router({
       if (!db) return [];
       const filters = [eq(documentRecords.tenantId, scope.tenantId)];
       if (input?.status) filters.push(eq(documentRecords.status, input.status));
-      return db
+      const rows = await db
         .select()
         .from(documentRecords)
         .where(and(...filters))
         .orderBy(desc(documentRecords.createdAt))
         .limit(200);
+      return rows.map(row => ({
+        ...row,
+        // Older records name a file that is kept somewhere else.
+        fileUrl: row.fileKey.startsWith(`${scope.tenantId}/documents/`)
+          ? `/manus-storage/${row.fileKey}`
+          : null,
+      }));
     }),
   register: tenantRoleProcedure(editors)
     .input(
@@ -84,6 +117,7 @@ export const documentsRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      const { fileBase64: _, ...record } = input;
       const scope = resolveTenantScope(ctx.user!);
       const db = await getDb();
       if (!db) throw new Error("Database unavailable");
@@ -103,6 +137,7 @@ export const documentsRouter = router({
         );
       const id = randomUUID();
       const status = input.activateNow ? "active" : ("draft" as const);
+      const file = await storeFile(scope.tenantId, id, input);
       await db
         .insert(documentRecords)
         .values({
@@ -111,9 +146,7 @@ export const documentsRouter = router({
           documentNumber: input.documentNumber,
           title: input.title,
           version: 1,
-          fileKey: input.fileKey,
-          fileName: input.fileName,
-          mimeType: input.mimeType,
+          ...file,
           classification: input.classification,
           retentionDate: input.retentionDate,
           status,
@@ -125,7 +158,7 @@ export const documentsRouter = router({
         id,
         "documents.registered",
         "create",
-        input,
+        { ...record, ...file },
         "Initial document version registered"
       );
       return { id, version: 1 };
@@ -138,6 +171,7 @@ export const documentsRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      const { fileBase64: _, ...record } = input;
       const scope = resolveTenantScope(ctx.user!);
       const previous = await documentForTenant(
         scope.tenantId,
@@ -149,6 +183,7 @@ export const documentsRouter = router({
       if (!db) throw new Error("Database unavailable");
       const id = randomUUID();
       const status = input.activateNow ? "active" : ("draft" as const);
+      const file = await storeFile(scope.tenantId, id, input);
       if (input.activateNow)
         await db
           .update(documentRecords)
@@ -169,9 +204,7 @@ export const documentsRouter = router({
           previousVersionId: previous.id,
           title: input.title,
           version: previous.version + 1,
-          fileKey: input.fileKey,
-          fileName: input.fileName,
-          mimeType: input.mimeType,
+          ...file,
           classification: input.classification,
           retentionDate: input.retentionDate,
           status,
@@ -183,7 +216,7 @@ export const documentsRouter = router({
         id,
         "documents.version_created",
         "create",
-        input,
+        { ...record, ...file },
         "New immutable document version registered"
       );
       return { id, version: previous.version + 1 };

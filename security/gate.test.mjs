@@ -4,7 +4,10 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { after, before, test } from "node:test";
 import ExcelJS from "exceljs";
 import { SignJWT } from "jose";
@@ -20,12 +23,11 @@ const PW = "Throwaway-Pass-2026";
 const rootEmail = `root-${run}@example.com`;
 const database = mysql.createPool({ uri: process.env.DATABASE_URL, timezone: "Z" });
 const children = [];
+const uploads = mkdtempSync(path.join(tmpdir(), "pharmaflow-uploads-"));
 let mailbox;
 
 const campaignMessages = [];
-const storageServer = createHttpServer(async (request, response) => {
-  if (request.url !== "/campaigns")
-    return response.end(JSON.stringify({ url: "https://signed.example/file" }));
+const campaignServer = createHttpServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
   campaignMessages.push(JSON.parse(body));
@@ -38,8 +40,8 @@ async function startServer(port, env = {}) {
       PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), DATABASE_URL: process.env.DATABASE_URL,
       JWT_SECRET: SECRET, APP_URL: BASE, MAIL_FROM: "test@example.com",
       SECRETS_KEY: SECRET, WEBHOOK_SIGNING_KEY: SECRET, SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
-      BUILT_IN_FORGE_API_URL: `http://127.0.0.1:${storageServer.address().port}`, BUILT_IN_FORGE_API_KEY: "x",
-      MARKETING_EMAIL_WEBHOOK_URL: `http://127.0.0.1:${storageServer.address().port}/campaigns`, MARKETING_EMAIL_WEBHOOK_TOKEN: "x", ...env,
+      STORAGE_DIR: uploads,
+      MARKETING_EMAIL_WEBHOOK_URL: `http://127.0.0.1:${campaignServer.address().port}/campaigns`, MARKETING_EMAIL_WEBHOOK_TOKEN: "x", ...env,
     },
     stdio: ["ignore", "ignore", "ignore"],
   });
@@ -117,7 +119,7 @@ async function company(target, name) {
 
 before(async () => {
   mailbox = await openMailbox();
-  await new Promise(done => storageServer.listen(0, "127.0.0.1", done));
+  await new Promise(done => campaignServer.listen(0, "127.0.0.1", done));
   await startServer(PORT);
   const salt = randomBytes(16).toString("base64url");
   await database.execute(
@@ -131,7 +133,8 @@ before(async () => {
 after(async () => {
   children.forEach(child => child.kill());
   mailbox?.close();
-  storageServer.close();
+  campaignServer.close();
+  rmSync(uploads, { recursive: true });
   await database.end();
 });
 
@@ -395,14 +398,43 @@ test("11 an HTML file that claims to be a PNG is refused", async () => {
   }, A.rep);
   assert.equal(result.status, 400, `the content was not checked; the request reached storage: ${result.error}`);
 });
-test("11 uploaded files open only for their own company", async () => {
-  const [[tenant]] = await database.execute("SELECT id FROM tenants WHERE slug = ?", [A.slug]);
-  const get = token => fetch(`${BASE}/manus-storage/${tenant.id}/expenses/receipt.png`, {
-    redirect: "manual", headers: token ? { authorization: `Bearer ${token}` } : {},
-  });
-  assert.equal((await get()).status, 401);
-  assert.equal((await get(B.admin)).status, 403);
-  assert.equal((await get(A.rep)).status, 307);
+test("11 uploaded files open only for the people who may see the record", async () => {
+  const open = (url, token) => fetch(BASE + url, { headers: { "x-forwarded-for": ip(), ...(token && { authorization: `Bearer ${token}` }) } });
+  const picture = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(2000)]);
+  const { receiptUrl } = await must(m("hr.expenses.submit", {
+    category: "meals", amount: 10, expenseDate: "2026-12-01", receiptDataUrl: `data:image/png;base64,${picture.toString("base64")}`,
+  }, A.rep));
+  const mine = await open(receiptUrl, A.rep);
+  assert.equal(mine.status, 200);
+  assert.equal(mine.headers.get("content-type"), "image/png");
+  assert.match(mine.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(Buffer.from(await mine.arrayBuffer()), picture);
+  assert.equal((await open(receiptUrl, A.manager)).status, 200);
+  assert.equal((await open(receiptUrl)).status, 401);
+  assert.equal((await open(receiptUrl, B.admin)).status, 403);
+  assert.equal((await open(receiptUrl, A.exec)).status, 403, "a colleague opened someone else's receipt");
+
+  const details = { title: "Policy", retentionDate: new Date("2035-01-01") };
+  const document = (fileName, content) => m("documents.register", {
+    ...details, documentNumber: `D-${randomUUID()}`, fileName, fileBase64: Buffer.from(content).toString("base64"),
+  }, A.hr);
+  await must(document("policy.pdf", "%PDF-1.4 text"));
+  await must(document("policy.docx", "PK\x03\x04 text"));
+  for (const [name, content] of [["page.html", "<script>alert(1)</script>"], ["policy.pdf", "<script>alert(1)</script>"], ["constructor", "x"]])
+    assert.equal((await document(name, content)).status, 400, `${name} was accepted`);
+  const files = Object.fromEntries((await must(q("documents.list", undefined, A.hr))).map(row => [row.fileName, row.fileUrl]));
+  assert.equal((await open(files["policy.pdf"], A.exec)).status, 200);
+  assert.match((await open(files["policy.docx"], A.hr)).headers.get("content-disposition"), /^attachment/);
+  assert.equal((await open(files["policy.pdf"], A.rep)).status, 403, "a representative opened a company document");
+
+  const tenant = receiptUrl.split("/")[2];
+  for (const [path, status] of [
+    [`/manus-storage/${tenant}/clm/missing.pdf`, 404],
+    [`/manus-storage/${tenant}/clm/`, 404],
+    [`/manus-storage/${tenant}/clm/..%2f..%2f..%2f..%2fetc%2fpasswd`, 403],
+    [`/manus-storage/${tenant}/other/file.pdf`, 403],
+    [`/manus-storage/tenants/${tenant}/ai-dictation/note.webm`, 403],
+  ]) assert.equal((await open(path, A.admin)).status, status, path);
 });
 
 test("13 no other site is allowed by CORS", async () => {
