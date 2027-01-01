@@ -4,6 +4,7 @@ import {
   calculatePay,
   figuresFor,
   noAdjustments,
+  salaryEntry,
   salaryTermsSchema,
   yearlyTax,
   type PayInput,
@@ -223,5 +224,36 @@ describe("what can be entered", () => {
     expect(openMonths([], now)).toHaveLength(12);
     expect(openMonths([{ month: "2027-01-01" }], now)).toEqual(["2027-02-01"]);
     expect(openMonths([{ month: "2027-03-01" }], now)).toEqual([]);
+  });
+});
+
+describe("salaries in the accounts", () => {
+  const byAccount = (slips: Parameters<typeof salaryEntry>[0]) =>
+    Object.fromEntries(
+      salaryEntry(slips).map(line => [line.account, line.amount / 100])
+    );
+
+  it("splits a month into what is owed to whom, and balances", () => {
+    const first = pay({
+      adjustments: {
+        penaltyDays: 1,
+        loan: 500,
+        deductions: [{ name: "Phone", amount: 40.25 }],
+      },
+    });
+    const second = pay({ adjustments: { dayOvertime: 3 } });
+    const entry = byAccount([first, second]);
+    expect(entry.salaries).toBeCloseTo(
+      first.gross + second.gross + first.employerInsurance * 2
+    );
+    expect(entry.salariesOwed).toBeCloseTo(-(first.net + second.net));
+    // 10,000 insured: 11.5% and 19.25% in 2027, for two people.
+    expect(entry.socialInsurance).toBe(-6150);
+    expect(entry.staffLoans).toBe(-500);
+    // A day of 10,000 / 30, the martyrs fund twice, and the phone.
+    expect(entry.salaryDeductions).toBeCloseTo(-(333.33 + 5 + 5 + 40.25));
+    expect(
+      salaryEntry([first, second]).reduce((sum, line) => sum + line.amount, 0)
+    ).toBe(0);
   });
 });

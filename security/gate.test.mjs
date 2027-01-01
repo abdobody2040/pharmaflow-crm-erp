@@ -631,6 +631,22 @@ test("salaries: only administrators and HR see them, and only inside their compa
   const approvals = await Promise.all([1, 2].map(() => m("payroll.approve", { month, net }, A.admin)));
   assert.deepEqual(approvals.map(result => result.status).sort(), [200, 400], "a month was approved twice");
 
+  // The month reaches the books once, as a balanced total without names.
+  const salaryEntries = async who => {
+    await must(q("accounting.overview", undefined, who));
+    const [lines] = await database.execute(
+      "SELECT e.sourceType, e.description, a.systemKey, l.debit - l.credit AS amount FROM journalEntries e JOIN journalLines l ON l.entryId = e.id JOIN ledgerAccounts a ON a.id = l.accountId WHERE e.sourceType LIKE 'payroll%' AND e.tenantId = (SELECT tenantId FROM users WHERE id = ?)",
+      [who === A.admin ? A.ids.rep : B.ids.rep]);
+    return lines;
+  };
+  await Promise.all([1, 2].map(() => q("accounting.overview", undefined, A.admin)));
+  const posted = await salaryEntries(A.admin);
+  const inBooks = name => Number(posted.filter(line => line.systemKey === name).map(line => line.amount));
+  assert.equal(inBooks("salariesOwed"), -net);
+  assert.equal(Math.round(posted.reduce((sum, line) => sum + Number(line.amount) * 100, 0)), 0);
+  assert.deepEqual([...new Set(posted.map(line => line.description))], [`Salaries · ${month.slice(0, 7)}`]);
+  assert.deepEqual(await salaryEntries(B.admin), []);
+
   const [slip] = await must(q("payroll.mine", undefined, A.rep));
   await must(q("payroll.slip", { id: slip.id }, A.rep));
   for (const who of [A.manager, A.exec, B.admin])
@@ -639,6 +655,12 @@ test("salaries: only administrators and HR see them, and only inside their compa
   assert.equal((await m("payroll.cancel", { month, reason: "not mine" }, B.admin)).status, 400);
   const log = JSON.stringify(await must(q("compliance.audit.list", { entityType: "payroll" }, A.exec)));
   assert.ok(log.includes("payroll.approved") && !log.includes("10000"), "the audit log shows a salary");
+
+  await must(m("payroll.cancel", { month, reason: "correction" }, A.admin));
+  const undone = await salaryEntries(A.admin);
+  assert.ok(undone.some(line => line.sourceType === "payroll_cancelled"));
+  for (const key of new Set(undone.map(line => line.systemKey)))
+    assert.equal(Math.round(undone.filter(line => line.systemKey === key).reduce((sum, line) => sum + Number(line.amount) * 100, 0)), 0, key);
 });
 test("distributor sales: other companies' files, names and customers stay out of reach", async () => {
   const now = new Date();
