@@ -2,6 +2,7 @@ import { z } from "zod";
 import { features, withRequired } from "../../shared/features";
 import { changeTenantLifecycle, listTenants, provisionTenant, setTenantFeatures } from "../db";
 import { hashPassword } from "../security/localJwt";
+import { companyAdmin, resetTwoStep } from "../services/twoStep";
 import { router, superAdminProcedure } from "../_core/trpc";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,96}$/, "Use 3–96 lowercase letters, digits, or hyphens.");
@@ -30,6 +31,14 @@ export const platformRouter = router({
     reason: z.string().trim().min(5).max(500),
   }).refine(value => value.status || value.planTier, { message: "Provide a status or plan tier change." }))
     .mutation(({ ctx, input }) => changeTenantLifecycle(ctx.user!.id, input.tenantId, input)),
+  /** For a company administrator who lost the phone and the recovery codes. Confirm who they are first. */
+  resetAdminTwoStep: superAdminProcedure.input(z.object({
+    tenantId: z.string().uuid(),
+    email: z.string().trim().email().max(320),
+  })).mutation(async ({ ctx, input }) => {
+    await resetTwoStep(await companyAdmin(input.tenantId, input.email), ctx.user!.id, "Two-step sign-in reset by the platform operator");
+    return { success: true } as const;
+  }),
   setFeatures: superAdminProcedure.input(z.object({
     tenantId: z.string().uuid(),
     features: featureList,

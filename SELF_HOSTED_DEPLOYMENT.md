@@ -22,7 +22,7 @@ Build with `docker compose build app`, start the database with `docker compose u
 
 With `deploy/compose.https.yml`, which `deploy/setup.sh` enables, Caddy obtains and renews the HTTPS certificate and redirects HTTP. Without it, the supplied Nginx configuration listens on HTTP only, allowing a VPS operator to choose their organization’s certificate-management approach. Before production use, terminate TLS in Nginx or a trusted network edge, redirect HTTP to HTTPS, and update `APP_URL` to the canonical `https://` URL. Restrict firewall ingress to ports 80 and 443, allow SSH only from approved administration networks, set host time synchronization to UTC/NTP, and perform encrypted, restore-tested backups of the `mysql_data` volume.
 
-The application disables Express fingerprinting, caps JSON/form requests at 1 MB (24 MB for the three procedures that accept a file), applies production security headers, disables API caching, and uses an in-process 300-request-per-minute application API limit. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 24 MB, which accommodates approved content files and dictated audio. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
+The application disables Express fingerprinting, caps JSON/form requests at 1 MB (24 MB for the three procedures that accept a file), applies production security headers, disables API caching, and uses an in-process application API limit of 300 requests per minute for each signed-in user, or for each IP address when nobody is signed in. Nginx applies the independent edge limit of 20 requests per second with a bounded burst. The reverse proxy caps request bodies at 24 MB, which accommodates approved content files and dictated audio. Set `TRUST_PROXY=true` only when this supplied Nginx proxy is the immediate and trusted source of forwarded client IP headers.
 
 | Variable | Purpose | Example |
 |---|---|---|
@@ -31,7 +31,7 @@ The application disables Express fingerprinting, caps JSON/form requests at 1 MB
 | `MYSQL_ROOT_PASSWORD` | Database administration credential | Separate long random secret |
 | `JWT_SECRET` | HMAC key for local JWT issuance and validation | 48-byte random value |
 | `JWT_SECRET_PREVIOUS` | Old signing key, kept for 8 hours after a planned change of `JWT_SECRET`. Leave empty if the old key leaked | Empty |
-| `SECRETS_KEY` | Encrypts the tax authority client secrets in the database | 48-byte random value |
+| `SECRETS_KEY` | Encrypts the tax authority client secrets and the two-step sign-in secrets in the database | 48-byte random value |
 | `WEBHOOK_SIGNING_KEY` | Makes the signing secret of each webhook address; changing it changes all of those secrets | 48-byte random value |
 | `SMTP_URL` / `MAIL_FROM` | Mail server and sender for password reset and email confirmation links. Both features are off while empty | `smtps://user:password@smtp.example.com:465` |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Optional customer-approved hosted-provider credentials | Leave each unused provider blank |

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./db", () => ({ getTenantById: async (id: string) => ({ id, status: "active" }), getDb: async () => null, appendAuditEvent: vi.fn(), createVisit: vi.fn(), createSampleTransaction: vi.fn(), createSignature: vi.fn(), listVisits: vi.fn(), listSampleTransactions: vi.fn(), listSignatures: vi.fn() }));
+vi.mock("./db", () => ({ getTenantById: async (id: string) => ({ id, status: "active" }), getDb: async () => null, appendAuditEvent: vi.fn(), createVisit: vi.fn(), createSignature: vi.fn(), listVisits: vi.fn(), listSampleTransactions: vi.fn(), listSignatures: vi.fn() }));
 import { appRouter } from "./routers";
 
 const rep = { id: 91, openId: "local:rep", tenantId: "tenant-a", name: "Rep", email: "rep@example.com", passwordHash: null, loginMethod: "local_jwt", role: "rep" as const, department: null, territory: null, hireDate: null, status: "active" as const, createdAt: new Date(), updatedAt: new Date(), createdBy: 1, lastSignedIn: new Date() };

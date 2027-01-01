@@ -29,7 +29,7 @@ Send the key in every request: \`Authorization: Bearer pf_v1_…\`. Keys are iss
 
 **Reading what changed:** lists answer \`{ data, nextCursor, asOf }\`. Read pages with \`cursor\` until \`nextCursor\` is empty, keep \`asOf\` of the first page, and send it as \`changedSince\` next time.
 
-**Limit:** 300 requests a minute.
+**Limit:** 300 requests a minute for each key.
 
 **Webhooks:** PharmaFlow can also send a message when something changes. The body is \`{ id, type, createdAt, apiKeyId, data }\`, where \`data\` is the record as this API shows it, and \`apiKeyId\` names the key that made the change, if a key did. Messages follow standardwebhooks.com: check \`webhook-signature\` with the address's secret. Answer with a 2xx code within 5 seconds. Otherwise the message is sent again, 8 times over about two days. A message can arrive twice or out of order, so use \`webhook-id\` to skip repeats.`;
 

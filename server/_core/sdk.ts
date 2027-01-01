@@ -348,6 +348,7 @@ function buildCronUser(
     passwordHash: null,
     tokenVersion: 0,
     emailVerifiedAt: null,
+  twoStepEnabledAt: null,
     loginMethod: "cron_jwt",
     role: "super_admin",
     department: null,

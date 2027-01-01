@@ -100,6 +100,9 @@ const line = z.object({
   productCode: z.string(),
   productName: z.string(),
   quantity: z.number(),
+  bonusQuantity: z
+    .number()
+    .describe("Free units on top of quantity; they leave the warehouse too"),
   unitPrice: money,
   discountPercent: z.number(),
   taxRate: z.number(),
@@ -169,6 +172,7 @@ export const salesReturn = z.object({
       lotNumber: z.string().nullable(),
       expiryDate: day.nullable(),
       quantity: z.number(),
+      bonusQuantity: z.number(),
       condition: z.enum(["sellable", "damaged"]),
       netAmount: money,
       taxAmount: money,
@@ -342,6 +346,7 @@ async function orderLines(db: Database, orderIds: string[]) {
         productCode,
         productName: line.productName,
         quantity: line.quantity,
+        bonusQuantity: line.bonusQuantity,
         unitPrice: Number(line.unitPrice),
         discountPercent: Number(line.discountPercent),
         taxRate: Number(line.taxRate),
@@ -552,6 +557,7 @@ export async function returns(
           lotNumber: salesReturnLines.lotNumber,
           expiryDate: dayText(salesReturnLines.expiryDate),
           quantity: salesReturnLines.quantity,
+          bonusQuantity: salesReturnLines.bonusQuantity,
           condition: salesReturnLines.condition,
           netAmount: salesReturnLines.netAmount,
           taxAmount: salesReturnLines.taxAmount,

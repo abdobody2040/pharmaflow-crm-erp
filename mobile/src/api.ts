@@ -1,3 +1,4 @@
+import type { SampleBag } from "../../shared/samples";
 import type { Account, Shift, Stop } from "./session";
 import type { QueuedItem } from "./queue";
 import {
@@ -64,32 +65,84 @@ export function serverAddress(text: string, allowHttp = false): string | null {
     : null;
 }
 
-type SignedInUser = Account["user"] & { features: string[] };
+type SignedInUser = Account["user"] & {
+  features: string[];
+  twoStepEnabled: boolean;
+  twoStepRequired: boolean;
+};
+type Session = { token: string; user: SignedInUser; secondStep: null };
+type LoginAnswer = Session | { token: null; user: null; secondStep: string };
+
+export type SignInStep =
+  | { step: "done"; account: Account }
+  /** The password was right; a code from the authenticator app is still missing. */
+  | { step: "code"; finish: (code: string) => Promise<SignInStep> }
+  /** The company requires two steps and this account has one, so it is set up here. */
+  | { step: "setup"; key: string; uri: string; confirm: Confirm };
+type Confirm = (
+  code: string
+) => Promise<{ account: Account; recoveryCodes: string[] }>;
 
 export async function signIn(
   apiBaseUrl: string,
   email: string,
   password: string,
   tenantSlug: string
-): Promise<Account> {
-  const { token, user } = await mutation<{ token: string; user: SignedInUser }>(
-    { apiBaseUrl },
-    "auth.localLogin",
-    {
-      email: email.trim(),
-      password,
-      tenantSlug: tenantSlug.trim().toLowerCase() || undefined,
-      returnToken: true,
-    }
-  );
-  const { features, id, name, email: address, role } = user;
-  return {
+): Promise<SignInStep> {
+  const slug = tenantSlug.trim().toLowerCase();
+  const accountOf = ({ token, user }: Session): Account => ({
     apiBaseUrl,
     accessToken: token,
-    tenantSlug: tenantSlug.trim().toLowerCase(),
-    user: { id, name, email: address, role },
-    features,
+    tenantSlug: slug,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    features: user.features,
+  });
+  const next = async (answer: LoginAnswer): Promise<SignInStep> => {
+    if (!answer.user)
+      return {
+        step: "code",
+        finish: async code =>
+          next(
+            await mutation<LoginAnswer>({ apiBaseUrl }, "auth.finishLogin", {
+              secondStep: answer.secondStep,
+              code,
+              returnToken: true,
+            })
+          ),
+      };
+    if (!answer.user.twoStepRequired || answer.user.twoStepEnabled)
+      return { step: "done", account: accountOf(answer) };
+    const server = { apiBaseUrl, accessToken: answer.token };
+    const { secret, uri } = await mutation<{ secret: string; uri: string }>(
+      server,
+      "auth.twoStep.start",
+      { password }
+    );
+    return {
+      step: "setup",
+      key: secret,
+      uri,
+      confirm: async code => {
+        const confirmed = await mutation<Session & { recoveryCodes: string[] }>(
+          server,
+          "auth.twoStep.confirm",
+          { code, returnToken: true }
+        );
+        return {
+          account: accountOf(confirmed),
+          recoveryCodes: confirmed.recoveryCodes,
+        };
+      },
+    };
   };
+  return next(
+    await mutation<LoginAnswer>({ apiBaseUrl }, "auth.localLogin", {
+      email: email.trim(),
+      password,
+      tenantSlug: slug || undefined,
+      returnToken: true,
+    })
+  );
 }
 
 export type PlannedVisit = {
@@ -110,6 +163,8 @@ export type OfflineCopy = {
   plan: PlannedVisit[];
   accounts: Customer[];
   products: string[];
+  /** Null when the company has no samples; missing in a copy saved by an older app. */
+  samples?: SampleBag | null;
 };
 
 /** Null when the session is no longer valid. */
@@ -145,6 +200,10 @@ export function sendQueued(account: Account, item: QueuedItem) {
         ...payload,
         clientMutationId: item.id,
         occurredAt: new Date(payload.occurredAt),
+        receipt: payload.receipt && {
+          ...payload.receipt,
+          signedAt: new Date(payload.receipt.signedAt),
+        },
       });
     case "location":
       return mutation(account, "rep.location", {

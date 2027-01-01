@@ -4,10 +4,8 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
-import { FileSignature, PackageCheck } from "lucide-react";
 import { AccessDenied } from "./Tenants";
 
-type RegistryKind = "samples" | "signatures";
 type SampleRow = {
   id: string;
   productName: string;
@@ -27,52 +25,26 @@ type SignatureRow = {
   signedAt: Date;
   status: string;
 };
-const config = {
-  samples: {
-    eyebrow: "Chain of custody",
-    title: "Sample transactions",
-    description:
-      "Allocation, hand-off, returns, and adjustments are immutable transactions tied to lot and expiry data.",
-    icon: PackageCheck,
-  },
-  signatures: {
-    eyebrow: "Electronic records",
-    title: "E-signatures",
-    description:
-      "Signature meaning, signer, subject reference, and intent are preserved in append-only evidence.",
-    icon: FileSignature,
-  },
-};
-export default function ComplianceRegistry({ kind }: { kind: RegistryKind }) {
+export default function SignatureRegistry() {
   const { user } = useAuth();
   const allowed = !!user && ["admin", "manager", "exec"].includes(user.role);
-  const item = config[kind];
-  const samples = trpc.compliance.samples.list.useQuery(undefined, {
-    enabled: allowed && kind === "samples",
-  });
   const signatures = trpc.compliance.signatures.list.useQuery(undefined, {
-    enabled: allowed && kind === "signatures",
+    enabled: allowed,
   });
   if (!allowed) return <AccessDenied />;
-  const { data: records, isLoading: loading } =
-    kind === "samples" ? samples : signatures;
   return (
     <div className="space-y-6">
-      <PageHeader title={item.title} description={item.description} />
+      <PageHeader
+        title="E-signatures"
+        description="Signature meaning, signer, subject reference, and intent are preserved in append-only evidence."
+      />
       <Card className="overflow-hidden border-border bg-card">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            {kind === "samples" ? (
-              <SampleTable
-                records={records as SampleRow[] | undefined}
-                loading={loading}
-              />
-            ) : (
-              <SignatureTable
-                records={records as SignatureRow[] | undefined}
-                loading={loading}
-              />
-            )}
+            <SignatureTable
+              records={signatures.data}
+              loading={signatures.isLoading}
+            />
           </div>
         </CardContent>
       </Card>
@@ -106,7 +78,7 @@ function Empty({
     </tr>
   );
 }
-function SampleTable({
+export function SampleTable({
   records,
   loading,
 }: {

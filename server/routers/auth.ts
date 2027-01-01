@@ -1,15 +1,18 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import type { User } from "../../drizzle/schema";
 import { COOKIE_NAME } from "../../shared/const";
 import { getSessionCookieOptions } from "../_core/cookies";
 import { appendAuditEvent, revokeSessions, findLocalUser, getUserById, setPlatformUserPassword, setUserPassword } from "../db";
-import { resolveTenantScope, userFeatures } from "../security/access";
-import { hashPassword, issueAccessToken, verifyPassword } from "../security/localJwt";
+import { resolveTenantScope, userCompany } from "../security/access";
+import { hashPassword, issueAccessToken, issueSecondStepToken, verifyPassword, verifySecondStepToken } from "../security/localJwt";
+import type { TrpcContext } from "../_core/context";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { limitAttempts, reserveLoginAttempt } from "../security/loginLimit";
 import { endSession, startSession } from "../security/session";
 import { sendAccountLink, useAccountLink } from "../services/accountLinks";
 import { mailIsConfigured } from "../services/mail";
+import { checkSecondStep, confirmTwoStep, disableTwoStep, renewRecoveryCodes, startTwoStep, twoStepStatus } from "../services/twoStep";
 import { newPassword } from "./directory";
 
 const safeUser = async (user: NonNullable<Awaited<ReturnType<typeof findLocalUser>>>) => ({
@@ -22,7 +25,8 @@ const safeUser = async (user: NonNullable<Awaited<ReturnType<typeof findLocalUse
   territory: user.territory,
   status: user.status,
   emailVerified: Boolean(user.emailVerifiedAt),
-  features: await userFeatures(user),
+  twoStepEnabled: Boolean(user.twoStepEnabledAt),
+  ...(await userCompany(user)),
 });
 
 const tenantSlug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,96}$/).optional();
@@ -31,6 +35,28 @@ const linkToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 function requireMail() {
   if (!mailIsConfigured())
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Email is not set up on this server. Ask your administrator to reset your password." });
+}
+
+const password = z.string().min(1).max(128);
+const twoStepCode = z.string().trim().min(6).max(32);
+
+async function openSession(ctx: TrpcContext, user: User, returnToken: boolean) {
+  const token = returnToken ? await issueAccessToken(user) : null;
+  if (!returnToken) await startSession(ctx.req, ctx.res, user);
+  return { token, user: await safeUser(user), secondStep: null };
+}
+
+/** A change to how the account signs in ends its sessions, so this one is opened again. */
+async function renewSession(ctx: TrpcContext, returnToken: boolean) {
+  const user = await getUserById(ctx.user!.id);
+  if (!user) throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid credentials or inactive account." });
+  return openSession(ctx, user, returnToken);
+}
+
+async function requirePassword(user: User, value: string) {
+  limitAttempts({ [`password-check:${user.id}`]: 10 });
+  if (!user.passwordHash || !(await verifyPassword(value, user.passwordHash)))
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The current password is incorrect." });
 }
 
 export const authRouter = router({
@@ -59,9 +85,46 @@ export const authRouter = router({
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid credentials or inactive account." });
     }
     succeeded();
-    if (input.returnToken) return { token: await issueAccessToken(user), user: await safeUser(user) };
-    await startSession(ctx.req, ctx.res, user);
-    return { token: null, user: await safeUser(user) };
+    if (user.twoStepEnabledAt)
+      return { token: null, user: null, secondStep: await issueSecondStepToken(user) };
+    return openSession(ctx, user, input.returnToken);
+  }),
+  /** The second step: a code from the phone, or one of the recovery codes. */
+  finishLogin: publicProcedure.input(z.object({
+    secondStep: z.string().max(1000),
+    code: twoStepCode,
+    returnToken: z.boolean().default(false),
+  })).mutation(async ({ ctx, input }) => {
+    const claims = await verifySecondStepToken(input.secondStep).catch(() => null);
+    const user = claims && (await getUserById(claims.userId));
+    if (!user || user.status !== "active" || user.tokenVersion !== claims.version)
+      throw new TRPCError({ code: "UNAUTHORIZED", message: "This took too long. Enter your password again." });
+    await checkSecondStep(user, input.code);
+    return openSession(ctx, user, input.returnToken);
+  }),
+  twoStep: router({
+    status: protectedProcedure.query(({ ctx }) => twoStepStatus(ctx.user)),
+    /** Asks for the password, so a borrowed open session cannot lock the owner out. */
+    start: protectedProcedure.input(z.object({ password })).mutation(async ({ ctx, input }) => {
+      await requirePassword(ctx.user, input.password);
+      return startTwoStep(ctx.user);
+    }),
+    confirm: protectedProcedure.input(z.object({
+      code: twoStepCode,
+      returnToken: z.boolean().default(false),
+    })).mutation(async ({ ctx, input }) => {
+      const recoveryCodes = await confirmTwoStep(ctx.user, input.code);
+      return { recoveryCodes, ...(await renewSession(ctx, input.returnToken)) };
+    }),
+    renewRecoveryCodes: protectedProcedure.input(z.object({ code: twoStepCode })).mutation(async ({ ctx, input }) => ({
+      recoveryCodes: await renewRecoveryCodes(ctx.user, input.code),
+    })),
+    disable: protectedProcedure.input(z.object({ password, code: twoStepCode })).mutation(async ({ ctx, input }) => {
+      await requirePassword(ctx.user, input.password);
+      await disableTwoStep(ctx.user, input.code);
+      await renewSession(ctx, false);
+      return { success: true } as const;
+    }),
   }),
   changePassword: protectedProcedure.input(z.object({
     currentPassword: z.string().min(1).max(128),

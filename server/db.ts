@@ -15,7 +15,6 @@ import {
   users,
   UserRole,
   visitLogs,
-  visitSampleLinks,
 } from "../drizzle/schema";
 import type { Feature } from "../shared/features";
 import type { TenantScope } from "./security/access";
@@ -118,6 +117,7 @@ const defaultPermissions: Record<UserRole, string[]> = {
   rep: ["visit:write", "sample:write", "signature:write"],
   hr: ["directory:manage", "directory:read"],
   exec: ["analytics:read", "compliance:read"],
+  accountant: ["accounting:manage"],
 };
 
 export async function provisionTenant(actorId: number, input: ProvisionTenantInput) {
@@ -154,7 +154,7 @@ export async function provisionTenant(actorId: number, input: ProvisionTenantInp
     }).$returningId();
 
     await tx.insert(roles).values(
-      (["admin", "manager", "rep", "hr", "exec"] as const).map(code => ({
+      (["admin", "manager", "rep", "hr", "exec", "accountant"] as const).map(code => ({
         id: randomUUID(),
         tenantId,
         code,
@@ -253,6 +253,7 @@ export async function listTenantEmployees(scope: TenantScope) {
     territory: users.territory,
     hireDate: users.hireDate,
     status: users.status,
+    twoStepEnabledAt: users.twoStepEnabledAt,
     createdAt: users.createdAt,
     updatedAt: users.updatedAt,
     createdBy: users.createdBy,
@@ -386,7 +387,7 @@ export async function listVisits(scope: TenantScope) {
 }
 
 export async function createVisit(scope: TenantScope, input: {
-  accountName: string; accountId?: string; cyclePlanId?: string; plannedVisitId?: string; objective: string; productsDiscussed: string[]; sampleTransactionIds?: string[]; nextSteps?: string; eSignatureId?: string; occurredAt: Date; supersedesId?: string; reasonForChange?: string;
+  accountName: string; accountId?: string; cyclePlanId?: string; plannedVisitId?: string; objective: string; productsDiscussed: string[]; nextSteps?: string; eSignatureId?: string; occurredAt: Date; supersedesId?: string; reasonForChange?: string;
 }, options: { id?: string; db?: Pick<NonNullable<typeof _db>, "select" | "insert">; appendAudit?: typeof appendAuditEvent } = {}) {
   const db = options.db ?? await getDb();
   if (!db) throw new Error("Database is unavailable");
@@ -399,20 +400,10 @@ export async function createVisit(scope: TenantScope, input: {
   const id = options.id ?? randomUUID();
   await db.insert(visitLogs).values({
     id, tenantId: scope.tenantId, repUserId: scope.userId, accountId: input.accountId ?? null, cyclePlanId: input.cyclePlanId ?? null, plannedVisitId: input.plannedVisitId ?? null, accountName: input.accountName,
-    objective: input.objective, productsDiscussed: input.productsDiscussed, samplesGiven: input.sampleTransactionIds ?? null, nextSteps: input.nextSteps ?? null, eSignatureId: input.eSignatureId ?? null,
+    objective: input.objective, productsDiscussed: input.productsDiscussed, nextSteps: input.nextSteps ?? null, eSignatureId: input.eSignatureId ?? null,
     occurredAt: input.occurredAt, supersedesId: input.supersedesId ?? null, status: "recorded", createdBy: scope.userId,
   });
   if (input.supersedesId) await db.insert(regulatedRecordRevisions).values({ id: randomUUID(), tenantId: scope.tenantId, recordType: "visit_log", originalRecordId: input.supersedesId, replacementRecordId: id, reasonForChange: input.reasonForChange!, revisionKind: "supersession", createdBy: scope.userId });
-  if (input.sampleTransactionIds?.length) {
-    const samples = await db.select({ id: sampleTransactions.id }).from(sampleTransactions)
-      .where(and(eq(sampleTransactions.tenantId, scope.tenantId), inArray(sampleTransactions.id, input.sampleTransactionIds)));
-    if (samples.length !== input.sampleTransactionIds.length) {
-      throw new Error("A sample transaction reference is outside the active tenant");
-    }
-    await db.insert(visitSampleLinks).values(input.sampleTransactionIds.map(sampleTransactionId => ({
-      id: randomUUID(), tenantId: scope.tenantId, visitLogId: id, sampleTransactionId, createdBy: scope.userId,
-    })));
-  }
   await (options.appendAudit ?? appendAuditEvent)({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "visit_log", entityId: id,
     eventType: "visit.recorded", operation: "create", oldValue: null, newValue: { accountName: input.accountName, occurredAt: input.occurredAt }, reason: "Immutable visit record created" });
   return { id };
@@ -422,24 +413,6 @@ export async function listSampleTransactions(scope: TenantScope) {
   const db = await getDb();
   if (!db) return [];
   return db.select().from(sampleTransactions).where(eq(sampleTransactions.tenantId, scope.tenantId)).orderBy(desc(sampleTransactions.occurredAt));
-}
-
-export async function createSampleTransaction(scope: TenantScope, input: {
-  transactionType: "allocation" | "handoff" | "return" | "adjustment"; productName: string; lotNumber: string;
-  expiryDate: string; quantity: string; toUserId?: number; visitLogId?: string; occurredAt: Date; compensatesId?: string; reasonForChange?: string;
-}) {
-  const db = await getDb();
-  if (!db) throw new Error("Database is unavailable");
-  const id = randomUUID();
-  await db.insert(sampleTransactions).values({
-    id, tenantId: scope.tenantId, transactionType: input.transactionType, productName: input.productName, lotNumber: input.lotNumber,
-    expiryDate: new Date(`${input.expiryDate}T00:00:00.000Z`), quantity: input.quantity, fromUserId: scope.userId, toUserId: input.toUserId ?? null,
-    visitLogId: input.visitLogId ?? null, occurredAt: input.occurredAt, compensatesId: input.compensatesId ?? null, status: "recorded", createdBy: scope.userId,
-  });
-  if (input.compensatesId) await db.insert(regulatedRecordRevisions).values({ id: randomUUID(), tenantId: scope.tenantId, recordType: "sample_transaction", originalRecordId: input.compensatesId, replacementRecordId: id, reasonForChange: input.reasonForChange!, revisionKind: "correction", createdBy: scope.userId });
-  await appendAuditEvent({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "sample_transaction", entityId: id,
-    eventType: "sample.recorded", operation: "create", oldValue: null, newValue: { lotNumber: input.lotNumber, quantity: input.quantity }, reason: "Immutable chain-of-custody record created" });
-  return { id };
 }
 
 export async function listSignatures(scope: TenantScope) {

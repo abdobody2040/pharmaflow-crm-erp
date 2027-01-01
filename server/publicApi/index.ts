@@ -31,7 +31,7 @@ class ApiError extends Error {
 }
 
 /** The key in the request, its company and the account it acts under. */
-async function findKey(req: Request) {
+async function lookUpKey(req: Request) {
   const sent = /^Bearer (pf_v1_[\w-]{43})$/.exec(
     req.headers.authorization ?? ""
   )?.[1];
@@ -79,6 +79,14 @@ async function findKey(req: Request) {
       )
     );
   return { db, features, ...found };
+}
+
+const lookedUp = new WeakMap<Request, ReturnType<typeof lookUpKey>>();
+/** The request limit and the route both need the key, which is read once. */
+function findKey(req: Request) {
+  const result = lookedUp.get(req) ?? lookUpKey(req);
+  lookedUp.set(req, result);
+  return result;
 }
 
 function parse(shape: z.ZodType | undefined, value: unknown, where: string) {
@@ -130,6 +138,8 @@ async function answer(route: ApiRoute, req: Request, res: Response) {
       tenantId: tenant.id,
       role: "manager",
       status: "active",
+      // The company's two-step rule is for people signing in; here the key is the proof.
+      twoStepEnabledAt: issuer.twoStepEnabledAt ?? key.createdAt,
     },
   });
   const result = await apiKeyRequest.run(key, () =>
@@ -178,7 +188,19 @@ function toApiError(error: unknown): ApiError {
 
 export function registerPublicApi(app: Express) {
   const router = express.Router();
-  router.use(createRateLimit({ windowMs: 60_000, max: 300, namespace: "api" }));
+  router.use(
+    createRateLimit({
+      windowMs: 60_000,
+      max: 300,
+      namespace: "api",
+      // Connection services call for many companies from one address, so each key has its own limit.
+      userId: req =>
+        findKey(req).then(
+          ({ key }) => key.id,
+          () => null
+        ),
+    })
+  );
   router.get("/openapi.json", (_req, res) => res.json(openApiDocument()));
   for (const route of apiRoutes)
     router[route.method](

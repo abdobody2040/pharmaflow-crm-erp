@@ -44,7 +44,9 @@ describe("immutable compliance API contract", () => {
   it("registers create and list endpoints but no compliance update or delete endpoints", () => {
     const procedures = Object.keys((appRouter as any)._def.procedures);
     expect(procedures).toContain("compliance.visits.create");
-    expect(procedures).toContain("compliance.samples.create");
+    // Samples are recorded only by the steps that also move the stock.
+    expect(procedures).toContain("samples.allocate");
+    expect(procedures).not.toContain("compliance.samples.create");
     expect(procedures).toContain("compliance.signatures.create");
     expect(procedures.some(path => path.startsWith("compliance.") && /(update|delete|remove)/i.test(path))).toBe(false);
   });

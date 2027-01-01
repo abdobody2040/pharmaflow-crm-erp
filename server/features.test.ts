@@ -74,7 +74,7 @@ describe("features of each company", () => {
       code: "FORBIDDEN",
       message: closed,
     });
-    await expect(admin.rep.sampleInventory()).rejects.toThrow(closed);
+    await expect(admin.samples.bag()).rejects.toThrow(closed);
     await expect(admin.inventory.sites.list()).resolves.toEqual([]);
     await expect(admin.company.settings()).resolves.toMatchObject({
       currency: "EGP",
@@ -83,7 +83,7 @@ describe("features of each company", () => {
 
   it("closes part of a router without closing the rest", async () => {
     state.features = ["visits"];
-    await expect(caller("rep").rep.sampleInventory()).rejects.toThrow(closed);
+    await expect(caller("rep").samples.bag()).rejects.toThrow(closed);
     await expect(caller("rep").rep.shift.current()).rejects.toThrow(closed);
     await expect(caller("rep").rep.dailyPlan()).resolves.toEqual([]);
   });

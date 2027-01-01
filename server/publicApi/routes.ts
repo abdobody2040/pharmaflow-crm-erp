@@ -289,10 +289,21 @@ const newPayment = z.strictObject({
   invoiceId: id,
   amount: amount.positive(),
   method: z.enum(["cash", "cheque", "bank_transfer", "other"]),
+  cheque: z
+    .strictObject({
+      dueDate: z.string().date(),
+      bankName: text(160).optional(),
+    })
+    .optional()
+    .describe(
+      "Only for a cheque. Its number is the reference; without a dueDate it is due today."
+    ),
 });
 
 async function createPayment(call: ApiCall, input: z.infer<typeof newPayment>) {
   const { db, tenantId, app } = call;
+  if (input.cheque && input.method !== "cheque")
+    throw fail("BAD_REQUEST", "Send cheque only with the method cheque");
   const requestId = requestIdFor(tenantId, "payment", input.reference);
   const [earlier] = await db
     .select({ id: salesPayments.id })
@@ -525,7 +536,7 @@ export const apiRoutes: ApiRoute[] = [
     method: "post",
     path: "/orders",
     summary:
-      "Submit an order. Prices and tax come from PharmaFlow; a manager issues the invoice.",
+      "Submit an order. Prices, free units and tax come from PharmaFlow; a manager issues the invoice.",
     scope: "orders.write",
     feature: "sales",
     body: newOrder,
