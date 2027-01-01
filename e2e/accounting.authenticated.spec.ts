@@ -150,10 +150,10 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
       moneyAccountId,
     });
   expect((await change("CH-7001", "cleared")).error).toMatch(/bank account/);
-  await change("CH-7001", "cleared", accountOf("Bank"));
+  await change("CH-7001", "cleared", accountOf("Main bank account"));
   // The bank account was cleared by mistake, so it is undone and cleared again.
   await change("CH-7001", "uncleared");
-  await change("CH-7001", "cleared", accountOf("Bank"));
+  await change("CH-7001", "cleared", accountOf("Main bank account"));
   expect((await change("CH-7001", "returned")).error).toMatch(/does not fit/);
   await change("CH-7002", "returned");
   await change("CH-9001", "returned");
@@ -168,7 +168,7 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
   const spent = {
     requestId: crypto.randomUUID(),
     kind: "paid",
-    moneyAccountId: accountOf("Cash"),
+    moneyAccountId: accountOf("Main cash box"),
     accountId: accountOf("Utilities and office"),
     amount: 57,
     taxRate: 14,
@@ -199,8 +199,8 @@ test("purchases, sales, cheques and expenses reach the books and the books balan
   const sheet = (await admin.get("accounting.reports.balanceSheet", { on: today }))
     .data;
   expect(amounts(sheet.assets)).toEqual({
-    Cash: "43.00",
-    Bank: "150.00",
+    "Main cash box": "43.00",
+    "Main bank account": "150.00",
     Customers: "92.00",
     Stock: "350.00",
     "Tax paid on purchases": "79.80",
@@ -321,7 +321,7 @@ test("a bank statement is matched with the books and a closed month stays closed
 }) => {
   const admin = await adminOf(page.request, baseURL!, identity);
   const money = (await admin.get("accounting.accounts.money")).data;
-  const bank = money.find((row: { name: string }) => row.name === "Bank").id;
+  const bank = money.find((row: { name: string }) => row.name === "Main bank account").id;
   const chart = (await admin.get("accounting.accounts.list")).data;
   const account = (name: string) =>
     chart.find((row: { name: string }) => row.name === name).id;

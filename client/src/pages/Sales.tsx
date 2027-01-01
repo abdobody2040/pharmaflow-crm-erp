@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Field, selectClass } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,9 +15,11 @@ import { formatCurrency, formatDate, formatNumber } from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 import { AccessDenied } from "./Tenants";
 
-const readers = ["admin", "manager", "rep", "exec"];
+const readers = ["admin", "manager", "rep", "exec", "accountant"];
 const sellers = ["admin", "manager", "rep"];
 const managers = ["admin", "manager"];
+const collectors = [...sellers, "accountant"];
+const refunders = [...managers, "accountant"];
 export const paymentMethods = {
   cash: "Cash",
   cheque: "Cheque",
@@ -454,10 +457,25 @@ function Collect({
   const [amount, setAmount] = useState(outstanding);
   const [method, setMethod] = useState<keyof typeof paymentMethods>("cash");
   const [reference, setReference] = useState("");
+  const [dueDate, setDueDate] = useState(isoDay(0));
+  const [bankName, setBankName] = useState("");
+  const [moneyAccountId, setMoneyAccountId] = useState("");
+  const { user } = useAuth();
+  const has = useFeatures();
+  // A representative's money goes to the main cash box or bank account.
+  const choosesAccount = has("accounting") && user?.role !== "rep";
+  const isCheque = method === "cheque";
+  const accounts = (
+    trpc.accounting.accounts.money.useQuery(undefined, {
+      enabled: choosesAccount,
+    }).data ?? []
+  ).filter(
+    account => account.moneyKind === (method === "cash" ? "cash" : "bank")
+  );
   // Sending the same form twice repeats this id, so the server saves one payment.
   const requestId = useMemo(
     () => crypto.randomUUID(),
-    [amount, method, reference]
+    [amount, method, reference, dueDate, bankName, moneyAccountId]
   );
   const options = refresh(refund ? "Refund recorded." : "Payment recorded.");
   const saved = {
@@ -480,6 +498,13 @@ function Collect({
           amount: Number(amount),
           method,
           reference: reference || undefined,
+          cheque: isCheque
+            ? { dueDate, bankName: bankName || undefined }
+            : undefined,
+          moneyAccountId: isCheque
+            ? undefined
+            : (accounts.find(account => account.id === moneyAccountId)?.id ??
+              accounts[0]?.id),
         });
       }}
     >
@@ -515,6 +540,43 @@ function Collect({
           onChange={event => setReference(event.target.value)}
         />
       </Field>
+      {isCheque && (
+        <>
+          <Field label="Cheque due date">
+            <Input
+              required
+              type="date"
+              value={dueDate}
+              onChange={event => setDueDate(event.target.value)}
+            />
+          </Field>
+          <Field label="Bank on the cheque">
+            <Input
+              value={bankName}
+              onChange={event => setBankName(event.target.value)}
+            />
+          </Field>
+        </>
+      )}
+      {!isCheque && accounts.length > 1 && (
+        <Field label={refund ? "Paid from" : "Into account"}>
+          <select
+            className={selectClass}
+            value={moneyAccountId}
+            onChange={event => setMoneyAccountId(event.target.value)}
+          >
+            {accounts.map(account => (
+              <option
+                key={account.id}
+                value={account.id}
+                data-i18n-dynamic="true"
+              >
+                {tr(account.name)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Button disabled={record.isPending || giveBack.isPending}>
         {tr(refund ? "Save refund" : "Save payment")}
       </Button>
@@ -580,12 +642,12 @@ function Invoices({ role }: { role: string }) {
                 />
               ) : (
                 <div className="flex justify-end gap-2">
-                  {open && sellers.includes(role) && (
+                  {open && collectors.includes(role) && (
                     <Button size="sm" onClick={() => setCollecting(invoice.id)}>
                       {tr("Collect")}
                     </Button>
                   )}
-                  {credit > 0 && managers.includes(role) && (
+                  {credit > 0 && refunders.includes(role) && (
                     <Button size="sm" onClick={() => setCollecting(invoice.id)}>
                       {tr("Refund")}
                     </Button>

@@ -19,8 +19,8 @@ type StartingAccount = {
  * key never changes; the company can rename an account and add its own.
  */
 export const startingAccounts = {
-  cash: { code: "1000", name: "Cash", type: "asset", moneyKind: "cash" },
-  bank: { code: "1010", name: "Bank", type: "asset", moneyKind: "bank" },
+  cash: { code: "1000", name: "Main cash box", type: "asset", moneyKind: "cash" },
+  bank: { code: "1010", name: "Main bank account", type: "asset", moneyKind: "bank" },
   chequesReceived: {
     code: "1050",
     name: "Cheques under collection",

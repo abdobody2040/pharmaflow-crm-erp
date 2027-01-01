@@ -20,6 +20,7 @@ import {
   Handshake,
   IdCard,
   KanbanSquare,
+  Landmark,
   Languages,
   LayoutDashboard,
   LogOut,
@@ -28,11 +29,13 @@ import {
   Megaphone,
   Menu,
   MessageSquareText,
+  Percent,
   Receipt,
   Route,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Truck,
   UsersRound,
   Warehouse,
 } from "lucide-react";
@@ -79,7 +82,25 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Sales & Collections",
         path: "/sales",
         icon: Receipt,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
+      },
+      {
+        label: "Suppliers",
+        path: "/suppliers",
+        icon: Truck,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Cost & Profit Margin",
+        path: "/costs",
+        icon: Percent,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Accounts & Banks",
+        path: "/accounting",
+        icon: Landmark,
+        roles: ["admin", "exec", "accountant"],
       },
       {
         label: "E-invoicing",
@@ -164,7 +185,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Warehouse Inventory",
         path: "/inventory",
         icon: Warehouse,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
       },
     ],
   },
@@ -294,6 +315,7 @@ const roleNames: Record<string, string> = {
   rep: "Representative",
   hr: "Human resources",
   exec: "Executive",
+  accountant: "Accountant",
 };
 
 function initials(name: string | null | undefined) {

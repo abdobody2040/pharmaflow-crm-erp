@@ -209,6 +209,27 @@ async function advanceCents(
   return toCents(row.sum);
 }
 
+/** Puts advance money on an invoice or, when the amount is negative, takes it off again. */
+async function moveAdvance(
+  tx: Transaction,
+  scope: TenantScope,
+  invoice: typeof supplierInvoices.$inferSelect,
+  cents: number
+) {
+  const row = {
+    tenantId: scope.tenantId,
+    supplierId: invoice.supplierId,
+    currency: invoice.currency,
+    method: "advance" as const,
+    paidOn: businessDay(),
+    createdBy: scope.userId,
+  };
+  await tx.insert(supplierPayments).values([
+    { ...row, amount: fromCents(-cents) },
+    { ...row, amount: fromCents(cents), invoiceId: invoice.id },
+  ]);
+}
+
 export const suppliersRouter = router({
   /** Each supplier with what the company owes it, in the company's currency. */
   list: tenantRoleProcedure(readers).query(async ({ ctx }) => {
@@ -570,8 +591,21 @@ export const suppliersRouter = router({
           );
           if (invoice.status !== "recorded")
             throw fail("The invoice is already voided");
-          if (paid)
+          const [advance] = await tx
+            .select({
+              used: sql<string>`COALESCE(SUM(${supplierPayments.amount}), 0)`,
+            })
+            .from(supplierPayments)
+            .where(
+              and(
+                eq(supplierPayments.invoiceId, invoice.id),
+                eq(supplierPayments.method, "advance")
+              )
+            );
+          if (paid !== toCents(advance.used))
             throw fail("Reverse the invoice's payments before voiding it");
+          if (paid)
+            await moveAdvance(tx, scope, invoice, -paid);
           await tx
             .update(supplierInvoices)
             .set({
@@ -714,18 +748,7 @@ export const suppliersRouter = router({
           );
           const use = Math.min(left, advance);
           if (use <= 0) throw fail("There is no advance money to use");
-          const row = {
-            tenantId: scope.tenantId,
-            supplierId: invoice.supplierId,
-            currency: invoice.currency,
-            method: "advance" as const,
-            paidOn: businessDay(),
-            createdBy: scope.userId,
-          };
-          await tx.insert(supplierPayments).values([
-            { ...row, amount: fromCents(-use) },
-            { ...row, amount: fromCents(use), invoiceId: invoice.id },
-          ]);
+          await moveAdvance(tx, scope, invoice, use);
           return fromCents(use);
         });
         await audit(
