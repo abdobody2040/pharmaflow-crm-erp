@@ -785,6 +785,45 @@ export const arabicScreens: Record<string, string> = {
     "ليست مع المندوب هذه الكمية",
   "Hand-over not found": "التسليم غير موجود",
   "This hand-over is already cancelled": "هذا التسليم ملغي بالفعل",
+  "Changes requested": "مطلوب تعديل",
+  "Send for approval": "إرسال للموافقة",
+  "Manager's note": "ملاحظة المدير",
+  "Suggest visits": "اقتراح زيارات",
+  "Add the visits you suggest, then send them to your manager for approval.":
+    "أضف الزيارات التي تقترحها، ثم أرسلها إلى مديرك للموافقة.",
+  "Visit plans waiting for your approval": "خطط زيارات في انتظار موافقتك",
+  "Note to the representative": "ملاحظة للمندوب",
+  "Approve plan": "اعتماد الخطة",
+  "Return for changes": "إرجاع للتعديل",
+  "Write what should change": "اكتب المطلوب تعديله",
+  "Visit plan not found": "خطة الزيارات غير موجودة",
+  "This cycle plan is closed": "هذه الدورة مغلقة",
+  "Choose a date inside the cycle plan": "اختر تاريخًا داخل مدة الدورة",
+  "This plan is waiting for your manager's approval":
+    "هذه الخطة في انتظار موافقة مديرك",
+  "One plan can hold 300 visits": "الخطة الواحدة تتسع لـ 300 زيارة",
+  "This plan can no longer be changed": "لا يمكن تعديل هذه الخطة الآن",
+  "This plan was already sent": "أُرسلت هذه الخطة من قبل",
+  "Add at least one visit first": "أضف زيارة واحدة على الأقل أولًا",
+  "This plan is not waiting for approval": "هذه الخطة ليست في انتظار الموافقة",
+  "My visits in Google Calendar or Outlook":
+    "زياراتي في Google Calendar أو Outlook",
+  "Create a private address and add it to your calendar once. Your planned visits then appear there and follow later changes. The calendar service decides how often it refreshes, sometimes only once a day.":
+    "أنشئ رابطًا خاصًا وأضفه إلى تقويمك مرة واحدة. تظهر فيه زياراتك المخططة وتتغير مع أي تعديل. خدمة التقويم هي التي تحدد مواعيد التحديث، وقد يكون مرة واحدة في اليوم.",
+  "Customer names, addresses and visit objectives are sent to that service. Do not share the address: whoever has it can read your visits.":
+    "تُرسل أسماء العملاء وعناوينهم وأهداف الزيارات إلى هذه الخدمة. لا تشارك الرابط، فكل من يملكه يستطيع قراءة زياراتك.",
+  "Calendar address": "رابط التقويم",
+  Copy: "نسخ",
+  Copied: "تم النسخ",
+  "Select the address and copy it.": "حدد الرابط وانسخه.",
+  "Copy it now, because it is not shown again. Then open your calendar and choose to add a calendar from a web address:":
+    "انسخه الآن لأنه لن يظهر مرة أخرى. ثم افتح تقويمك واختر إضافة تقويم من رابط:",
+  "Your address is on. A new address stops the old one, so add it to your calendar again.":
+    "رابطك يعمل. إنشاء رابط جديد يوقف القديم، فتحتاج إلى إضافته إلى تقويمك من جديد.",
+  "Create a new address": "إنشاء رابط جديد",
+  "Create address": "إنشاء الرابط",
+  "Turn off": "إيقاف",
+  Remove: "إزالة",
 
   // Targets and incentives
   "From an achievement of": "من نسبة تحقيق",

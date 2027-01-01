@@ -13,6 +13,11 @@ import {
 } from "../../drizzle/schema";
 import { appendAuditEvent, createVisit, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
+import {
+  calendarFeedIsActive,
+  createCalendarFeed,
+  turnOffCalendarFeed,
+} from "../services/calendarFeed";
 import { evaluateLocationGeofences } from "../services/geofence";
 import { autoMarkAttendance } from "../services/attendance";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
@@ -127,6 +132,19 @@ async function ownAccountId(
 }
 
 export const repRouter = router({
+  /** A private address that shows the person's planned visits in Google Calendar or Outlook. */
+  calendar: router({
+    status: tenantRoleProcedure(repRoles).query(async ({ ctx }) => ({
+      active: await calendarFeedIsActive(resolveTenantScope(ctx.user!)),
+    })),
+    create: tenantRoleProcedure(repRoles).mutation(async ({ ctx }) => ({
+      path: await createCalendarFeed(resolveTenantScope(ctx.user!)),
+    })),
+    turnOff: tenantRoleProcedure(repRoles).mutation(async ({ ctx }) => {
+      await turnOffCalendarFeed(resolveTenantScope(ctx.user!));
+      return { success: true } as const;
+    }),
+  }),
   /** What the mobile app keeps on the phone, so visits can be recorded without a connection. */
   offlineCopy: tenantRoleProcedure(repRoles).query(async ({ ctx }) => {
     const scope = resolveTenantScope(ctx.user!);
