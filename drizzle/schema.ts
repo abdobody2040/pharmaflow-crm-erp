@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import {
+  bigint,
   boolean,
+  customType,
   date,
   decimal,
   index,
@@ -4238,4 +4240,241 @@ export const calendarFeeds = mysqlTable(
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
   table => [uniqueIndex("calendar_feeds_token_unique").on(table.tokenHash)]
+);
+
+/** Serial numbers that differ only in capital letters are different packs. */
+const exactText = customType<{ data: string; config: { length: number } }>({
+  dataType: config =>
+    `varchar(${config?.length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+
+/** What a company needs to number its cartons and to write files for the drug authority. */
+export const traceSettings = mysqlTable("traceSettings", {
+  tenantId: tenantRef().primaryKey(),
+  /** The GS1 company prefix; empty for a company that makes no carton labels. */
+  companyPrefix: varchar("companyPrefix", { length: 12 }),
+  /** Prefixes of suppliers and customers, needed to split their codes in files. */
+  otherPrefixes: json("otherPrefixes").$type<string[]>().notNull(),
+  lastCarton: int("lastCarton").notNull().default(0),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedBy: int("updatedBy")
+    .notNull()
+    .references(() => users.id, restrict),
+});
+
+/** The international code (GTIN) of a product. */
+export const traceProducts = mysqlTable(
+  "traceProducts",
+  {
+    productId: varchar("productId", { length: 36 })
+      .primaryKey()
+      .references(() => products.id, restrict),
+    tenantId: tenantRef(),
+    /** Empty after the code was taken off the product. */
+    gtin: varchar("gtin", { length: 14 }),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("trace_products_gtin_unique").on(table.tenantId, table.gtin),
+  ]
+);
+
+/** The GS1 location number (GLN) of a warehouse or a customer; one of the two is set. */
+export const traceLocations = mysqlTable(
+  "traceLocations",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    siteId: varchar("siteId", { length: 36 }).references(
+      () => inventorySites.id,
+      restrict
+    ),
+    accountId: varchar("accountId", { length: 36 }).references(
+      () => accounts.id,
+      restrict
+    ),
+    gln: varchar("gln", { length: 13 }),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("trace_locations_site_unique").on(table.siteId),
+    uniqueIndex("trace_locations_account_unique").on(table.accountId),
+    index("trace_locations_tenant_idx").on(table.tenantId),
+  ]
+);
+
+/** A carton or pallet and its SSCC. What is inside points to it. */
+export const traceContainers = mysqlTable(
+  "traceContainers",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    sscc: varchar("sscc", { length: 18 }).notNull(),
+    parentId: varchar("parentId", { length: 36 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("trace_containers_sscc_unique").on(table.tenantId, table.sscc),
+    index("trace_containers_parent_idx").on(table.parentId),
+  ]
+);
+
+export const tracePackStatuses = [
+  "expected",
+  "in_stock",
+  "in_transit",
+  "shipped",
+  "damaged",
+  "removed",
+  "cancelled",
+] as const;
+
+/** One pack with its own serial number, and where it is now. */
+export const tracePacks = mysqlTable(
+  "tracePacks",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    productId: varchar("productId", { length: 36 })
+      .notNull()
+      .references(() => products.id, restrict),
+    gtin: varchar("gtin", { length: 14 }).notNull(),
+    serial: exactText("serial", { length: 20 }).notNull(),
+    lotNumber: varchar("lotNumber", { length: 20 }).notNull(),
+    expiryDate: date("expiryDate", { mode: "string" }).notNull(),
+    status: mysqlEnum("status", tracePackStatuses).notNull(),
+    /** The warehouse it is in, or is on its way to. */
+    siteId: varchar("siteId", { length: 36 }).references(
+      () => inventorySites.id,
+      restrict
+    ),
+    containerId: varchar("containerId", { length: 36 }).references(
+      () => traceContainers.id,
+      restrict
+    ),
+    /** The last invoice it left with. */
+    invoiceId: varchar("invoiceId", { length: 36 }).references(
+      () => salesInvoices.id,
+      restrict
+    ),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("trace_packs_serial_unique").on(
+      table.tenantId,
+      table.gtin,
+      table.serial
+    ),
+    index("trace_packs_lot_idx").on(
+      table.tenantId,
+      table.productId,
+      table.lotNumber
+    ),
+    index("trace_packs_status_idx").on(table.tenantId, table.status),
+  ]
+);
+
+export const traceEventKinds = [
+  "registered",
+  "commissioning",
+  "packing",
+  "unpacking",
+  "receiving",
+  "shipping",
+  "return",
+  "removal",
+] as const;
+
+/** Something that happened to packs. Rows are only marked as reported or cancelled later. */
+export const traceEvents = mysqlTable(
+  "traceEvents",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    eventNumber: int("eventNumber").notNull(),
+    kind: mysqlEnum("kind", traceEventKinds).notNull(),
+    siteId: varchar("siteId", { length: 36 })
+      .notNull()
+      .references(() => inventorySites.id, restrict),
+    /** Where a shipment goes: another warehouse, or the customer of the invoice. */
+    toSiteId: varchar("toSiteId", { length: 36 }).references(
+      () => inventorySites.id,
+      restrict
+    ),
+    invoiceId: varchar("invoiceId", { length: 36 }).references(
+      () => salesInvoices.id,
+      restrict
+    ),
+    /** Commissioning only. */
+    manufacturedOn: date("manufacturedOn", { mode: "string" }),
+    imported: boolean("imported").notNull().default(false),
+    /** Returns only. */
+    damaged: boolean("damaged").notNull().default(false),
+    reason: text("reason"),
+    packCount: int("packCount").notNull(),
+    occurredAt: timestamp("occurredAt").notNull(),
+    createdBy: createdByRef(),
+    reportedAt: timestamp("reportedAt"),
+    reportedBy: int("reportedBy").references(() => users.id, restrict),
+    cancelledAt: timestamp("cancelledAt"),
+  },
+  table => [
+    uniqueIndex("trace_events_number_unique").on(
+      table.tenantId,
+      table.eventNumber
+    ),
+    index("trace_events_invoice_idx").on(table.invoiceId),
+  ]
+);
+
+/** The packs and cartons of an event, with the carton each was put in or taken out of. */
+export const traceEventItems = mysqlTable(
+  "traceEventItems",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().autoincrement(),
+    tenantId: tenantRef(),
+    eventId: varchar("eventId", { length: 36 })
+      .notNull()
+      .references(() => traceEvents.id, restrict),
+    packId: varchar("packId", { length: 36 }).references(
+      () => tracePacks.id,
+      restrict
+    ),
+    containerId: varchar("containerId", { length: 36 }).references(
+      () => traceContainers.id,
+      restrict
+    ),
+    parentId: varchar("parentId", { length: 36 }).references(
+      () => traceContainers.id,
+      restrict
+    ),
+    /** False for what only moved along inside a scanned carton. */
+    scanned: boolean("scanned").notNull(),
+  },
+  table => [index("trace_event_items_event_idx").on(table.eventId)]
+);
+
+/** A batch the company calls back. It can't be sold or shipped until it is closed. */
+export const traceRecalls = mysqlTable(
+  "traceRecalls",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    productId: varchar("productId", { length: 36 })
+      .notNull()
+      .references(() => products.id, restrict),
+    lotNumber: varchar("lotNumber", { length: 128 }).notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+    closedAt: timestamp("closedAt"),
+    closedBy: int("closedBy").references(() => users.id, restrict),
+  },
+  table => [index("trace_recalls_tenant_idx").on(table.tenantId)]
 );

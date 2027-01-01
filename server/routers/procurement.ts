@@ -2,7 +2,6 @@ import { randomUUID } from "crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-  inventorySites,
   inventoryStockLedger,
   procurementRequests,
   purchaseOrders,
@@ -10,6 +9,7 @@ import {
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope, type TenantScope } from "../security/access";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
+import { receivePurchase } from "../services/purchases";
 import { companyCurrency } from "../services/currency";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
@@ -234,81 +234,9 @@ export const procurementRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
-      const status = await inCompanyLock(scope.tenantId, async tx => {
-        const [order] = await tx
-          .select({
-            status: purchaseOrders.status,
-            orderedQuantity: purchaseOrders.orderedQuantity,
-            productName: procurementRequests.productName,
-          })
-          .from(purchaseOrders)
-          .innerJoin(
-            procurementRequests,
-            eq(purchaseOrders.requestId, procurementRequests.id)
-          )
-          .where(
-            and(
-              eq(purchaseOrders.tenantId, scope.tenantId),
-              eq(purchaseOrders.id, input.orderId)
-            )
-          )
-          .limit(1);
-        if (!order || !["issued", "partially_received"].includes(order.status))
-          throw new Error("This purchase order cannot be received");
-        const [site] = await tx
-          .select({ id: inventorySites.id })
-          .from(inventorySites)
-          .where(
-            and(
-              eq(inventorySites.tenantId, scope.tenantId),
-              eq(inventorySites.id, input.siteId),
-              eq(inventorySites.status, "active")
-            )
-          )
-          .limit(1);
-        if (!site) throw new Error("Choose an active warehouse");
-        const [before] = await tx
-          .select({
-            received: sql<string>`COALESCE(SUM(${inventoryStockLedger.quantityDelta}), 0)`,
-          })
-          .from(inventoryStockLedger)
-          .where(
-            and(
-              eq(inventoryStockLedger.tenantId, scope.tenantId),
-              eq(inventoryStockLedger.referenceType, "purchase_order"),
-              eq(inventoryStockLedger.referenceId, input.orderId)
-            )
-          );
-        const received = Number(before.received) + input.quantity;
-        if (received > order.orderedQuantity)
-          throw new Error(
-            "The quantity is more than what is left on the order"
-          );
-        await tx.insert(inventoryStockLedger).values({
-          id: randomUUID(),
-          tenantId: scope.tenantId,
-          siteId: input.siteId,
-          productName: order.productName,
-          lotNumber: input.lotNumber,
-          expiryDate: input.expiryDate,
-          transactionType: "receipt",
-          quantityDelta: String(input.quantity),
-          referenceType: "purchase_order",
-          referenceId: input.orderId,
-          reason: "Purchase order received",
-          occurredAt: new Date(),
-          createdBy: scope.userId,
-        });
-        const next =
-          received === order.orderedQuantity
-            ? ("received" as const)
-            : ("partially_received" as const);
-        await tx
-          .update(purchaseOrders)
-          .set({ status: next })
-          .where(eq(purchaseOrders.id, input.orderId));
-        return next;
-      });
+      const { status } = await inCompanyLock(scope.tenantId, tx =>
+        receivePurchase(tx, scope, input.orderId, input.siteId, [input])
+      );
       await evidence(
         scope,
         "purchase_order",

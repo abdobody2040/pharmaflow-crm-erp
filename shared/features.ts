@@ -112,6 +112,13 @@ const definitions = {
     pages: [],
     requires: ["inventory"],
   },
+  traceability: {
+    label: "Barcodes and drug track-and-trace",
+    group: "sales",
+    procedures: ["traceability"],
+    pages: ["/traceability"],
+    requires: ["sales"],
+  },
   eInvoicing: {
     label: "Egyptian e-invoicing",
     group: "sales",
@@ -254,6 +261,7 @@ export const featurePresets: Record<
       "creditControl",
       "priceLists",
       "stockControl",
+      "traceability",
       "eInvoicing",
       "purchasing",
       "opportunities",
