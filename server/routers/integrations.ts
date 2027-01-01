@@ -1,150 +1,43 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
-import type { LookupAddress } from "dns";
-import { lookup } from "dns/promises";
-import { request } from "https";
+import { randomBytes, randomUUID } from "crypto";
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
-import { isIP } from "net";
 import { z } from "zod";
 import {
   integrationApiKeys,
+  users,
   webhookDeliveryLogs,
   webhookEndpoints,
 } from "../../drizzle/schema";
+import { apiScopeKeys, webhookEventKeys } from "../../shared/integrations";
 import { appendAuditEvent, getDb } from "../db";
+import { apiKeyHash } from "../publicApi/keys";
 import { resolveTenantScope } from "../security/access";
+import {
+  assertPublicWebhookTarget,
+  deliver,
+  isUnsafeHost,
+  webhookSecret,
+} from "../services/webhooks";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const admins = ["admin"] as const;
-const eventTypes = [
-  "inventory.stock_movement",
-  "procurement.request_submitted",
-  "document.activated",
-  "coaching.scorecard_created",
-] as const;
-const scopes = [
-  "crm.read",
-  "inventory.read",
-  "documents.read",
-  "webhooks.manage",
-] as const;
-const keyHash = (value: string) =>
-  createHash("sha256").update(value).digest("hex");
-/** Webhooks have their own key, so it can be changed without touching sign-in sessions. */
-const webhookSignature = (value: string) => {
-  const key = process.env.WEBHOOK_SIGNING_KEY;
-  if (!key) throw new Error("WEBHOOK_SIGNING_KEY is not set");
-  return createHmac("sha256", key).update(value).digest("hex");
-};
-export const isUnsafeHost = (hostname: string) => {
-  const host = hostname.toLowerCase();
+/** Refuses an address that is not on the public internet, in words for the administrator. */
+async function checkAddress(endpointUrl: string) {
+  const url = URL.canParse(endpointUrl) ? new URL(endpointUrl) : null;
+  const refuse = (message: string) =>
+    new TRPCError({ code: "BAD_REQUEST", message });
   if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
+    url?.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    isUnsafeHost(url.hostname)
   )
-    return true;
-  if (isIP(host) === 4) {
-    const [a, b, c] = host.split(".").map(Number);
-    return (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0 && c === 0) ||
-      (a === 192 && b === 0 && c === 2) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      (a === 198 && b === 51 && c === 100) ||
-      (a === 203 && b === 0 && c === 113)
-    );
-  }
-  if (isIP(host) === 6)
-    return (
-      host === "::" ||
-      host === "::1" ||
-      host.startsWith("::ffff:") ||
-      host.startsWith("fc") ||
-      host.startsWith("fd") ||
-      host.startsWith("fe80:") ||
-      host.startsWith("2001:db8:")
-    );
-  return false;
-};
-const controlledHttpsUrl = z
-  .string()
-  .url()
-  .max(2048)
-  .superRefine((value, issue) => {
-    try {
-      const url = new URL(value);
-      if (
-        url.protocol !== "https:" ||
-        url.username ||
-        url.password ||
-        isUnsafeHost(url.hostname)
-      )
-        issue.addIssue({
-          code: "custom",
-          message:
-            "Webhook URL must use public HTTPS without embedded credentials",
-        });
-    } catch {
-      issue.addIssue({ code: "custom", message: "Webhook URL is invalid" });
-    }
-  });
-
-export async function assertPublicWebhookTarget(
-  endpointUrl: string,
-  resolveHost: typeof lookup = lookup
-) {
-  const url = new URL(endpointUrl);
-  if (isUnsafeHost(url.hostname)) {
-    throw new Error("Webhook target does not resolve to a public address");
-  }
-  const answers = await Promise.race([
-    resolveHost(url.hostname, { all: true, verbatim: true }),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Webhook DNS lookup timed out")), 2000)
-    ),
-  ]);
-  if (!answers.length || answers.some(answer => isUnsafeHost(answer.address))) {
-    throw new Error("Webhook target does not resolve to a public address");
-  }
-  return answers;
-}
-
-/** Connects only to the addresses that were checked, so a second DNS answer cannot redirect it. */
-export function postWebhook(
-  endpointUrl: string,
-  answers: LookupAddress[],
-  headers: Record<string, string>,
-  body: string
-) {
-  return new Promise<number>((resolve, reject) => {
-    const outgoing = request(
-      endpointUrl,
-      {
-        method: "POST",
-        headers: { ...headers, "content-length": Buffer.byteLength(body) },
-        signal: AbortSignal.timeout(5000),
-        lookup: (_host, options, done) =>
-          options.all
-            ? done(null, answers)
-            : done(null, answers[0].address, answers[0].family),
-      },
-      response => {
-        resolve(response.statusCode ?? 0);
-        response.destroy();
-      }
-    );
-    outgoing.on("error", reject);
-    outgoing.end(body);
+    throw refuse("Use a public address that starts with https://");
+  await assertPublicWebhookTarget(endpointUrl).catch(() => {
+    throw refuse("This address was not found on the internet.");
   });
 }
+
 async function ownedEndpoint(tenantId: string, id: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -185,25 +78,38 @@ export const integrationsRouter = router({
     list: tenantRoleProcedure(admins).query(async ({ ctx }) => {
       const db = await getDb();
       if (!db) return [];
-      return (
-        await db
-          .select()
-          .from(integrationApiKeys)
-          .where(
-            eq(
-              integrationApiKeys.tenantId,
-              resolveTenantScope(ctx.user!).tenantId
-            )
+      const rows = await db
+        .select({
+          key: integrationApiKeys,
+          issuerName: users.name,
+          issuerStatus: users.status,
+        })
+        .from(integrationApiKeys)
+        .innerJoin(users, eq(users.id, integrationApiKeys.createdBy))
+        .where(
+          eq(
+            integrationApiKeys.tenantId,
+            resolveTenantScope(ctx.user!).tenantId
           )
-          .orderBy(desc(integrationApiKeys.createdAt))
-          .limit(100)
-      ).map(({ keyHash: _hash, ...key }) => key);
+        )
+        .orderBy(desc(integrationApiKeys.createdAt))
+        .limit(100);
+      return rows.map(({ key: { keyHash: _hash, ...key }, ...issuer }) => ({
+        ...key,
+        ...issuer,
+        status:
+          key.status === "active" &&
+          key.expiresAt &&
+          key.expiresAt <= new Date()
+            ? ("expired" as const)
+            : key.status,
+      }));
     }),
     issue: tenantRoleProcedure(admins)
       .input(
         z.object({
           label: z.string().trim().min(2).max(160),
-          scopes: z.array(z.enum(scopes)).min(1).max(scopes.length),
+          scopes: z.array(z.enum(apiScopeKeys)).min(1),
           expiresAt: z.date().optional(),
         })
       )
@@ -222,7 +128,7 @@ export const integrationsRouter = router({
           label: input.label,
           apiVersion: "v1",
           keyPrefix: prefix,
-          keyHash: keyHash(apiKey),
+          keyHash: apiKeyHash(apiKey),
           scopes: input.scopes,
           expiresAt: input.expiresAt ?? null,
           createdBy: scope.userId,
@@ -313,23 +219,25 @@ export const integrationsRouter = router({
           .select()
           .from(webhookDeliveryLogs)
           .where(and(...where))
-          .orderBy(desc(webhookDeliveryLogs.attemptedAt))
+          .orderBy(desc(webhookDeliveryLogs.createdAt))
           .limit(100);
       }),
     register: tenantRoleProcedure(admins)
       .input(
         z.object({
           name: z.string().trim().min(2).max(160),
-          endpointUrl: controlledHttpsUrl,
-          eventTypes: z.array(z.enum(eventTypes)).min(1).max(eventTypes.length),
+          endpointUrl: z.string().trim().max(2048),
+          eventTypes: z.array(z.enum(webhookEventKeys)).min(1),
         })
       )
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
-        await assertPublicWebhookTarget(input.endpointUrl);
+        await checkAddress(input.endpointUrl);
+        const id = randomUUID();
+        // Before saving: without the server's key no message could be signed.
+        const secret = webhookSecret(id);
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
-        const id = randomUUID();
         await db.insert(webhookEndpoints).values({
           id,
           tenantId: scope.tenantId,
@@ -353,7 +261,24 @@ export const integrationsRouter = router({
           },
           "Controlled HTTPS webhook registered"
         );
-        return { id };
+        return { id, secret };
+      }),
+    /** The other system needs it to check that a message really came from here. */
+    secret: tenantRoleProcedure(admins)
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        await ownedEndpoint(scope.tenantId, input.id);
+        await evidence(
+          scope,
+          "webhook_endpoint",
+          input.id,
+          "integration.webhook_secret_viewed",
+          "access",
+          null,
+          "Webhook signing secret shown to an administrator"
+        );
+        return { secret: webhookSecret(input.id) };
       }),
     setStatus: tenantRoleProcedure(admins)
       .input(
@@ -365,7 +290,12 @@ export const integrationsRouter = router({
       )
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
-        await ownedEndpoint(scope.tenantId, input.id);
+        const endpoint = await ownedEndpoint(scope.tenantId, input.id);
+        if (endpoint.status === "revoked")
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "This address was removed. Add it again.",
+          });
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         await db
@@ -377,6 +307,21 @@ export const integrationsRouter = router({
               eq(webhookEndpoints.id, input.id)
             )
           );
+        if (input.status === "revoked")
+          await db
+            .update(webhookDeliveryLogs)
+            .set({
+              deliveryStatus: "failed",
+              nextAttemptAt: null,
+              responseSummary: "This address was removed.",
+            })
+            .where(
+              and(
+                eq(webhookDeliveryLogs.tenantId, scope.tenantId),
+                eq(webhookDeliveryLogs.endpointId, input.id),
+                eq(webhookDeliveryLogs.deliveryStatus, "pending")
+              )
+            );
         await evidence(
           scope,
           "webhook_endpoint",
@@ -389,87 +334,73 @@ export const integrationsRouter = router({
         return { id: input.id };
       }),
     dispatchTest: tenantRoleProcedure(admins)
-      .input(z.object({ id: z.string().uuid(), eventType: z.enum(eventTypes) }))
+      .input(z.object({ id: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         const endpoint = await ownedEndpoint(scope.tenantId, input.id);
-        const started = Date.now();
-        const payload = JSON.stringify({
-          version: endpoint.payloadVersion,
-          eventType: input.eventType,
-          eventId: randomUUID(),
-          tenantId: scope.tenantId,
-          emittedAt: new Date().toISOString(),
-          test: true,
-        });
-        const payloadHash = keyHash(payload);
-        let deliveryStatus: "delivered" | "failed" | "blocked" = "blocked";
-        let httpStatus: number | null = null;
-        let responseSummary =
-          "Webhook is not active or does not allow this event";
-        if (
-          endpoint.status === "active" &&
-          (endpoint.eventTypes as string[]).includes(input.eventType)
-        ) {
-          try {
-            const answers = await assertPublicWebhookTarget(
-              endpoint.endpointUrl
-            );
-            httpStatus = await postWebhook(
-              endpoint.endpointUrl,
-              answers,
-              {
-                "content-type": "application/json",
-                "x-pharmaflow-version": endpoint.payloadVersion,
-                "x-pharmaflow-event": input.eventType,
-                "x-pharmaflow-signature": webhookSignature(payload),
-              },
-              payload
-            );
-            // Redirects are not followed, so they count as failures.
-            deliveryStatus =
-              httpStatus >= 200 && httpStatus < 300 ? "delivered" : "failed";
-            responseSummary = `HTTP ${httpStatus}`;
-          } catch (error) {
-            deliveryStatus = "failed";
-            responseSummary =
-              error instanceof Error
-                ? error.message.slice(0, 500)
-                : "Webhook delivery failed";
-          }
-        }
+        if (endpoint.status !== "active")
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Resume this address first.",
+          });
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
         const id = randomUUID();
+        // No due time: only this request sends it, and a test is not repeated.
         await db.insert(webhookDeliveryLogs).values({
           id,
           tenantId: scope.tenantId,
           endpointId: endpoint.id,
-          eventType: input.eventType,
-          payloadHash,
-          deliveryStatus,
-          httpStatus,
-          responseSummary,
-          attemptedAt: new Date(),
-          durationMs: Date.now() - started,
+          eventType: "test",
+          deliveryStatus: "pending",
           createdBy: scope.userId,
         });
+        const result = await deliver(id);
         await evidence(
           scope,
           "webhook_delivery",
           id,
           "integration.webhook_test_dispatched",
           "create",
-          {
-            endpointId: endpoint.id,
-            eventType: input.eventType,
-            deliveryStatus,
-            httpStatus,
-            payloadHash,
-          },
+          { endpointId: endpoint.id, ...result },
           "Audited test webhook delivery"
         );
-        return { id, deliveryStatus, httpStatus, payloadHash };
+        return { id, problem: null, ...result };
+      }),
+    /** Gives a message that was given up a fresh set of attempts. */
+    resend: tenantRoleProcedure(admins)
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const failed = and(
+          eq(webhookDeliveryLogs.tenantId, scope.tenantId),
+          eq(webhookDeliveryLogs.id, input.id),
+          eq(webhookDeliveryLogs.deliveryStatus, "failed")
+        );
+        const [message] = await db
+          .select({ endpointId: webhookDeliveryLogs.endpointId })
+          .from(webhookDeliveryLogs)
+          .where(failed);
+        const endpoint =
+          message && (await ownedEndpoint(scope.tenantId, message.endpointId));
+        if (endpoint?.status !== "active")
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "Only a failed message to a working address can be resent.",
+          });
+        await db
+          .update(webhookDeliveryLogs)
+          .set({
+            deliveryStatus: "pending",
+            attempts: 0,
+            nextAttemptAt: new Date(Date.now() - 1000),
+          })
+          .where(failed);
+        const result = await deliver(input.id);
+        return { id: input.id, problem: null, ...result };
       }),
   }),
 });
