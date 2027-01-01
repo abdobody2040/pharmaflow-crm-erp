@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { View } from "react-native";
-import { serverAddress, signIn } from "../api";
+import { Linking, View } from "react-native";
+import { serverAddress, signIn, type SignInStep } from "../api";
 import { useLanguage } from "../i18n";
 import type { Account } from "../session";
 import { ApiError } from "../transport";
@@ -26,22 +26,57 @@ export function SignIn({
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const submit = async () => {
-    const address = serverAddress(server, __DEV__);
-    if (!address) return setProblem(t("badServer"));
+  const [step, setStep] = useState<Exclude<
+    SignInStep,
+    { step: "done" }
+  > | null>(null);
+  const [secondCode, setSecondCode] = useState("");
+  /** Set once two-step sign-in is on; the codes are shown before the app opens. */
+  const [ready, setReady] = useState<{
+    account: Account;
+    recoveryCodes: string[];
+  } | null>(null);
+
+  const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
     setProblem("");
     try {
-      await onSignedIn(await signIn(address, email, password, company));
+      await work();
     } catch (error) {
-      setProblem(
-        error instanceof ApiError && error.status !== 0 && error.status !== 502
-          ? error.message
-          : t("noConnection")
-      );
-      setBusy(false);
+      if (!(error instanceof ApiError) || [0, 502].includes(error.status))
+        setProblem(t("noConnection"));
+      else if (error.status === 429) setProblem(t("tooMany"));
+      else if (!step) setProblem(error.message);
+      else if (error.status === 401) {
+        // The half-finished sign-in expired, so it starts again from the password.
+        restart();
+        setProblem(t("tooLong"));
+      } else setProblem(t("badCode"));
     }
+    setBusy(false);
   };
+  const restart = () => {
+    setStep(null);
+    setPassword("");
+    setSecondCode("");
+    setProblem("");
+  };
+  const advance = async (next: SignInStep) => {
+    if (next.step === "done") return onSignedIn(next.account);
+    setStep(next);
+  };
+  const submit = () => {
+    const address = serverAddress(server, __DEV__);
+    if (!address) return setProblem(t("badServer"));
+    void attempt(async () =>
+      advance(await signIn(address, email, password, company))
+    );
+  };
+  const submitCode = () =>
+    void attempt(async () => {
+      if (step?.step === "code") await advance(await step.finish(secondCode));
+      if (step?.step === "setup") setReady(await step.confirm(secondCode));
+    });
   const code = {
     autoCapitalize: "none",
     autoCorrect: false,
@@ -49,6 +84,74 @@ export function SignIn({
     style: { direction: "ltr" },
   } as const;
 
+  if (ready)
+    return (
+      <Card>
+        <Heading>{t("recoveryTitle")}</Heading>
+        <Text>{t("recoveryHint")}</Text>
+        <Text selectable style={{ direction: "ltr", fontFamily: "monospace" }}>
+          {ready.recoveryCodes.join("\n")}
+        </Text>
+        <Button
+          title={t("recoverySaved")}
+          onPress={() => void attempt(() => onSignedIn(ready.account))}
+          busy={busy}
+        />
+      </Card>
+    );
+  if (step)
+    return (
+      <Card>
+        <Heading>
+          {t(step.step === "setup" ? "setupTitle" : "codeTitle")}
+        </Heading>
+        <Text>{t(step.step === "setup" ? "setupHint" : "codeHint")}</Text>
+        {step.step === "setup" && (
+          <>
+            <Button
+              kind="outline"
+              title={t("openAuthenticator")}
+              onPress={() =>
+                void Linking.openURL(step.uri).catch(() =>
+                  setProblem(t("noAuthenticator"))
+                )
+              }
+            />
+            <View>
+              <Text bold>{t("key")}</Text>
+              <Text
+                selectable
+                testID="two-step-key"
+                style={{ direction: "ltr", fontFamily: "monospace" }}
+              >
+                {step.key.match(/.{1,4}/g)?.join(" ")}
+              </Text>
+            </View>
+          </>
+        )}
+        <Field
+          {...code}
+          label={t("code")}
+          value={secondCode}
+          onChangeText={setSecondCode}
+          // A recovery code has letters, so the number pad fits only the setup.
+          keyboardType={step.step === "setup" ? "number-pad" : "default"}
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          onSubmitEditing={submitCode}
+        />
+        {!!problem && <Notice tone="danger" text={problem} />}
+        <View style={{ gap: 8 }}>
+          <Button
+            title={t(step.step === "setup" ? "confirm" : "signIn")}
+            onPress={submitCode}
+            busy={busy}
+            disabled={secondCode.trim().length < 6}
+          />
+          <Button kind="plain" title={t("back")} onPress={restart} />
+        </View>
+      </Card>
+    );
   return (
     <Card>
       <Heading>{t("signInTitle")}</Heading>

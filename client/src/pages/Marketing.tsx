@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { trpc } from "@/lib/trpc";
 import { Send } from "lucide-react";
 import { FormEvent, useState } from "react";
@@ -22,6 +23,7 @@ const parseList = (value: string) =>
     .filter(Boolean);
 export default function MarketingPage() {
   const { user } = useAuth();
+  const { tr } = useLanguage();
   const utils = trpc.useUtils();
   const [segment, setSegment] = useState({
     name: "",
@@ -65,6 +67,13 @@ export default function MarketingPage() {
   const channels = trpc.marketing.campaigns.channelStatus.useQuery(undefined, {
     enabled: canManage,
   });
+  const reach = trpc.marketing.campaigns.reach.useQuery(
+    {
+      channel: campaign.channel,
+      segmentId: campaign.segmentId === "none" ? undefined : campaign.segmentId,
+    },
+    { enabled: canManage }
+  );
   const segmentCreate = trpc.marketing.segments.create.useMutation({
     onSuccess: () => {
       toast.success("Audience segment created");
@@ -124,15 +133,17 @@ export default function MarketingPage() {
   });
   const campaignQueue = trpc.marketing.campaigns.queue.useMutation({
     onSuccess: data => {
-      toast.success(`${data.queued} deliveries staged`);
+      toast.success(
+        `${tr("Messages ready to send:")} ${data.queued}. ${tr("Left out because they did not agree:")} ${data.withoutConsent}`
+      );
       utils.marketing.campaigns.list.invalidate();
     },
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(tr(error.message)),
   });
   const dispatch = trpc.marketing.campaigns.dispatch.useMutation({
     onSuccess: data => {
       toast.success(
-        `Dispatch completed: ${data.sent} sent, ${data.failed} failed`
+        `${tr("Sent:")} ${data.sent}. ${tr("Not sent:")} ${data.failed}. ${tr("Opted out meanwhile:")} ${data.skipped}`
       );
       utils.marketing.campaigns.list.invalidate();
     },
@@ -290,6 +301,40 @@ export default function MarketingPage() {
                     }
                     placeholder="Approved campaign message"
                   />
+                  {campaign.channel === "whatsapp" && (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {tr(
+                        "The first button of the WhatsApp template must be a link to this address, so customers can stop messages:"
+                      )}{" "}
+                      <span
+                        dir="ltr"
+                        data-i18n-dynamic="true"
+                        className="break-all"
+                      >
+                        {`${window.location.origin}/unsubscribe/{{1}}`}
+                      </span>
+                    </p>
+                  )}
+                  {reach.data && (
+                    <p className="text-sm leading-6 text-secondary-foreground">
+                      {tr("Agreed to messages on this channel:")}{" "}
+                      <span className="tabular-nums" dir="ltr">
+                        {reach.data.agreed} / {reach.data.withAddress}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {tr(
+                          "Only they receive the campaign. The sender and an opt-out link are added to each message."
+                        )}
+                      </span>
+                      {!reach.data.senderReady && (
+                        <span className="block text-xs text-destructive">
+                          {tr(
+                            "Write the sender name and address on the Data protection page first."
+                          )}
+                        </span>
+                      )}
+                    </p>
+                  )}
                   <Button
                     className="w-full"
                     disabled={campaignCreate.isPending}

@@ -18,6 +18,25 @@ const en = {
   noConnection: "The server could not be reached. Check your connection.",
   firstTime:
     "The first sign-in needs a connection. After that you can record visits without one.",
+  codeTitle: "Second step",
+  codeHint:
+    "Open the authenticator app and type the 6-digit code. If you lost that phone, type a recovery code.",
+  code: "Code",
+  badCode: "The code is not correct.",
+  tooLong: "This took too long. Enter your password again.",
+  tooMany: "Too many attempts. Wait a while, then try again.",
+  setupTitle: "Set up two-step sign-in",
+  setupHint:
+    "Your company asks for a code as well as the password. Add this key to an authenticator app such as Google Authenticator, then type the code it shows. Visits waiting on this phone are kept.",
+  openAuthenticator: "Add to the authenticator app",
+  noAuthenticator:
+    "No authenticator app opened. Install one, or add the key to it by hand.",
+  key: "Key",
+  confirm: "Turn on",
+  recoveryTitle: "Keep your recovery codes",
+  recoveryHint:
+    "Write them down away from this phone. Each one signs you in once if you lose it. They are not shown again.",
+  recoverySaved: "I saved the codes",
   signOut: "Sign out",
   signOutUnsent:
     "Some visits were not sent yet. They stay on this phone and are sent when you sign in here again.",
@@ -117,6 +136,25 @@ const ar: Record<keyof typeof en, string> = {
   noConnection: "تعذّر الوصول إلى السيرفر. راجع اتصالك بالإنترنت.",
   firstTime:
     "أول دخول يحتاج إلى إنترنت. بعدها يمكنك تسجيل الزيارات من غير اتصال.",
+  codeTitle: "الخطوة الثانية",
+  codeHint:
+    "افتح تطبيق المصادقة واكتب الكود المكوّن من 6 أرقام. إذا ضاع الهاتف، اكتب أحد أكواد الطوارئ.",
+  code: "الكود",
+  badCode: "الكود غير صحيح.",
+  tooLong: "انتهى الوقت. اكتب كلمة المرور مرة أخرى.",
+  tooMany: "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+  setupTitle: "تفعيل الدخول بخطوتين",
+  setupHint:
+    "شركتك تطلب كودًا مع كلمة المرور. أضف هذا المفتاح إلى تطبيق مصادقة مثل Google Authenticator، ثم اكتب الكود الذي يظهر فيه. الزيارات المنتظرة على هذا الهاتف محفوظة.",
+  openAuthenticator: "إضافة إلى تطبيق المصادقة",
+  noAuthenticator:
+    "لم يُفتح تطبيق مصادقة. نزّل واحدًا، أو أضف المفتاح إليه يدويًا.",
+  key: "المفتاح",
+  confirm: "تفعيل",
+  recoveryTitle: "احتفظ بأكواد الطوارئ",
+  recoveryHint:
+    "اكتبها بعيدًا عن هذا الهاتف. كل كود يدخلك مرة واحدة إذا ضاع الهاتف. لن تظهر مرة أخرى.",
+  recoverySaved: "حفظت الأكواد",
   signOut: "خروج",
   signOutUnsent:
     "توجد زيارات لم تُرسل بعد. ستبقى على هذا الهاتف وتُرسل عندما تسجّل الدخول عليه مرة أخرى.",

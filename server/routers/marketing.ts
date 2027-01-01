@@ -1,4 +1,5 @@
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
+import { TRPCError } from "@trpc/server";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -18,8 +19,20 @@ import { storagePut } from "../storage";
 import {
   channelConfiguration,
   dispatchCampaignDelivery,
+  type DeliveryResult,
 } from "../services/campaignDelivery";
+import {
+  addressOf,
+  mayMessage,
+  optOutLink,
+  splitByConsent,
+  withLegalFooter,
+} from "../services/messageConsent";
+import { hashOptOutToken } from "../services/optOut";
+import { privacySettingsOf, requireSender } from "../services/privacy";
+import type { MessageChannel } from "../../shared/privacy";
 import { router, tenantRoleProcedure } from "../_core/trpc";
+import { messageConsentRouter } from "./messageConsent";
 
 const managerRoles = ["admin", "manager"] as const;
 const readerRoles = ["admin", "manager", "rep", "exec"] as const;
@@ -99,7 +112,54 @@ async function scopedRow<T extends { tenantId: string }>(
   return row as T;
 }
 
+/** Active contacts of the audience who have an address on this channel, agreed or not. */
+async function audienceOf(
+  tenantId: string,
+  segmentId: string | null | undefined,
+  channel: MessageChannel
+) {
+  const segment = segmentId
+    ? await scopedRow<typeof audienceSegments.$inferSelect>(
+        audienceSegments,
+        tenantId,
+        segmentId,
+        "Audience segment"
+      )
+    : null;
+  if (segment && segment.status !== "active")
+    throw new Error("Campaign audience segment must be active");
+  const selector = {
+    accountTypes: segment?.accountTypes ?? [],
+    specialties: segment?.specialties ?? [],
+    tiers: segment?.tiers ?? [],
+    territoryIds: segment?.territoryIds ?? [],
+  } as z.infer<typeof selectorInput>;
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db
+    .select({
+      contactId: contacts.id,
+      accountId: accounts.id,
+      email: contacts.email,
+      phone: contacts.phone,
+    })
+    .from(contacts)
+    .innerJoin(accounts, eq(contacts.accountId, accounts.id))
+    .where(
+      and(
+        segmentWhere(tenantId, selector),
+        eq(contacts.tenantId, tenantId),
+        eq(contacts.status, "active")
+      )
+    );
+  return rows.flatMap(({ email, phone, ...row }) => {
+    const address = addressOf({ email, phone }, channel);
+    return address ? [{ ...row, address }] : [];
+  });
+}
+
 export const marketingRouter = router({
+  consent: messageConsentRouter,
   segments: router({
     list: tenantRoleProcedure(managerRoles).query(async ({ ctx }) => {
       const db = await getDb();
@@ -502,43 +562,16 @@ export const marketingRouter = router({
           throw new Error("Only approved campaigns can be queued for delivery");
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
-        const segment = campaign.segmentId
-          ? await scopedRow<typeof audienceSegments.$inferSelect>(
-              audienceSegments,
-              scope.tenantId,
-              campaign.segmentId,
-              "Audience segment"
-            )
-          : null;
-        if (segment && segment.status !== "active")
-          throw new Error("Campaign audience segment must be active");
-        const selector = {
-          accountTypes: (segment?.accountTypes ?? []) as any[],
-          specialties: (segment?.specialties ?? []) as string[],
-          tiers: (segment?.tiers ?? []) as any[],
-          territoryIds: (segment?.territoryIds ?? []) as string[],
-        };
-        const recipients = await db
-          .select({
-            contactId: contacts.id,
-            accountId: accounts.id,
-            email: contacts.email,
-            phone: contacts.phone,
-          })
-          .from(contacts)
-          .innerJoin(accounts, eq(contacts.accountId, accounts.id))
-          .where(
-            and(
-              segmentWhere(
-                scope.tenantId,
-                selector as z.infer<typeof selectorInput>
-              ),
-              eq(contacts.tenantId, scope.tenantId),
-              eq(contacts.status, "active")
-            )
-          );
-        const usable = recipients.filter(contact =>
-          campaign.channel === "email" ? !!contact.email : !!contact.phone
+        await requireSender(scope.tenantId);
+        const people = await audienceOf(
+          scope.tenantId,
+          campaign.segmentId,
+          campaign.channel
+        );
+        const { agreed: usable, withoutConsent } = await splitByConsent(
+          scope.tenantId,
+          campaign.channel,
+          people
         );
         const existing = await db
           .select()
@@ -553,6 +586,12 @@ export const marketingRouter = router({
         const pending = usable.filter(
           contact => !deliveredContacts.has(contact.contactId)
         );
+        // Staging nobody would close the campaign without a message sent.
+        if (!pending.length && !existing.length)
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Nobody in this audience has agreed to messages on this channel.",
+          });
         if (pending.length)
           await db
             .insert(campaignDeliveries)
@@ -564,10 +603,7 @@ export const marketingRouter = router({
                 accountId: contact.accountId,
                 contactId: contact.contactId,
                 channel: campaign.channel,
-                recipient:
-                  campaign.channel === "email"
-                    ? contact.email!
-                    : contact.phone!,
+                recipient: contact.address,
                 payloadSnapshot: {
                   subject: campaign.subject,
                   messageBody: campaign.messageBody,
@@ -598,12 +634,36 @@ export const marketingRouter = router({
             status: "queued",
             deliveryCount: pending.length,
             skippedExisting: usable.length - pending.length,
+            withoutConsent,
           },
           reason: "Approved campaign staged for configured delivery channel",
         });
         return {
           queued: pending.length,
           skippedExisting: usable.length - pending.length,
+          withoutConsent,
+        };
+      }),
+    /** Shown while a campaign is written: how many people it may really reach. */
+    reach: tenantRoleProcedure(managerRoles)
+      .input(
+        z.object({
+          segmentId: z.string().uuid().optional(),
+          channel: z.enum(["email", "sms", "whatsapp"]),
+        })
+      )
+      .query(async ({ ctx, input }) => {
+        const { tenantId } = resolveTenantScope(ctx.user!);
+        const people = await audienceOf(
+          tenantId,
+          input.segmentId,
+          input.channel
+        );
+        const { agreed } = await splitByConsent(tenantId, input.channel, people);
+        return {
+          withAddress: people.length,
+          agreed: agreed.length,
+          senderReady: Boolean(await privacySettingsOf(tenantId)),
         };
       }),
     channelStatus: tenantRoleProcedure(managerRoles).query(() => ({
@@ -627,6 +687,7 @@ export const marketingRouter = router({
           );
         const db = await getDb();
         if (!db) throw new Error("Database unavailable");
+        const sender = await requireSender(scope.tenantId);
         const pending = await db
           .select()
           .from(campaignDeliveries)
@@ -638,7 +699,8 @@ export const marketingRouter = router({
             )
           );
         let sent = 0,
-          failed = 0;
+          failed = 0,
+          skipped = 0;
         await db
           .update(marketingCampaigns)
           .set({ status: "sending" })
@@ -654,19 +716,55 @@ export const marketingRouter = router({
             messageBody: string;
             whatsappTemplateName?: string | null;
           };
-          const result = await dispatchCampaignDelivery(campaign.channel, {
-            campaignId: campaign.id,
-            deliveryId: delivery.id,
-            recipient: delivery.recipient,
-            ...snapshot,
-          });
+          // Asked again for each message, because people opt out while others are being sent.
+          const allowed = await mayMessage(
+            scope.tenantId,
+            campaign.channel,
+            delivery.recipient
+          );
+          const token = randomBytes(24).toString("base64url");
+          if (allowed)
+            // Saved before sending, so the link works from the moment the message arrives.
+            await db
+              .update(campaignDeliveries)
+              .set({ optOutTokenHash: hashOptOutToken(token) })
+              .where(
+                and(
+                  eq(campaignDeliveries.id, delivery.id),
+                  eq(campaignDeliveries.tenantId, scope.tenantId)
+                )
+              );
+          const result: DeliveryResult | { status: "skipped"; failureReason: string } =
+            allowed
+              ? await dispatchCampaignDelivery(campaign.channel, {
+                  campaignId: campaign.id,
+                  deliveryId: delivery.id,
+                  recipient: delivery.recipient,
+                  ...snapshot,
+                  messageBody: withLegalFooter(
+                    campaign.channel,
+                    snapshot.messageBody,
+                    sender,
+                    optOutLink(token)
+                  ),
+                  optOutToken: token,
+                  optOutUrl: optOutLink(token),
+                })
+              : {
+                  status: "skipped",
+                  failureReason: "The customer withdrew their agreement",
+                };
           if (result.status === "sent") sent += 1;
+          else if (result.status === "skipped") skipped += 1;
           else failed += 1;
           await db
             .update(campaignDeliveries)
             .set({
               status: result.status,
-              providerMessageId: result.providerMessageId ?? null,
+              providerMessageId:
+                "providerMessageId" in result
+                  ? (result.providerMessageId ?? null)
+                  : null,
               failureReason: result.failureReason ?? null,
             })
             .where(
@@ -693,10 +791,10 @@ export const marketingRouter = router({
           eventType: "campaign.dispatched",
           operation: "status_change",
           oldValue: { status: "queued" },
-          newValue: { status: "completed", sent, failed },
+          newValue: { status: "completed", sent, failed, skipped },
           reason: "Authorized marketing campaign delivery dispatch",
         });
-        return { sent, failed };
+        return { sent, failed, skipped };
       }),
   }),
   usage: router({

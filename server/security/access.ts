@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import type { User, UserRole } from "../../drizzle/schema";
 import { openFeatures, procedureFeature, type Feature } from "../../shared/features";
+import { TWO_STEP_SETUP_NEEDED, twoStepRequired } from "../../shared/twoStep";
 import { getTenantById } from "../db";
 
 export type TenantScope = {
@@ -25,12 +26,20 @@ export async function resolveActiveTenant(user: User): Promise<{ features: reado
   if (!tenant || tenant.status !== "active") {
     throw new TRPCError({ code: "FORBIDDEN", message: "The current tenant is not active." });
   }
+  // "Unauthorized", so the mobile app keeps waiting visits and asks to sign in again.
+  if (twoStepRequired(tenant.twoStepPolicy, user.role) && !user.twoStepEnabledAt) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: TWO_STEP_SETUP_NEEDED });
+  }
   return { features: openFeatures(tenant.features) };
 }
 
-/** The features open for the person's company. Platform accounts belong to no company. */
-export async function userFeatures(user: User): Promise<readonly Feature[]> {
-  return user.tenantId ? openFeatures((await getTenantById(user.tenantId))?.features) : [];
+/** What the screens need to know about the person's company. Platform accounts belong to no company. */
+export async function userCompany(user: User): Promise<{ features: readonly Feature[]; twoStepRequired: boolean }> {
+  const tenant = user.tenantId ? await getTenantById(user.tenantId) : undefined;
+  return {
+    features: user.tenantId ? openFeatures(tenant?.features) : [],
+    twoStepRequired: twoStepRequired(tenant?.twoStepPolicy, user.role),
+  };
 }
 
 /** A procedure missing from shared/features.ts is refused, so none is left open by mistake. */

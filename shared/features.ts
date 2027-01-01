@@ -193,8 +193,15 @@ export type Feature = keyof typeof definitions;
 export const features = Object.keys(definitions) as [Feature, ...Feature[]];
 export const featureInfo: Record<Feature, FeatureDefinition> = definitions;
 
-/** Customers, territories, employees, wording and settings: every company has these. */
-const coreProcedures = ["system", "company", "directory", "terminology", "crm"];
+/** Customers, territories, employees, wording, settings and data protection: every company has these. */
+const coreProcedures = [
+  "system",
+  "company",
+  "directory",
+  "terminology",
+  "crm",
+  "privacy",
+];
 
 export const featureGroups: Record<FeatureDefinition["group"], string> = {
   field: "Field work and promotion",

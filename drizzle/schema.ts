@@ -16,6 +16,14 @@ import {
 import { companyCurrencies } from "../shared/currency";
 import type { Feature } from "../shared/features";
 import {
+  consentDecisions,
+  consentSources,
+  dataRequestStatuses,
+  dataRequestTypes,
+  messageChannels,
+} from "../shared/privacy";
+import { twoStepPolicies } from "../shared/twoStep";
+import {
   planPeriods,
   type IncentiveDetails,
   type PlanTerms,
@@ -71,6 +79,10 @@ export const tenants = mysqlTable(
     currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     /** What the platform operator opened for this company; null means everything. */
     features: json("features").$type<Feature[]>(),
+    /** Who must sign in with a code from their phone as well as a password. */
+    twoStepPolicy: mysqlEnum("twoStepPolicy", twoStepPolicies)
+      .notNull()
+      .default("optional"),
     statusReason: text("statusReason"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -99,6 +111,8 @@ export const users = mysqlTable(
     tokenVersion: int("tokenVersion").notNull().default(0),
     emailVerifiedAt: timestamp("emailVerifiedAt"),
     passwordHash: varchar("passwordHash", { length: 255 }),
+    /** Set while sign-in also asks for a code from the person's phone. */
+    twoStepEnabledAt: timestamp("twoStepEnabledAt"),
     loginMethod: varchar("loginMethod", { length: 64 })
       .notNull()
       .default("local_jwt"),
@@ -717,8 +731,9 @@ export const repLocationEvents = mysqlTable(
         onDelete: "restrict",
         onUpdate: "restrict",
       }),
-    latitude: decimal("latitude", { precision: 10, scale: 7 }).notNull(),
-    longitude: decimal("longitude", { precision: 10, scale: 7 }).notNull(),
+    /** Emptied when the period the representative agreed to is over. */
+    latitude: decimal("latitude", { precision: 10, scale: 7 }),
+    longitude: decimal("longitude", { precision: 10, scale: 7 }),
     accuracyMeters: int("accuracyMeters"),
     cadenceSeconds: int("cadenceSeconds").notNull(),
     nearPlannedStop: int("nearPlannedStop").notNull().default(0),
@@ -740,6 +755,7 @@ export const repLocationEvents = mysqlTable(
       table.shiftId,
       table.capturedAt
     ),
+    index("rep_location_events_captured_idx").on(table.capturedAt),
   ]
 );
 
@@ -1193,6 +1209,8 @@ export const campaignDeliveries = mysqlTable(
       .default("queued"),
     failureReason: text("failureReason"),
     payloadSnapshot: json("payloadSnapshot").notNull(),
+    /** Hash of the token in this message's opt-out link. */
+    optOutTokenHash: varchar("optOutTokenHash", { length: 64 }),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
     createdBy: int("createdBy")
@@ -1208,6 +1226,7 @@ export const campaignDeliveries = mysqlTable(
       table.contactId,
       table.channel
     ),
+    uniqueIndex("campaign_deliveries_opt_out_unique").on(table.optOutTokenHash),
     index("campaign_deliveries_tenant_campaign_idx").on(
       table.tenantId,
       table.campaignId
@@ -3615,6 +3634,150 @@ export const eInvoiceDocuments = mysqlTable(
       table.invoiceId
     ),
     index("e_invoice_documents_due_idx").on(table.status, table.nextCheckAt),
+  ]
+);
+
+/** Kept apart from `users`, so reading an account never carries its sign-in secret. */
+export const userTwoStep = mysqlTable("userTwoStep", {
+  userId: int("userId")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade", onUpdate: "restrict" }),
+  secretEncrypted: varchar("secretEncrypted", { length: 255 }).notNull(),
+  /** The 30-second step of the last accepted code, so no code works twice. */
+  lastStep: int("lastStep").notNull().default(0),
+  recoveryCodeHashes: json("recoveryCodeHashes").$type<string[]>().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+/**
+ * Append-only: each row is one agreement or refusal, and the latest one for an address
+ * decides. Only a hash of the address is kept, so the proof outlives erased contact details.
+ */
+export const messageConsents = mysqlTable(
+  "messageConsents",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    contactId: varchar("contactId", { length: 36 }).references(
+      () => contacts.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
+    channel: mysqlEnum("channel", messageChannels).notNull(),
+    addressHash: varchar("addressHash", { length: 64 }).notNull(),
+    decision: mysqlEnum("decision", consentDecisions).notNull(),
+    source: mysqlEnum("source", consentSources).notNull(),
+    note: varchar("note", { length: 500 }),
+    occurredAt: timestamp("occurredAt").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    /** Null when the person decided from the link in a message. */
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
+  },
+  table => [
+    index("message_consents_address_idx").on(
+      table.tenantId,
+      table.channel,
+      table.addressHash
+    ),
+    index("message_consents_contact_idx").on(table.contactId),
+  ]
+);
+
+/** What a company tells people about itself: shown in messages and on the opt-out page. */
+export const privacySettings = mysqlTable("privacySettings", {
+  tenantId: varchar("tenantId", { length: 36 })
+    .primaryKey()
+    .references(() => tenants.id, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
+  senderName: varchar("senderName", { length: 160 }).notNull(),
+  contactAddress: varchar("contactAddress", { length: 320 }).notNull(),
+  officerName: varchar("officerName", { length: 160 }),
+  licenceNumber: varchar("licenceNumber", { length: 120 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedBy: int("updatedBy").notNull(),
+});
+
+export const dataRequests = mysqlTable(
+  "dataRequests",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    requestType: mysqlEnum("requestType", dataRequestTypes).notNull(),
+    personName: varchar("personName", { length: 255 }).notNull(),
+    contactId: varchar("contactId", { length: 36 }).references(
+      () => contacts.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
+    accountId: varchar("accountId", { length: 36 }).references(
+      () => accounts.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
+    details: text("details"),
+    receivedOn: date("receivedOn", { mode: "string" }).notNull(),
+    dueOn: date("dueOn", { mode: "string" }).notNull(),
+    status: mysqlEnum("status", dataRequestStatuses).notNull().default("open"),
+    answer: text("answer"),
+    answeredAt: timestamp("answeredAt"),
+    answeredBy: int("answeredBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: int("createdBy")
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+  },
+  table => [
+    index("data_requests_tenant_status_idx").on(
+      table.tenantId,
+      table.status,
+      table.dueOn
+    ),
+  ]
+);
+
+export const dataBreaches = mysqlTable(
+  "dataBreaches",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    description: text("description").notNull(),
+    impact: text("impact").notNull(),
+    measures: text("measures"),
+    peopleAffected: int("peopleAffected"),
+    discoveredAt: timestamp("discoveredAt").notNull(),
+    authorityNotifiedAt: timestamp("authorityNotifiedAt"),
+    peopleNotifiedAt: timestamp("peopleNotifiedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: int("createdBy")
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+  },
+  table => [
+    index("data_breaches_tenant_idx").on(table.tenantId, table.discoveredAt),
   ]
 );
 

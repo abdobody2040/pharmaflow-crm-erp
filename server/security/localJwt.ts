@@ -60,6 +60,25 @@ export async function verifyAccessToken(token: string): Promise<LocalTokenClaims
   return { sub: payload.sub, tenantId: tenantId as string | null, role: role as User["role"], version: Number(payload.version) };
 }
 
+const SECOND_STEP_AUDIENCE = "pharmaflow-second-step";
+
+/** Proves the password was right. It opens nothing by itself: its audience is not the web's. */
+export async function issueSecondStepToken(user: User): Promise<string> {
+  return new SignJWT({ version: user.tokenVersion })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(user.id))
+    .setIssuer(TOKEN_ISSUER)
+    .setAudience(SECOND_STEP_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(signingKey());
+}
+
+export async function verifySecondStepToken(token: string) {
+  const { payload } = await verifyWithCurrentOrPreviousKey(token, { issuer: TOKEN_ISSUER, audience: SECOND_STEP_AUDIENCE });
+  return { userId: Number(payload.sub), version: Number(payload.version) };
+}
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("base64url");
   const derived = (await scrypt(password, salt, 64)) as Buffer;

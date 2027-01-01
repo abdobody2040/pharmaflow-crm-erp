@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   accountAffiliations,
@@ -50,6 +51,8 @@ const accountInput = z.object({
   phone: z.string().max(64).optional(),
   address: z.string().max(3000).optional(),
 });
+
+const contactDetails = new Set(["email", "phone", "address"]);
 
 async function accountForTenant(tenantId: string, accountId: string) {
   const db = await getDb();
@@ -172,8 +175,21 @@ export const crmRouter = router({
           entityId: id,
           eventType: "account.updated",
           operation: "status_change",
-          oldValue: Object.fromEntries(fields.map(key => [key, before[key]])),
-          newValue: values,
+          // This trail can never be erased, so contact details appear as "changed" only.
+          oldValue: Object.fromEntries(
+            fields
+              .filter(key => !contactDetails.has(key))
+              .map(key => [key, before[key]])
+          ),
+          newValue: Object.fromEntries(
+            fields.flatMap(key =>
+              !contactDetails.has(key)
+                ? [[key, values[key]]]
+                : before[key] === values[key]
+                  ? []
+                  : [[key, "changed"]]
+            )
+          ),
           reason: "CRM account updated",
         });
         return { success: true } as const;
@@ -283,15 +299,62 @@ export const crmRouter = router({
           .select()
           .from(contacts)
           .where(
-            input?.accountId
-              ? and(
-                  eq(contacts.tenantId, scope.tenantId),
-                  eq(contacts.accountId, input.accountId)
-                )
-              : eq(contacts.tenantId, scope.tenantId)
+            and(
+              eq(contacts.tenantId, scope.tenantId),
+              // Archived contacts are the ones erased at the person's request.
+              ne(contacts.status, "archived"),
+              input?.accountId
+                ? eq(contacts.accountId, input.accountId)
+                : undefined
+            )
           )
           .orderBy(desc(contacts.updatedAt))
           .limit(200);
+      }),
+    /** A person may ask to have their details corrected. The audit trail names the fields only. */
+    update: tenantRoleProcedure(managerRoles)
+      .input(
+        z.object({
+          id: z.string().uuid(),
+          firstName: z.string().trim().min(1).max(128),
+          lastName: z.string().trim().min(1).max(128),
+          title: z.string().trim().max(160).nullable(),
+          email: z.string().trim().email().nullable(),
+          phone: z.string().trim().max(64).nullable(),
+          status: z.enum(["active", "inactive"]),
+        })
+      )
+      .mutation(async ({ ctx, input: { id, ...values } }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await getDb();
+        if (!db) throw new Error("Database unavailable");
+        const mine = and(
+          eq(contacts.tenantId, scope.tenantId),
+          eq(contacts.id, id),
+          ne(contacts.status, "archived")
+        );
+        const [before] = await db.select().from(contacts).where(mine).limit(1);
+        if (!before)
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Contact not found.",
+          });
+        await db.update(contacts).set(values).where(mine);
+        const fields = Object.keys(values) as (keyof typeof values)[];
+        await appendAuditEvent({
+          tenantId: scope.tenantId,
+          actorUserId: scope.userId,
+          entityType: "contact",
+          entityId: id,
+          eventType: "contact.updated",
+          operation: "status_change",
+          oldValue: null,
+          newValue: {
+            changed: fields.filter(key => before[key] !== values[key]),
+          },
+          reason: "Contact details corrected",
+        });
+        return { success: true } as const;
       }),
     create: tenantRoleProcedure(managerRoles)
       .input(

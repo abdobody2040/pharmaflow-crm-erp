@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const whereClauses: unknown[] = [];
 vi.mock("drizzle-orm", () => ({
   eq: (column: unknown, value: unknown) => ({ column, value }),
-  and: (...conditions: unknown[]) => conditions,
+  isNotNull: () => ({}), and: (...conditions: unknown[]) => conditions,
 }));
 const db = {
   select: vi.fn(() => ({
