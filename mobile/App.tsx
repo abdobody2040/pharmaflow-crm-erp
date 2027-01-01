@@ -35,6 +35,7 @@ import { Home } from "./src/screens/Home";
 import {
   RecordVisit,
   startForm,
+  type VisitDraft,
   type VisitTarget,
 } from "./src/screens/RecordVisit";
 import { SignIn } from "./src/screens/SignIn";
@@ -50,7 +51,7 @@ import {
 import { sync } from "./src/sync";
 import { ApiError } from "./src/transport";
 import { Button, colors, Notice, Text } from "./src/ui";
-import type { VisitForm, VisitPayload } from "./src/visit";
+import type { VisitPayload } from "./src/visit";
 
 const RETRY_EVERY = 60_000;
 const SIGN_OUT_WAIT = 5_000;
@@ -65,7 +66,7 @@ type Screen =
       /** Set when a refused visit is being corrected. */
       id?: string;
       target: VisitTarget;
-      form: VisitForm;
+      form: VisitDraft;
       changed: boolean;
     };
 
@@ -238,7 +239,7 @@ export default function App() {
       name: "visit",
       id,
       target: { accountId, accountName, plannedVisitId },
-      form: startForm(visit),
+      form: startForm(accountName, visit),
       changed: false,
     });
   };
@@ -284,7 +285,7 @@ export default function App() {
             open({
               name: "visit",
               target: { accountId: customer.id, accountName: customer.name },
-              form: startForm(),
+              form: startForm(customer.name),
               changed: false,
             })
           }
@@ -297,6 +298,19 @@ export default function App() {
           target={screen.target}
           form={screen.form}
           products={saved?.copy.products ?? []}
+          bag={
+            account.features.includes("samples")
+              ? (saved?.copy.samples ?? null)
+              : null
+          }
+          // Samples the saved copy does not know about yet.
+          unsent={visits
+            .filter(
+              item =>
+                item.id !== screen.id &&
+                (!item.sentAt || item.sentAt > (saved?.updatedAt ?? ""))
+            )
+            .map(item => item.visit)}
           onChange={form => setScreen({ ...screen, form, changed: true })}
           onSave={visit => saveVisit(screen.id, visit)}
           onBack={goBack}
@@ -319,7 +333,12 @@ export default function App() {
           shift={shift}
           onChoose={() => open({ name: "choose" })}
           onRecord={target =>
-            open({ name: "visit", target, form: startForm(), changed: false })
+            open({
+              name: "visit",
+              target,
+              form: startForm(target.accountName),
+              changed: false,
+            })
           }
           onCorrect={correct}
           onRetry={id => {

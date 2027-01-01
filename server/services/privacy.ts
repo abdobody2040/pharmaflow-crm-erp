@@ -6,6 +6,7 @@ import {
   aiCallAssistDrafts,
   aiNextBestActions,
   campaignDeliveries,
+  collectionFollowUps,
   contacts,
   fieldEventAttendees,
   fieldEvents,
@@ -16,6 +17,7 @@ import {
   privacySettings,
   salesInvoices,
   salesOrders,
+  sampleTransactions,
   users,
   visitProposalLines,
   visitLogs,
@@ -167,6 +169,8 @@ const words = {
     visit: "Visits",
     event: "Events",
     invoice: "Invoices",
+    sample: "Samples received",
+    followUp: "Payment follow-up",
     name: "Name",
     specialty: "Specialty",
     title: "Job title",
@@ -191,6 +195,8 @@ const words = {
     visit: "الزيارات",
     event: "الفعاليات",
     invoice: "الفواتير",
+    sample: "عينة مستلمة",
+    followUp: "متابعة سداد",
     name: "الاسم",
     specialty: "التخصص",
     title: "الوظيفة",
@@ -230,7 +236,7 @@ export async function exportPerson(
       ],
       [t.customer, t.added, day(account.createdAt)]
     );
-    const [[tax], visits, invoices] = await Promise.all([
+    const [[tax], visits, invoices, samples, followUps] = await Promise.all([
       db
         .select()
         .from(accountTaxDetails)
@@ -261,6 +267,26 @@ export async function exportPerson(
           )
         )
         .orderBy(desc(salesInvoices.createdAt)),
+      db
+        .select()
+        .from(sampleTransactions)
+        .where(
+          and(
+            eq(sampleTransactions.tenantId, tenantId),
+            eq(sampleTransactions.accountId, account.id)
+          )
+        )
+        .orderBy(desc(sampleTransactions.occurredAt)),
+      db
+        .select()
+        .from(collectionFollowUps)
+        .where(
+          and(
+            eq(collectionFollowUps.tenantId, tenantId),
+            eq(collectionFollowUps.accountId, account.id)
+          )
+        )
+        .orderBy(desc(collectionFollowUps.createdAt)),
     ]);
     if (tax)
       rows.push(
@@ -284,6 +310,14 @@ export async function exportPerson(
         `${invoice.invoiceNumber} (${day(invoice.createdAt)})`,
         `${invoice.total} ${invoice.currency}`,
       ]);
+    for (const sample of samples)
+      rows.push([
+        t.sample,
+        day(sample.occurredAt),
+        `${sample.productName} (${sample.quantity})`,
+      ]);
+    for (const followUp of followUps)
+      rows.push([t.followUp, day(followUp.createdAt), followUp.note]);
   }
   for (const contact of people)
     rows.push(
@@ -490,6 +524,15 @@ export async function erasePerson(
         and(
           eq(visitProposalLines.tenantId, tenantId),
           eq(visitProposalLines.accountId, account.id)
+        )
+      );
+    await tx
+      .update(collectionFollowUps)
+      .set({ note: ERASED })
+      .where(
+        and(
+          eq(collectionFollowUps.tenantId, tenantId),
+          eq(collectionFollowUps.accountId, account.id)
         )
       );
     await tx

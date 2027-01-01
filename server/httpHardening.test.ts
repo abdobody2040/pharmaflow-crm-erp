@@ -17,4 +17,11 @@ describe("HTTP hardening", () => {
     limit(req, first as any, next); limit(req, second as any, next);
     expect(next).toHaveBeenCalledTimes(1); expect(second.status).toHaveBeenCalledWith(429); expect(second.json).toHaveBeenCalledWith({ error: "Too many requests. Retry later." });
   });
+
+  it("counts signed-in people separately and everyone else by address", async () => {
+    const limit = createRateLimit({ windowMs: 60_000, max: 1, namespace: "test", userId: async req => (req as any).user });
+    const passes = async (user: string | null) => { const next = vi.fn(); await limit({ ip: "198.51.100.10", user } as any, response() as any, next); return next.mock.calls.length === 1; };
+    expect([await passes("1"), await passes("2"), await passes(null)]).toEqual([true, true, true]);
+    expect([await passes("1"), await passes("2"), await passes(null)]).toEqual([false, false, false]);
+  });
 });

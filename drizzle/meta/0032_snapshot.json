@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "a5335ddb-f114-4424-9e03-ae9e71242b9b",
+  "id": "5c99e891-0b3a-4612-864d-7f81817d69a7",
   "prevId": "88470490-6b4b-47f4-8019-a60902d1bb64",
   "tables": {
     "accessReviewReports": {
@@ -3191,13 +3191,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "optOutTokenHash": {
-          "name": "optOutTokenHash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
@@ -3230,13 +3223,6 @@
             "campaignId",
             "contactId",
             "channel"
-          ],
-          "isUnique": true
-        },
-        "campaign_deliveries_opt_out_unique": {
-          "name": "campaign_deliveries_opt_out_unique",
-          "columns": [
-            "optOutTokenHash"
           ],
           "isUnique": true
         },
@@ -4075,333 +4061,6 @@
       "compositePrimaryKeys": {
         "cyclePlans_id": {
           "name": "cyclePlans_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "dataBreaches": {
-      "name": "dataBreaches",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "impact": {
-          "name": "impact",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "measures": {
-          "name": "measures",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "peopleAffected": {
-          "name": "peopleAffected",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "discoveredAt": {
-          "name": "discoveredAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "authorityNotifiedAt": {
-          "name": "authorityNotifiedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "peopleNotifiedAt": {
-          "name": "peopleNotifiedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "data_breaches_tenant_idx": {
-          "name": "data_breaches_tenant_idx",
-          "columns": [
-            "tenantId",
-            "discoveredAt"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "dataBreaches_tenantId_tenants_id_fk": {
-          "name": "dataBreaches_tenantId_tenants_id_fk",
-          "tableFrom": "dataBreaches",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "dataBreaches_createdBy_users_id_fk": {
-          "name": "dataBreaches_createdBy_users_id_fk",
-          "tableFrom": "dataBreaches",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "dataBreaches_id": {
-          "name": "dataBreaches_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "dataRequests": {
-      "name": "dataRequests",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "requestType": {
-          "name": "requestType",
-          "type": "enum('access','correction','erasure','objection')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "personName": {
-          "name": "personName",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "contactId": {
-          "name": "contactId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "receivedOn": {
-          "name": "receivedOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "dueOn": {
-          "name": "dueOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('open','completed','refused')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'open'"
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "answeredAt": {
-          "name": "answeredAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "answeredBy": {
-          "name": "answeredBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "data_requests_tenant_status_idx": {
-          "name": "data_requests_tenant_status_idx",
-          "columns": [
-            "tenantId",
-            "status",
-            "dueOn"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "dataRequests_tenantId_tenants_id_fk": {
-          "name": "dataRequests_tenantId_tenants_id_fk",
-          "tableFrom": "dataRequests",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "dataRequests_contactId_contacts_id_fk": {
-          "name": "dataRequests_contactId_contacts_id_fk",
-          "tableFrom": "dataRequests",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contactId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "dataRequests_accountId_accounts_id_fk": {
-          "name": "dataRequests_accountId_accounts_id_fk",
-          "tableFrom": "dataRequests",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "dataRequests_createdBy_users_id_fk": {
-          "name": "dataRequests_createdBy_users_id_fk",
-          "tableFrom": "dataRequests",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "dataRequests_id": {
-          "name": "dataRequests_id",
           "columns": [
             "id"
           ]
@@ -7876,158 +7535,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "messageConsents": {
-      "name": "messageConsents",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "contactId": {
-          "name": "contactId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "channel": {
-          "name": "channel",
-          "type": "enum('email','sms','whatsapp')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "addressHash": {
-          "name": "addressHash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "decision": {
-          "name": "decision",
-          "type": "enum('granted','withdrawn')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "source": {
-          "name": "source",
-          "type": "enum('signed_form','in_person','phone','email','website','message_link','erasure')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "occurredAt": {
-          "name": "occurredAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "message_consents_address_idx": {
-          "name": "message_consents_address_idx",
-          "columns": [
-            "tenantId",
-            "channel",
-            "addressHash"
-          ],
-          "isUnique": false
-        },
-        "message_consents_contact_idx": {
-          "name": "message_consents_contact_idx",
-          "columns": [
-            "contactId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "messageConsents_tenantId_tenants_id_fk": {
-          "name": "messageConsents_tenantId_tenants_id_fk",
-          "tableFrom": "messageConsents",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "messageConsents_contactId_contacts_id_fk": {
-          "name": "messageConsents_contactId_contacts_id_fk",
-          "tableFrom": "messageConsents",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contactId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "messageConsents_createdBy_users_id_fk": {
-          "name": "messageConsents_createdBy_users_id_fk",
-          "tableFrom": "messageConsents",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "messageConsents_id": {
-          "name": "messageConsents_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "opportunities": {
       "name": "opportunities",
       "columns": {
@@ -8549,88 +8056,6 @@
           "name": "plannedVisits_id",
           "columns": [
             "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "privacySettings": {
-      "name": "privacySettings",
-      "columns": {
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "senderName": {
-          "name": "senderName",
-          "type": "varchar(160)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "contactAddress": {
-          "name": "contactAddress",
-          "type": "varchar(320)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "officerName": {
-          "name": "officerName",
-          "type": "varchar(160)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "licenceNumber": {
-          "name": "licenceNumber",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "privacySettings_tenantId_tenants_id_fk": {
-          "name": "privacySettings_tenantId_tenants_id_fk",
-          "tableFrom": "privacySettings",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "privacySettings_tenantId": {
-          "name": "privacySettings_tenantId",
-          "columns": [
-            "tenantId"
           ]
         }
       },
@@ -9690,14 +9115,14 @@
           "name": "latitude",
           "type": "decimal(10,7)",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "longitude": {
           "name": "longitude",
           "type": "decimal(10,7)",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "accuracyMeters": {
@@ -9759,13 +9184,6 @@
           "columns": [
             "tenantId",
             "shiftId",
-            "capturedAt"
-          ],
-          "isUnique": false
-        },
-        "rep_location_events_captured_idx": {
-          "name": "rep_location_events_captured_idx",
-          "columns": [
             "capturedAt"
           ],
           "isUnique": false
@@ -11580,6 +10998,269 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "sampleLimits": {
+      "name": "sampleLimits",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "productName": {
+          "name": "productName",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "maxQuantity": {
+          "name": "maxQuantity",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "periodDays": {
+          "name": "periodDays",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('active','inactive')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "onUpdate": true,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sample_limits_tenant_product_unique": {
+          "name": "sample_limits_tenant_product_unique",
+          "columns": [
+            "tenantId",
+            "productName"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "sampleLimits_tenantId_tenants_id_fk": {
+          "name": "sampleLimits_tenantId_tenants_id_fk",
+          "tableFrom": "sampleLimits",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleLimits_createdBy_users_id_fk": {
+          "name": "sampleLimits_createdBy_users_id_fk",
+          "tableFrom": "sampleLimits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sampleLimits_id": {
+          "name": "sampleLimits_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "sampleReceipts": {
+      "name": "sampleReceipts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "visitLogId": {
+          "name": "visitLogId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "signerName": {
+          "name": "signerName",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "statement": {
+          "name": "statement",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "strokes": {
+          "name": "strokes",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "signedAt": {
+          "name": "signedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recordHash": {
+          "name": "recordHash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sample_receipts_visit_unique": {
+          "name": "sample_receipts_visit_unique",
+          "columns": [
+            "visitLogId"
+          ],
+          "isUnique": true
+        },
+        "sample_receipts_tenant_idx": {
+          "name": "sample_receipts_tenant_idx",
+          "columns": [
+            "tenantId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "sampleReceipts_tenantId_tenants_id_fk": {
+          "name": "sampleReceipts_tenantId_tenants_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleReceipts_visitLogId_visitLogs_id_fk": {
+          "name": "sampleReceipts_visitLogId_visitLogs_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "visitLogs",
+          "columnsFrom": [
+            "visitLogId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleReceipts_createdBy_users_id_fk": {
+          "name": "sampleReceipts_createdBy_users_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sampleReceipts_id": {
+          "name": "sampleReceipts_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "sampleTransactions": {
       "name": "sampleTransactions",
       "columns": {
@@ -11653,6 +11334,35 @@
           "notNull": false,
           "autoincrement": false
         },
+        "accountId": {
+          "name": "accountId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "siteId": {
+          "name": "siteId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "overLimit": {
+          "name": "overLimit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "occurredAt": {
           "name": "occurredAt",
           "type": "timestamp",
@@ -11707,6 +11417,38 @@
             "lotNumber"
           ],
           "isUnique": false
+        },
+        "sample_transactions_tenant_from_idx": {
+          "name": "sample_transactions_tenant_from_idx",
+          "columns": [
+            "tenantId",
+            "fromUserId"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_tenant_to_idx": {
+          "name": "sample_transactions_tenant_to_idx",
+          "columns": [
+            "tenantId",
+            "toUserId"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_tenant_account_idx": {
+          "name": "sample_transactions_tenant_account_idx",
+          "columns": [
+            "tenantId",
+            "accountId",
+            "occurredAt"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_compensates_idx": {
+          "name": "sample_transactions_compensates_idx",
+          "columns": [
+            "compensatesId"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -11755,6 +11497,32 @@
           "tableTo": "visitLogs",
           "columnsFrom": [
             "visitLogId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleTransactions_accountId_accounts_id_fk": {
+          "name": "sampleTransactions_accountId_accounts_id_fk",
+          "tableFrom": "sampleTransactions",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleTransactions_siteId_inventorySites_id_fk": {
+          "name": "sampleTransactions_siteId_inventorySites_id_fk",
+          "tableFrom": "sampleTransactions",
+          "tableTo": "inventorySites",
+          "columnsFrom": [
+            "siteId"
           ],
           "columnsTo": [
             "id"
@@ -12008,13 +11776,13 @@
           "notNull": false,
           "autoincrement": false
         },
-        "twoStepPolicy": {
-          "name": "twoStepPolicy",
-          "type": "enum('optional','managers','everyone')",
+        "sampleSignatureRequired": {
+          "name": "sampleSignatureRequired",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'optional'"
+          "default": true
         },
         "statusReason": {
           "name": "statusReason",
@@ -12559,75 +12327,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "userTwoStep": {
-      "name": "userTwoStep",
-      "columns": {
-        "userId": {
-          "name": "userId",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "secretEncrypted": {
-          "name": "secretEncrypted",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lastStep": {
-          "name": "lastStep",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "recoveryCodeHashes": {
-          "name": "recoveryCodeHashes",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "userTwoStep_userId_users_id_fk": {
-          "name": "userTwoStep_userId_users_id_fk",
-          "tableFrom": "userTwoStep",
-          "tableTo": "users",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "userTwoStep_userId": {
-          "name": "userTwoStep_userId",
-          "columns": [
-            "userId"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "users": {
       "name": "users",
       "columns": {
@@ -12684,13 +12383,6 @@
         "passwordHash": {
           "name": "passwordHash",
           "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "twoStepEnabledAt": {
-          "name": "twoStepEnabledAt",
-          "type": "timestamp",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

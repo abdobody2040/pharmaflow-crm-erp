@@ -297,11 +297,17 @@ test("05 a calendar address stops working with its owner's account", async () =>
   assert.equal(await status(path), 404);
 });
 
-test("06 negative sample quantities are refused", async () => {
-  const checkout = quantity => m("rep.sampleCheckout", {
-    clientMutationId: randomUUID(), productName: "Sample", lotNumber: "S1", expiryDate: new Date("2030-01-01"), quantity,
+test("06 a representative cannot invent samples or raise their own stock of them", async () => {
+  const hand = quantity => m("rep.syncVisit", {
+    clientMutationId: randomUUID(), accountName: "Clinic", objective: "visit", productsDiscussed: ["Drug"], occurredAt: new Date(),
+    accountId: A.account, samples: [{ productName: "Sample", lotNumber: "S1", expiryDate: "2030-01-01", quantity }],
   }, A.rep);
-  assert.equal((await checkout("-500")).status, 400, "negative quantity was accepted");
+  assert.equal((await hand(-500)).status, 400, "a negative quantity was accepted");
+  assert.equal((await hand(5)).status, 400, "samples the representative does not hold were accepted");
+  const allocate = { requestId: randomUUID(), repUserId: 1, siteId: randomUUID(), productName: "Sample", quantity: 5 };
+  assert.equal((await m("samples.allocate", allocate, A.rep)).status, 403);
+  assert.equal((await m("samples.setLimit", { productName: "", maxQuantity: 9999, periodDays: 30 }, A.rep)).status, 403);
+  assert.equal((await m("samples.setSignatureRequired", { required: false }, A.manager)).status, 403);
 });
 test("06 oversized text is refused by validation", async () => {
   const result = await m("rep.syncVisit", {
@@ -421,6 +427,19 @@ test("15 guessing one account from many addresses stops", async () => {
   for (let i = 0; i < 30; i++)
     if ((await m("auth.localLogin", { email: "hr@example.com", password: `guess-${i}`, tenantSlug: A.slug })).status !== 429) allowed++;
   assert.ok(allowed <= 15, `${allowed} of 30 guesses on one account were checked`);
+});
+
+test("15 one office address does not share a limit, and only real sessions get their own", async () => {
+  const ask = token => fetch(`${BASE}/api/trpc/auth.me`, { headers: { "x-forwarded-for": "203.0.113.90", ...(token && { authorization: `Bearer ${token}` }) } });
+  const status = [];
+  for (let i = 0; i < 301; i++) status.push((await ask(i % 2 ? `invented-${i}` : undefined)).status);
+  assert.deepEqual([status[299], status[300]], [200, 429]);
+  assert.equal((await ask(A.rep)).status, 200);
+  assert.equal((await ask(`${A.rep.slice(0, -4)}AAAA`)).status, 429);
+  const left = async token => Number((await ask(token)).headers.get("ratelimit-remaining"));
+  const manager = await left(A.manager);
+  await left(A.rep);
+  assert.equal(await left(A.manager), manager - 1);
 });
 
 test("16 a database error does not show SQL", async () => {
@@ -766,6 +785,17 @@ test("30 a person's data can be copied and erased by their own company's adminis
   assert.doesNotMatch(JSON.stringify(trail), /erase-me@|01001234567/, "the audit trail kept what was erased");
   assert.ok(!(await q("crm.contacts.list", undefined, A.admin)).text.includes(person.id));
   assert.notEqual((await consent(person.id, "granted")).status, 200);
+});
+test("30 erasing a customer empties the notes about them too", async () => {
+  const person = await contact(A, "indebted");
+  await must(m("sales.credit.followUp", { accountId: person.accountId, channel: "call", note: "His brother pays on 01009998887", promisedDate: null, nextFollowUpOn: "2030-01-01" }, A.manager));
+  const { id } = await must(m("privacy.requests.create", {
+    requestType: "erasure", personName: "Dr indebted", person: { kind: "account", id: person.accountId }, receivedOn: "2026-01-04" }, A.admin));
+  await must(m("privacy.requests.erase", { id }, A.admin));
+  const [notes] = await database.execute("SELECT note FROM collectionFollowUps WHERE accountId = ?", [person.accountId]);
+  assert.equal(notes.length, 1);
+  const [trail] = await database.execute("SELECT oldValue, newValue, reason FROM auditEvents WHERE entityId = ?", [person.accountId]);
+  assert.doesNotMatch(JSON.stringify([notes, trail]), /01009998887|indebted@/);
 });
 test("31 locations disappear when the agreed time is over", async () => {
   const add = async ago => {

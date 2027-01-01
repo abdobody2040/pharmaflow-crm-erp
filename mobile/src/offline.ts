@@ -30,6 +30,7 @@ export type SavedVisit = {
   visit: VisitPayload;
   state: "pending" | "refused" | "sent";
   reason: string | null;
+  sentAt: string | null;
 };
 
 export function enqueue(
@@ -103,7 +104,7 @@ export function savedVisits(owner: string): SavedVisit[] {
   );
   return db
     .getAllSync<Omit<SavedVisit, "visit"> & { payload: string }>(
-      "SELECT id, payload, state, reason FROM outbox WHERE owner = ? AND type = 'visit' ORDER BY createdAt DESC",
+      "SELECT id, payload, state, reason, sentAt FROM outbox WHERE owner = ? AND type = 'visit' ORDER BY createdAt DESC",
       owner
     )
     .map(({ payload, ...row }) => ({ ...row, visit: JSON.parse(payload) }));

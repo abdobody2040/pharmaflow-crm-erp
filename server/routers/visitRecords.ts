@@ -1,10 +1,17 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { electronicSignatures, users, visitLogs } from "../../drizzle/schema";
+import {
+  electronicSignatures,
+  sampleReceipts,
+  sampleTransactions,
+  users,
+  visitLogs,
+} from "../../drizzle/schema";
 import { appendAuditEvent, createSignature, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
+import { notReversed } from "../services/samples";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const subjectType = "visit_log";
@@ -75,8 +82,44 @@ export const visitRecordsRouter = router({
             inArray(visitLogs.supersedesId, ids)
           )
         );
+      const withSamples = ctx.features.includes("samples");
+      const samples = withSamples
+        ? await db
+            .select({
+              visitId: sampleTransactions.visitLogId,
+              productName: sampleTransactions.productName,
+              lotNumber: sampleTransactions.lotNumber,
+              quantity: sampleTransactions.quantity,
+            })
+            .from(sampleTransactions)
+            .where(
+              and(
+                eq(sampleTransactions.tenantId, scope.tenantId),
+                eq(sampleTransactions.transactionType, "handoff"),
+                inArray(sampleTransactions.visitLogId, ids),
+                notReversed
+              )
+            )
+        : [];
+      const receipts = withSamples
+        ? await db
+            .select({
+              visitId: sampleReceipts.visitLogId,
+              signerName: sampleReceipts.signerName,
+            })
+            .from(sampleReceipts)
+            .where(
+              and(
+                eq(sampleReceipts.tenantId, scope.tenantId),
+                inArray(sampleReceipts.visitLogId, ids)
+              )
+            )
+        : [];
       return visits.map(visit => ({
         ...visit,
+        samples: samples.filter(row => row.visitId === visit.id),
+        samplesSignedBy:
+          receipts.find(row => row.visitId === visit.id)?.signerName ?? null,
         corrected: corrections.some(row => row.visitId === visit.id),
         signatures: signatures.filter(row => row.visitId === visit.id),
       }));
