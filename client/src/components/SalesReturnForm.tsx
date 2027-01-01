@@ -39,19 +39,26 @@ export function SalesReturnForm({
         alreadyReturned
           .filter(row => row.orderLineId === line.id)
           .reduce((sum, row) => sum + row.quantity, 0),
+      freeLeft:
+        line.bonusQuantity -
+        alreadyReturned
+          .filter(row => row.orderLineId === line.id)
+          .reduce((sum, row) => sum + row.bonusQuantity, 0),
       lots: lots.filter(lot => lot.productName === line.productName),
     }))
-    .filter(line => line.left > 0);
+    .filter(line => line.left + line.freeLeft > 0);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const chosen = open.flatMap(line => {
       const quantity = Number(form.get(`quantity-${line.id}`));
-      if (!quantity) return [];
+      const bonusQuantity = Number(form.get(`bonus-${line.id}`));
+      if (!quantity && !bonusQuantity) return [];
       return [
         {
           orderLineId: line.id,
           quantity,
+          bonusQuantity,
           lotNumber: line.lots[Number(form.get(`lot-${line.id}`))].lotNumber,
           condition: form.get(`condition-${line.id}`) as "sellable" | "damaged",
         },
@@ -90,6 +97,18 @@ export function SalesReturnForm({
               defaultValue="0"
             />
           </Field>
+          {line.freeLeft > 0 && (
+            <Field label="Free units returned">
+              <Input
+                name={`bonus-${line.id}`}
+                type="number"
+                min="0"
+                max={line.freeLeft}
+                step="1"
+                defaultValue="0"
+              />
+            </Field>
+          )}
           <Field label="Batch">
             <select name={`lot-${line.id}`} className={selectClass}>
               {line.lots.map((lot, index) => (

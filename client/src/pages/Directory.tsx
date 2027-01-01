@@ -16,6 +16,7 @@ const roleLabels = {
   manager: "Manager",
   hr: "HR",
   exec: "Executive",
+  accountant: "Accountant",
   admin: "Administrator",
 } as const;
 type EmployeeRole = keyof typeof roleLabels;
@@ -209,6 +210,15 @@ export default function DirectoryPage() {
     },
     onError: error => toast.error(error.message),
   });
+  const resetTwoStep = trpc.directory.resetTwoStep.useMutation({
+    onSuccess: async () => {
+      toast.success(
+        tr("Two-step sign-in was reset. The next sign-in needs only the password.")
+      );
+      await utils.directory.list.invalidate();
+    },
+    onError: error => toast.error(tr(error.message)),
+  });
   if (!user || !viewRoles.includes(user.role)) return <AccessDenied />;
   const canManage = ["admin", "hr"].includes(user.role);
   return (
@@ -317,6 +327,28 @@ export default function DirectoryPage() {
                             >
                               {tr("Reset password")}
                             </Button>
+                            {employee.twoStepEnabledAt && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs"
+                                disabled={resetTwoStep.isPending}
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      tr(
+                                        "Make sure this is really the employee asking. Turn off their two-step sign-in?"
+                                      )
+                                    )
+                                  )
+                                    resetTwoStep.mutate({
+                                      userId: employee.id,
+                                    });
+                                }}
+                              >
+                                {tr("Lost phone")}
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="outline"

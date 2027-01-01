@@ -36,6 +36,10 @@ const operationalRoutes = [
   "/incentives",
   "/distributor-sales",
   "/payroll",
+  "/suppliers",
+  `/suppliers/${accountId}`,
+  "/costs",
+  "/accounting",
   "/documents",
   "/integrations",
   "/terminology",
@@ -62,6 +66,7 @@ const operationalRoutes = [
   "/visits",
   "/samples",
   "/signatures",
+  "/privacy",
 ];
 
 test.beforeEach(async ({ page }) => {

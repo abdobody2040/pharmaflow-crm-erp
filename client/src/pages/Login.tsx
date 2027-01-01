@@ -2,7 +2,7 @@ import { BlisterPack, CapsuleMark } from "@/components/Capsules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { trpc } from "@/lib/trpc";
+import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { AlertCircle, Languages, LoaderCircle } from "lucide-react";
 import { FormEvent, useState } from "react";
@@ -15,11 +15,27 @@ export default function LoginPage() {
   const [tenantSlug, setTenantSlug] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const utils = trpc.useUtils();
+  const [secondStep, setSecondStep] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  type Session = RouterOutputs["auth"]["finishLogin"];
+  const enter = async (user: Session["user"]) => {
+    utils.auth.me.setData(undefined, user);
+    await utils.auth.me.invalidate();
+    toast.success(tr("Secure session established."));
+  };
+  const finish = trpc.auth.finishLogin.useMutation({
+    onSuccess: result => enter(result.user),
+    onError: error => {
+      setAuthError(tr(error.message));
+      setCode("");
+      if (error.data?.code === "UNAUTHORIZED") setSecondStep(null);
+    },
+  });
   const login = trpc.auth.localLogin.useMutation({
     onSuccess: async result => {
-      utils.auth.me.setData(undefined, result.user);
-      await utils.auth.me.invalidate();
-      toast.success(tr("Secure session established."));
+      if (result.user) return enter(result.user);
+      setPassword("");
+      setSecondStep(result.secondStep);
     },
     onError: error => {
       const friendly =
@@ -48,6 +64,7 @@ export default function LoginPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setAuthError(null);
+    if (secondStep) return finish.mutate({ secondStep, code });
     login.mutate({ email, password, ...(tenantSlug ? { tenantSlug } : {}) });
   };
   return (
@@ -72,7 +89,7 @@ export default function LoginPage() {
       <section className="flex items-center justify-center p-6 lg:p-12">
         <form
           onSubmit={submit}
-          aria-busy={login.isPending}
+          aria-busy={login.isPending || finish.isPending}
           className="w-full max-w-sm"
         >
           <button
@@ -88,7 +105,11 @@ export default function LoginPage() {
               {tr("Sign in")}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {tr("Sign in to your platform or tenant workspace.")}
+              {tr(
+                secondStep
+                  ? "Open the authenticator app on your phone and type the 6-digit code. If you lost the phone, type a recovery code."
+                  : "Sign in to your platform or tenant workspace."
+              )}
             </p>
           </div>
           {authError && (
@@ -101,6 +122,43 @@ export default function LoginPage() {
               <p>{authError}</p>
             </div>
           )}
+          {secondStep ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="code">{tr("Code")}</Label>
+                <Input
+                  id="code"
+                  key="code"
+                  autoFocus
+                  required
+                  dir="ltr"
+                  autoComplete="one-time-code"
+                  minLength={6}
+                  maxLength={32}
+                  value={code}
+                  onChange={event => {
+                    setCode(event.target.value);
+                    setAuthError(null);
+                  }}
+                />
+              </div>
+              <Button className="mt-8 w-full" disabled={finish.isPending}>
+                {tr("Sign in securely")}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSecondStep(null);
+                  setCode("");
+                  setAuthError(null);
+                }}
+                className="mt-4 w-full text-center text-sm font-medium text-primary"
+              >
+                {tr("Use another account")}
+              </button>
+            </>
+          ) : (
+            <>
           <div className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="tenant">
@@ -175,6 +233,8 @@ export default function LoginPage() {
           >
             {tr("Forgot your password?")}
           </button>
+            </>
+          )}
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
             {tr(
               "This self-hosted environment never stores browser passwords. Tenant accounts are provisioned by your platform administrator."

@@ -683,7 +683,8 @@ export const eInvoicingRouter = router({
               .from(salesReturnLines)
               .where(eq(salesReturnLines.returnId, row.id));
             quantities = new Map();
-            for (const line of returned)
+            // Free units carry no value, so they are not on the tax document.
+            for (const line of returned.filter(line => line.quantity > 0))
               quantities.set(
                 line.orderLineId,
                 (quantities.get(line.orderLineId) ?? 0) + line.quantity
@@ -722,6 +723,8 @@ export const eInvoicingRouter = router({
                 quantity: quantities.get(line.id)!,
               };
             });
+          if (!lines.length)
+            throw fail("This return has only free units, so it needs no credit note");
           let document;
           try {
             document = buildDocument({

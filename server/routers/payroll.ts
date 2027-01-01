@@ -34,7 +34,7 @@ import { rowsToXlsxBase64 } from "../services/xlsx";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const preparers = ["admin", "hr"] as const;
-const everyone = ["admin", "manager", "rep", "hr", "exec"] as const;
+const everyone = ["admin", "manager", "rep", "hr", "exec", "accountant"] as const;
 const day = z.string().date();
 const month = day.refine(
   value => isPeriodStart(value, "month"),

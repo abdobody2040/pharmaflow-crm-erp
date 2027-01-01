@@ -2,6 +2,7 @@ import { and, eq, gte } from "drizzle-orm";
 import { accounts, expenseReports, sampleTransactions, visitLogs } from "../../drizzle/schema";
 import type { CompanyCurrency } from "../../shared/currency";
 import type { Feature } from "../../shared/features";
+import { notReversed } from "./samples";
 import { getDb } from "../db";
 import { totalsByCurrency } from "./currency";
 
@@ -44,7 +45,7 @@ export async function runAnalyticsPlan(tenantId: string, plan: AnalyticsPlan, cu
     return { plan, columns: ["category", "amount", "currency"], rows: result, summary: { headline: "Approved expense", value: company.total, unit: [currency, ...others.map(other => `${other.total} ${other.currency}`)].join(" + ") } };
   }
   if (plan.intent === "sample_distribution") {
-    const rows = await db.select().from(sampleTransactions).where(and(eq(sampleTransactions.tenantId, tenantId), eq(sampleTransactions.transactionType, "handoff"), gte(sampleTransactions.occurredAt, daysAgo(90))));
+    const rows = await db.select().from(sampleTransactions).where(and(eq(sampleTransactions.tenantId, tenantId), eq(sampleTransactions.transactionType, "handoff"), notReversed, gte(sampleTransactions.occurredAt, daysAgo(90))));
     const grouped = new Map<string, number>(); for (const row of rows) grouped.set(row.productName, (grouped.get(row.productName) ?? 0) + Number(row.quantity));
     const result = Array.from(grouped.entries()).map(([product, quantity]) => ({ product, quantity })).sort((a, b) => b.quantity - a.quantity); return { plan, columns: ["product", "quantity"], rows: result, summary: { headline: "Recorded handoff quantity", value: result.reduce((sum, item) => sum + item.quantity, 0), unit: "units" } };
   }

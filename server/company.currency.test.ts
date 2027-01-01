@@ -16,8 +16,15 @@ vi.mock("./db", () => ({
     currency: state.currency,
   }),
   getDb: async () => ({
+    transaction: async (work: (tx: any) => unknown) =>
+      work(await (await import("./db")).getDb()),
     select: () => ({
-      from: () => ({ where: async () => state.results.shift() ?? [] }),
+      from: () => ({
+        where: () => {
+          const rows = Promise.resolve(state.results.shift() ?? []);
+          return Object.assign(rows, { limit: () => rows, for: () => rows });
+        },
+      }),
     }),
     insert: () => ({
       values: async (row: unknown) => void state.inserted.push(row),
@@ -67,6 +74,15 @@ describe("company currency", () => {
       oldValue: { currency: "EGP" },
       newValue: { currency: "USD" },
     });
+  });
+
+  it("stays as it is once the accounts have started", async () => {
+    // The company lock, then product costs, then journal entries.
+    state.results = [[{ id: "tenant-a" }], [], [{ id: "entry" }]];
+    await expect(
+      caller("admin").company.setCurrency({ currency: "USD" })
+    ).rejects.toThrow(/cannot change/);
+    expect(state.updated).toEqual([]);
   });
 
   it("is recorded on a new expense whatever the client asks for", async () => {

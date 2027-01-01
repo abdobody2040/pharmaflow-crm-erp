@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "eb992398-97e8-4356-8aba-ff3056fadba7",
+  "id": "5c99e891-0b3a-4612-864d-7f81817d69a7",
   "prevId": "88470490-6b4b-47f4-8019-a60902d1bb64",
   "tables": {
     "accessReviewReports": {
@@ -4069,462 +4069,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "distributorFiles": {
-      "name": "distributorFiles",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "distributorId": {
-          "name": "distributorId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fileName": {
-          "name": "fileName",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "enum('EGP','USD')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('active','replaced','cancelled')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'active'"
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "distributor_files_tenant_month_idx": {
-          "name": "distributor_files_tenant_month_idx",
-          "columns": [
-            "tenantId",
-            "month"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "distributorFiles_tenantId_tenants_id_fk": {
-          "name": "distributorFiles_tenantId_tenants_id_fk",
-          "tableFrom": "distributorFiles",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorFiles_distributorId_accounts_id_fk": {
-          "name": "distributorFiles_distributorId_accounts_id_fk",
-          "tableFrom": "distributorFiles",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "distributorId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorFiles_createdBy_users_id_fk": {
-          "name": "distributorFiles_createdBy_users_id_fk",
-          "tableFrom": "distributorFiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "distributorFiles_id": {
-          "name": "distributorFiles_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "distributorNames": {
-      "name": "distributorNames",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "distributorId": {
-          "name": "distributorId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "enum('customer','area','product')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "nameHash": {
-          "name": "nameHash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "code": {
-          "name": "code",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "territoryId": {
-          "name": "territoryId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "distributor_names_unique": {
-          "name": "distributor_names_unique",
-          "columns": [
-            "distributorId",
-            "kind",
-            "nameHash"
-          ],
-          "isUnique": true
-        },
-        "distributor_names_tenant_idx": {
-          "name": "distributor_names_tenant_idx",
-          "columns": [
-            "tenantId",
-            "kind"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "distributorNames_tenantId_tenants_id_fk": {
-          "name": "distributorNames_tenantId_tenants_id_fk",
-          "tableFrom": "distributorNames",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorNames_distributorId_accounts_id_fk": {
-          "name": "distributorNames_distributorId_accounts_id_fk",
-          "tableFrom": "distributorNames",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "distributorId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorNames_accountId_accounts_id_fk": {
-          "name": "distributorNames_accountId_accounts_id_fk",
-          "tableFrom": "distributorNames",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorNames_territoryId_territories_id_fk": {
-          "name": "distributorNames_territoryId_territories_id_fk",
-          "tableFrom": "distributorNames",
-          "tableTo": "territories",
-          "columnsFrom": [
-            "territoryId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorNames_productId_products_id_fk": {
-          "name": "distributorNames_productId_products_id_fk",
-          "tableFrom": "distributorNames",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "distributorNames_id": {
-          "name": "distributorNames_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "distributorSalesRows": {
-      "name": "distributorSalesRows",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fileId": {
-          "name": "fileId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "customerNameId": {
-          "name": "customerNameId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "areaNameId": {
-          "name": "areaNameId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "productNameId": {
-          "name": "productNameId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "freeQuantity": {
-          "name": "freeQuantity",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "value": {
-          "name": "value",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "distributor_sales_rows_file_idx": {
-          "name": "distributor_sales_rows_file_idx",
-          "columns": [
-            "fileId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "distributorSalesRows_tenantId_tenants_id_fk": {
-          "name": "distributorSalesRows_tenantId_tenants_id_fk",
-          "tableFrom": "distributorSalesRows",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorSalesRows_fileId_distributorFiles_id_fk": {
-          "name": "distributorSalesRows_fileId_distributorFiles_id_fk",
-          "tableFrom": "distributorSalesRows",
-          "tableTo": "distributorFiles",
-          "columnsFrom": [
-            "fileId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorSalesRows_customerNameId_distributorNames_id_fk": {
-          "name": "distributorSalesRows_customerNameId_distributorNames_id_fk",
-          "tableFrom": "distributorSalesRows",
-          "tableTo": "distributorNames",
-          "columnsFrom": [
-            "customerNameId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorSalesRows_areaNameId_distributorNames_id_fk": {
-          "name": "distributorSalesRows_areaNameId_distributorNames_id_fk",
-          "tableFrom": "distributorSalesRows",
-          "tableTo": "distributorNames",
-          "columnsFrom": [
-            "areaNameId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "distributorSalesRows_productNameId_distributorNames_id_fk": {
-          "name": "distributorSalesRows_productNameId_distributorNames_id_fk",
-          "tableFrom": "distributorSalesRows",
-          "tableTo": "distributorNames",
-          "columnsFrom": [
-            "productNameId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "distributorSalesRows_id": {
-          "name": "distributorSalesRows_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "documentRecords": {
       "name": "documentRecords",
       "columns": {
@@ -5271,130 +4815,6 @@
       "compositePrimaryKeys": {
         "electronicSignatures_id": {
           "name": "electronicSignatures_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "employeeSalaries": {
-      "name": "employeeSalaries",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "userId": {
-          "name": "userId",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fromMonth": {
-          "name": "fromMonth",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "terms": {
-          "name": "terms",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "employee_salaries_month_unique": {
-          "name": "employee_salaries_month_unique",
-          "columns": [
-            "userId",
-            "fromMonth"
-          ],
-          "isUnique": true
-        },
-        "employee_salaries_tenant_idx": {
-          "name": "employee_salaries_tenant_idx",
-          "columns": [
-            "tenantId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "employeeSalaries_tenantId_tenants_id_fk": {
-          "name": "employeeSalaries_tenantId_tenants_id_fk",
-          "tableFrom": "employeeSalaries",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "employeeSalaries_userId_users_id_fk": {
-          "name": "employeeSalaries_userId_users_id_fk",
-          "tableFrom": "employeeSalaries",
-          "tableTo": "users",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "employeeSalaries_updatedBy_users_id_fk": {
-          "name": "employeeSalaries_updatedBy_users_id_fk",
-          "tableFrom": "employeeSalaries",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "employeeSalaries_id": {
-          "name": "employeeSalaries_id",
           "columns": [
             "id"
           ]
@@ -6985,13 +6405,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "payrollRunId": {
-          "name": "payrollRunId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
@@ -7059,19 +6472,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "repUserId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "incentiveResults_payrollRunId_payrollRuns_id_fk": {
-          "name": "incentiveResults_payrollRunId_payrollRuns_id_fk",
-          "tableFrom": "incentiveResults",
-          "tableTo": "payrollRuns",
-          "columnsFrom": [
-            "payrollRunId"
           ],
           "columnsTo": [
             "id"
@@ -8337,131 +7737,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "payrollAdjustments": {
-      "name": "payrollAdjustments",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "userId": {
-          "name": "userId",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "entries": {
-          "name": "entries",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "payroll_adjustments_month_unique": {
-          "name": "payroll_adjustments_month_unique",
-          "columns": [
-            "userId",
-            "month"
-          ],
-          "isUnique": true
-        },
-        "payroll_adjustments_tenant_month_idx": {
-          "name": "payroll_adjustments_tenant_month_idx",
-          "columns": [
-            "tenantId",
-            "month"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "payrollAdjustments_tenantId_tenants_id_fk": {
-          "name": "payrollAdjustments_tenantId_tenants_id_fk",
-          "tableFrom": "payrollAdjustments",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollAdjustments_userId_users_id_fk": {
-          "name": "payrollAdjustments_userId_users_id_fk",
-          "tableFrom": "payrollAdjustments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollAdjustments_updatedBy_users_id_fk": {
-          "name": "payrollAdjustments_updatedBy_users_id_fk",
-          "tableFrom": "payrollAdjustments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "payrollAdjustments_id": {
-          "name": "payrollAdjustments_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "payrollExportRuns": {
       "name": "payrollExportRuns",
       "columns": {
@@ -8573,363 +7848,6 @@
       "compositePrimaryKeys": {
         "payrollExportRuns_id": {
           "name": "payrollExportRuns_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "payrollItems": {
-      "name": "payrollItems",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "runId": {
-          "name": "runId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "userId": {
-          "name": "userId",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "net": {
-          "name": "net",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "details": {
-          "name": "details",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "payroll_items_run_user_unique": {
-          "name": "payroll_items_run_user_unique",
-          "columns": [
-            "runId",
-            "userId"
-          ],
-          "isUnique": true
-        },
-        "payroll_items_tenant_user_idx": {
-          "name": "payroll_items_tenant_user_idx",
-          "columns": [
-            "tenantId",
-            "userId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "payrollItems_tenantId_tenants_id_fk": {
-          "name": "payrollItems_tenantId_tenants_id_fk",
-          "tableFrom": "payrollItems",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollItems_runId_payrollRuns_id_fk": {
-          "name": "payrollItems_runId_payrollRuns_id_fk",
-          "tableFrom": "payrollItems",
-          "tableTo": "payrollRuns",
-          "columnsFrom": [
-            "runId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollItems_userId_users_id_fk": {
-          "name": "payrollItems_userId_users_id_fk",
-          "tableFrom": "payrollItems",
-          "tableTo": "users",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "payrollItems_id": {
-          "name": "payrollItems_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "payrollProfiles": {
-      "name": "payrollProfiles",
-      "columns": {
-        "userId": {
-          "name": "userId",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "startDate": {
-          "name": "startDate",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lastDay": {
-          "name": "lastDay",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "nationalId": {
-          "name": "nationalId",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "insuranceNumber": {
-          "name": "insuranceNumber",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "bankAccount": {
-          "name": "bankAccount",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "opening": {
-          "name": "opening",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "payroll_profiles_tenant_idx": {
-          "name": "payroll_profiles_tenant_idx",
-          "columns": [
-            "tenantId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "payrollProfiles_userId_users_id_fk": {
-          "name": "payrollProfiles_userId_users_id_fk",
-          "tableFrom": "payrollProfiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollProfiles_tenantId_tenants_id_fk": {
-          "name": "payrollProfiles_tenantId_tenants_id_fk",
-          "tableFrom": "payrollProfiles",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollProfiles_updatedBy_users_id_fk": {
-          "name": "payrollProfiles_updatedBy_users_id_fk",
-          "tableFrom": "payrollProfiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "payrollProfiles_userId": {
-          "name": "payrollProfiles_userId",
-          "columns": [
-            "userId"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "payrollRuns": {
-      "name": "payrollRuns",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('approved','cancelled')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'approved'"
-        },
-        "cancelReason": {
-          "name": "cancelReason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "payroll_runs_tenant_month_idx": {
-          "name": "payroll_runs_tenant_month_idx",
-          "columns": [
-            "tenantId",
-            "month"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "payrollRuns_tenantId_tenants_id_fk": {
-          "name": "payrollRuns_tenantId_tenants_id_fk",
-          "tableFrom": "payrollRuns",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "payrollRuns_createdBy_users_id_fk": {
-          "name": "payrollRuns_createdBy_users_id_fk",
-          "tableFrom": "payrollRuns",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "payrollRuns_id": {
-          "name": "payrollRuns_id",
           "columns": [
             "id"
           ]
@@ -12080,6 +10998,269 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
+    "sampleLimits": {
+      "name": "sampleLimits",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "productName": {
+          "name": "productName",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "maxQuantity": {
+          "name": "maxQuantity",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "periodDays": {
+          "name": "periodDays",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('active','inactive')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "onUpdate": true,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sample_limits_tenant_product_unique": {
+          "name": "sample_limits_tenant_product_unique",
+          "columns": [
+            "tenantId",
+            "productName"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "sampleLimits_tenantId_tenants_id_fk": {
+          "name": "sampleLimits_tenantId_tenants_id_fk",
+          "tableFrom": "sampleLimits",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleLimits_createdBy_users_id_fk": {
+          "name": "sampleLimits_createdBy_users_id_fk",
+          "tableFrom": "sampleLimits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sampleLimits_id": {
+          "name": "sampleLimits_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "sampleReceipts": {
+      "name": "sampleReceipts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "visitLogId": {
+          "name": "visitLogId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "signerName": {
+          "name": "signerName",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "statement": {
+          "name": "statement",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "strokes": {
+          "name": "strokes",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "signedAt": {
+          "name": "signedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recordHash": {
+          "name": "recordHash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "createdBy": {
+          "name": "createdBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sample_receipts_visit_unique": {
+          "name": "sample_receipts_visit_unique",
+          "columns": [
+            "visitLogId"
+          ],
+          "isUnique": true
+        },
+        "sample_receipts_tenant_idx": {
+          "name": "sample_receipts_tenant_idx",
+          "columns": [
+            "tenantId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "sampleReceipts_tenantId_tenants_id_fk": {
+          "name": "sampleReceipts_tenantId_tenants_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleReceipts_visitLogId_visitLogs_id_fk": {
+          "name": "sampleReceipts_visitLogId_visitLogs_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "visitLogs",
+          "columnsFrom": [
+            "visitLogId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleReceipts_createdBy_users_id_fk": {
+          "name": "sampleReceipts_createdBy_users_id_fk",
+          "tableFrom": "sampleReceipts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "createdBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sampleReceipts_id": {
+          "name": "sampleReceipts_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
     "sampleTransactions": {
       "name": "sampleTransactions",
       "columns": {
@@ -12153,6 +11334,35 @@
           "notNull": false,
           "autoincrement": false
         },
+        "accountId": {
+          "name": "accountId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "siteId": {
+          "name": "siteId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "overLimit": {
+          "name": "overLimit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "occurredAt": {
           "name": "occurredAt",
           "type": "timestamp",
@@ -12207,6 +11417,38 @@
             "lotNumber"
           ],
           "isUnique": false
+        },
+        "sample_transactions_tenant_from_idx": {
+          "name": "sample_transactions_tenant_from_idx",
+          "columns": [
+            "tenantId",
+            "fromUserId"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_tenant_to_idx": {
+          "name": "sample_transactions_tenant_to_idx",
+          "columns": [
+            "tenantId",
+            "toUserId"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_tenant_account_idx": {
+          "name": "sample_transactions_tenant_account_idx",
+          "columns": [
+            "tenantId",
+            "accountId",
+            "occurredAt"
+          ],
+          "isUnique": false
+        },
+        "sample_transactions_compensates_idx": {
+          "name": "sample_transactions_compensates_idx",
+          "columns": [
+            "compensatesId"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -12255,6 +11497,32 @@
           "tableTo": "visitLogs",
           "columnsFrom": [
             "visitLogId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleTransactions_accountId_accounts_id_fk": {
+          "name": "sampleTransactions_accountId_accounts_id_fk",
+          "tableFrom": "sampleTransactions",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "sampleTransactions_siteId_inventorySites_id_fk": {
+          "name": "sampleTransactions_siteId_inventorySites_id_fk",
+          "tableFrom": "sampleTransactions",
+          "tableTo": "inventorySites",
+          "columnsFrom": [
+            "siteId"
           ],
           "columnsTo": [
             "id"
@@ -12507,6 +11775,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "sampleSignatureRequired": {
+          "name": "sampleSignatureRequired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
         },
         "statusReason": {
           "name": "statusReason",

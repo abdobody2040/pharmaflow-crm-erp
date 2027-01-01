@@ -3,7 +3,7 @@ import type { User } from "../../drizzle/schema";
 import { getUserById } from "../db";
 import { COOKIE_NAME } from "@shared/const";
 import { verifyAccessToken } from "../security/localJwt";
-import { readSession } from "../security/session";
+import { requestToken } from "../security/session";
 import { sdk } from "./sdk";
 
 export type TrpcContext = {
@@ -32,11 +32,8 @@ export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
   const { req, res } = opts;
-  const authorization = req.headers.authorization;
-  const bearer = authorization?.startsWith("Bearer ")
-    ? authorization.slice(7)
-    : null;
-  const local = bearer ?? readSession(req);
+  const bearer = req.headers.authorization?.startsWith("Bearer ");
+  const local = requestToken(req);
   let user = local ? await localUser(local) : null;
   if (!user && (bearer || req.headers.cookie?.includes(COOKIE_NAME))) {
     try {
