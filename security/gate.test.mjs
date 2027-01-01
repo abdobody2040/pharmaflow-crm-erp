@@ -416,6 +416,19 @@ test("15 guessing one account from many addresses stops", async () => {
   assert.ok(allowed <= 15, `${allowed} of 30 guesses on one account were checked`);
 });
 
+test("15 one office address does not share a limit, and only real sessions get their own", async () => {
+  const ask = token => fetch(`${BASE}/api/trpc/auth.me`, { headers: { "x-forwarded-for": "203.0.113.90", ...(token && { authorization: `Bearer ${token}` }) } });
+  const status = [];
+  for (let i = 0; i < 301; i++) status.push((await ask(i % 2 ? `invented-${i}` : undefined)).status);
+  assert.deepEqual([status[299], status[300]], [200, 429]);
+  assert.equal((await ask(A.rep)).status, 200);
+  assert.equal((await ask(`${A.rep.slice(0, -4)}AAAA`)).status, 429);
+  const left = async token => Number((await ask(token)).headers.get("ratelimit-remaining"));
+  const manager = await left(A.manager);
+  await left(A.rep);
+  assert.equal(await left(A.manager), manager - 1);
+});
+
 test("16 a database error does not show SQL", async () => {
   const site = { name: "Dup", code: `D${run}` };
   await must(m("inventory.sites.create", site, A.admin));
