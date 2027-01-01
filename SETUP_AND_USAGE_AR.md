@@ -487,7 +487,7 @@ docker compose exec mysql mysql -u root -p -e \
   "USE ${MYSQL_DATABASE}; SHOW TRIGGERS;"
 ```
 
-يجب أن تظهر حواجز `BEFORE UPDATE` و`BEFORE DELETE` للجداول المنظمة مثل `auditEvents` و`visitLogs` و`sampleTransactions` و`electronicSignatures`. نفذ أي اختبار سلبي فقط على tenant وسجلات تجريبية غير منظمة، ولا تلمس بيانات تشغيلية حية.
+يجب أن تظهر حواجز `BEFORE UPDATE` و`BEFORE DELETE` للجداول المنظمة مثل `auditEvents` و`visitLogs` و`sampleTransactions` و`sampleReceipts` و`electronicSignatures`. نفذ أي اختبار سلبي فقط على tenant وسجلات تجريبية غير منظمة، ولا تلمس بيانات تشغيلية حية.
 
 ## 10. استكشاف الأخطاء الشائعة
 

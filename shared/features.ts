@@ -38,14 +38,9 @@ const definitions = {
   samples: {
     label: "Medical samples",
     group: "field",
-    procedures: [
-      "compliance.samples",
-      "compliance.custody",
-      "rep.sampleCheckout",
-      "rep.sampleInventory",
-    ],
+    procedures: ["samples", "compliance.samples", "compliance.custody"],
     pages: ["/samples"],
-    requires: ["visits"],
+    requires: ["visits", "inventory"],
   },
   tracking: {
     label: "GPS tracking",
