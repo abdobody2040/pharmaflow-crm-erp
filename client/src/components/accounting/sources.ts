@@ -11,6 +11,8 @@ export const entrySources: Record<string, string> = {
   cheque: "Cheque",
   expense: "Employee expense",
   expense_paid: "Employee expense paid",
+  payroll: "Salaries",
+  payroll_cancelled: "Cancelled salaries",
   fuel: "Fuel",
   maintenance: "Vehicle maintenance",
   stock: "Stock movement",
@@ -24,7 +26,7 @@ export const entryText = (tr: (english: string) => string, text: string) =>
   text
     .split(" · ")
     .map(part => {
-      if (part === "Purchase order received") return tr(part);
+      if (part === "Purchase order received" || part === "Salaries") return tr(part);
       const [, kind, rest] =
         part.match(/^(Sales invoice|Sales return)( \d.*)$/) ?? [];
       return kind ? tr(kind) + rest : part;

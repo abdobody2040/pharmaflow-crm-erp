@@ -38,6 +38,7 @@ export const startingAccounts = {
   },
   receivable: { code: "1100", name: "Customers", type: "asset" },
   inventory: { code: "1200", name: "Stock", type: "asset" },
+  staffLoans: { code: "1120", name: "Loans to employees", type: "asset" },
   transit: {
     code: "1210",
     name: "Stock moving between warehouses",
@@ -60,6 +61,23 @@ export const startingAccounts = {
   employees: {
     code: "2200",
     name: "Expenses owed to employees",
+    type: "liability",
+  },
+  salariesOwed: {
+    code: "2210",
+    name: "Salaries owed to employees",
+    type: "liability",
+  },
+  salaryTax: { code: "2220", name: "Salary tax to pay", type: "liability" },
+  socialInsurance: {
+    code: "2230",
+    name: "Social insurance to pay",
+    type: "liability",
+  },
+  /** Penalties belong to the workers' fund and the martyrs fund to the state, so none of it is income. */
+  salaryDeductions: {
+    code: "2240",
+    name: "Salary deductions to pass on",
     type: "liability",
   },
   loans: { code: "2300", name: "Loans", type: "liability" },
