@@ -192,6 +192,7 @@ const words = {
     location: "Location",
     added: "Added on",
     registration: "Tax or ID number",
+    otherSystem: "Number in another system",
     granted: "Agreed",
     withdrawn: "Refused",
   },
@@ -221,6 +222,7 @@ const words = {
     location: "الموقع",
     added: "تاريخ الإضافة",
     registration: "الرقم الضريبي أو القومي",
+    otherSystem: "الرقم في نظام آخر",
     granted: "موافق",
     withdrawn: "غير موافق",
   },
@@ -240,6 +242,7 @@ export async function exportPerson(
   if (account) {
     rows.push(
       [t.customer, t.name, account.name],
+      [t.customer, t.otherSystem, account.externalReference],
       [t.customer, t.specialty, account.specialty],
       [t.customer, t.email, account.email],
       [t.customer, t.phone, account.phone],
