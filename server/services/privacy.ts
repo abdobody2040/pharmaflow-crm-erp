@@ -6,6 +6,7 @@ import {
   accountTaxDetails,
   aiCallAssistDrafts,
   aiNextBestActions,
+  analyticsQueries,
   campaignDeliveries,
   cheques,
   collectionFollowUps,
@@ -74,9 +75,11 @@ export async function requireSender(tenantId: string) {
 const notFound = () =>
   new TRPCError({ code: "NOT_FOUND", message: "This person was not found." });
 
+const containing = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+
 export async function searchPeople(tenantId: string, text: string) {
   const db = await database();
-  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  const pattern = containing(text);
   const [foundAccounts, foundContacts] = await Promise.all([
     db
       .select({ id: accounts.id, name: accounts.name, detail: accounts.specialty })
@@ -547,6 +550,27 @@ export async function erasePerson(
         .set({ recipient: "" })
         .where(deliveries);
     }
+    // A manager may have typed the name in a question about the company's data.
+    const names = [
+      account?.name ?? "",
+      ...people.map(row => `${row.firstName} ${row.lastName}`),
+    ]
+      .map(name => name.trim())
+      .filter(name => name.length > 2);
+    if (names.length)
+      await tx
+        .update(analyticsQueries)
+        .set({ question: ERASED })
+        .where(
+          and(
+            eq(analyticsQueries.tenantId, tenantId),
+            or(
+              ...names.map(name =>
+                like(analyticsQueries.question, containing(name))
+              )
+            )
+          )
+        );
     if (!account) return { nameKept: false };
 
     const [sold] = await tx

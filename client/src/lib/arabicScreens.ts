@@ -1,3 +1,5 @@
+import { noteProblems } from "@shared/noteCheck";
+
 /** Arabic wording for the screens, added to the main list in LanguageContext. */
 export const arabicScreens: Record<string, string> = {
   // Shell and sign-in
@@ -1612,4 +1614,119 @@ export const arabicScreens: Record<string, string> = {
   "This distributor already has a file for this month":
     "يوجد ملف لهذا الموزع في هذا الشهر",
   "Name not found": "الاسم غير موجود",
+  // AI helpers, note check and questions about data
+  "Customers nobody visited": "عملاء لم يزرهم أحد",
+  "Money collected": "المبالغ المحصلة",
+  "Owed by customers now": "المستحق على العملاء الآن",
+  "Units in the warehouses now": "الوحدات في المخازن الآن",
+  "Approved expenses": "المصروفات المعتمدة",
+  "Active customers": "العملاء النشطون",
+  "Not recorded": "غير مسجل",
+  to: "إلى",
+  "As of now": "حتى الآن",
+  "How many": "العدد",
+  "Customer class": "فئة العميل",
+  "Kind of customer": "نوع العميل",
+  Category: "البند",
+  "Doctors only": "الأطباء فقط",
+  "Pharmacies only": "الصيدليات فقط",
+  "Hospitals only": "المستشفيات فقط",
+  "Distributors only": "الموزعون فقط",
+  "Organizations only": "المؤسسات فقط",
+  "The AI provider read this question. Check that the title and dates are what you meant.":
+    "مزود الذكاء الاصطناعي هو الذي فهم هذا السؤال. تأكد أن العنوان والتواريخ هي ما تقصده.",
+  "These words did not change the answer:": "كلمات لم تؤثر في الإجابة:",
+  "No records match this question.": "لا توجد سجلات تطابق هذا السؤال.",
+  "Showing {shown} of {found}. The total counts all of them.":
+    "يظهر {shown} من {found}. الإجمالي يشمل الكل.",
+  "Your question": "سؤالك",
+  "Write your question in Arabic or English":
+    "اكتب سؤالك بالعربي أو بالإنجليزي",
+  "Ask your data": "اسأل بياناتك",
+  "Answers come from your company's own records, and each one says which period and people it covers.":
+    "الإجابات من سجلات شركتك نفسها، وكل إجابة توضح الفترة والأشخاص الذين تشملهم.",
+  "No report answers this question yet. Try one of the suggested questions.":
+    "لا يوجد تقرير يجيب عن هذا السؤال بعد. جرّب أحد الأسئلة المقترحة.",
+  Important: "مهم",
+  Check: "راجع",
+  "Checking…": "جارٍ الفحص…",
+  "Check with AI": "افحص بالذكاء الاصطناعي",
+  "The AI check found nothing. You are still responsible for the note.":
+    "لم يجد الفحص شيئاً. تبقى أنت المسؤول عن الملاحظة.",
+  "Look at these words before saving. You can still save the visit.":
+    "راجع هذه الكلمات قبل الحفظ. يمكنك حفظ الزيارة في كل الأحوال.",
+  "Only visits with remarks": "الزيارات التي عليها ملاحظات فقط",
+  "No visits with remarks.": "لا توجد زيارات عليها ملاحظات.",
+  "Before the visit": "قبل الزيارة",
+  "This is the first recorded visit to this customer.":
+    "هذه أول زيارة مسجلة لهذا العميل.",
+  "Agreed last time:": "اتفقتم المرة الماضية على:",
+  "Last visited {count} days ago.": "آخر زيارة كانت منذ {count} يوم.",
+  "Late payments:": "مدفوعات متأخرة:",
+  "Last invoice was {count} days ago.": "آخر فاتورة كانت منذ {count} يوم.",
+  "Planned objective": "هدف الزيارة المخطط",
+  "People there": "من ستقابل",
+  "Samples given in 90 days": "عينات سُلّمت خلال 90 يوماً",
+  "Bought in 180 days": "اشترى خلال 180 يوماً",
+  "Owed now": "عليه الآن",
+  "Last visits ({count} in the last year)": "آخر الزيارات ({count} خلال سنة)",
+  "Points to raise": "نقاط تتكلم فيها",
+  "Questions to ask": "أسئلة تسألها",
+  "Written by AI from the records above. Check it before you rely on it.":
+    "كتبه الذكاء الاصطناعي من السجلات أعلاه. راجعه قبل أن تعتمد عليه.",
+  "Writing…": "جارٍ الكتابة…",
+  "Write it again": "اكتبه من جديد",
+  "Suggest talking points with AI": "اقترح نقاط كلام بالذكاء الاصطناعي",
+  "This customer was not found.": "هذا العميل غير موجود.",
+  "AI provider": "مزود الذكاء الاصطناعي",
+  "Choose whether your company uses an outside AI provider, and which one.":
+    "اختر هل تستخدم شركتك مزود ذكاء اصطناعي خارجياً، وأي مزود.",
+  "Built-in service": "الخدمة المدمجة",
+  "Private model on your own server": "نموذج خاص على سيرفر الشركة",
+  "no key on the server": "لا يوجد مفتاح على السيرفر",
+  "Talking points before a visit": "نقاط الكلام قبل الزيارة",
+  "Questions about your data": "أسئلة عن بياناتك",
+  "Turning a free note into a visit record":
+    "تحويل الملاحظة الحرة إلى سجل زيارة",
+  "AI settings saved.": "تم حفظ إعدادات الذكاء الاصطناعي.",
+  "Use an AI provider": "استخدم مزود ذكاء اصطناعي",
+  "When this is off, nothing is sent outside. The visit summary, the note check and questions about your data keep working from your own records.":
+    "عند الإيقاف لا يُرسل أي شيء للخارج. ملخص الزيارة وفحص الملاحظات والأسئلة عن بياناتك تستمر في العمل من سجلاتك.",
+  "The server has no key for this provider yet, so the AI buttons stay hidden. Ask whoever runs the server to add it.":
+    "لا يوجد على السيرفر مفتاح لهذا المزود بعد، لذلك تبقى أزرار الذكاء الاصطناعي مخفية. اطلب من مسؤول السيرفر إضافته.",
+  "Use only a private model on our own server":
+    "استخدم فقط نموذجاً خاصاً على سيرفر الشركة",
+  "Every request goes to that model. If it does not answer, nothing is sent anywhere else.":
+    "كل الطلبات تذهب إلى هذا النموذج. إذا لم يرد، لا يُرسل شيء إلى أي مكان آخر.",
+  "Model name": "اسم النموذج",
+  "A different provider for some tasks": "مزود مختلف لبعض المهام",
+  "Same as above": "نفس المزود أعلاه",
+  "What is sent": "ما الذي يُرسل",
+  "Only the words a task needs: a visit note, the last visits of one customer, or a question. Names of that customer, the contacts there and your employees, emails and long numbers are taken out first. Amounts of money are not sent.":
+    "الكلام الذي تحتاجه المهمة فقط: ملاحظة زيارة، أو آخر زيارات عميل واحد، أو سؤال. تُحذف أولاً أسماء هذا العميل وجهات الاتصال عنده وموظفيكم والبريد الإلكتروني والأرقام الطويلة. لا تُرسل مبالغ الفواتير والديون.",
+  "What may slip through": "ما الذي قد يمر",
+  "Anyone else named in a note or a question, such as another customer, a relative or a person who is not registered. A dictated recording is sent as it is.":
+    "أي شخص آخر مذكور في ملاحظة أو سؤال، مثل عميل آخر أو قريب أو شخص غير مسجل. والتسجيل الصوتي يُرسل كما هو.",
+  Patients: "المرضى",
+  "A note that seems to have a patient's name or numbers is not sent to an outside provider.":
+    "الملاحظة التي يبدو أن فيها اسم مريض أو أرقامه لا تُرسل إلى مزود خارجي.",
+  "The law": "القانون",
+  "Most providers are outside Egypt. Law 151 of 2020 on personal data sets conditions for sending personal data abroad, and may require a licence. Ask your legal adviser before you turn this on.":
+    "معظم المزودين خارج مصر. قانون حماية البيانات الشخصية 151 لسنة 2020 يضع شروطاً لإرسال البيانات الشخصية للخارج، وقد يتطلب ترخيصاً. اسأل مستشارك القانوني قبل التشغيل.",
+  "Your company has not turned on its AI provider.":
+    "شركتك لم تشغّل مزود الذكاء الاصطناعي.",
+  "The text has details that identify a patient, so it was not sent. Remove them and try again.":
+    "النص فيه بيانات تكشف شخصية مريض، لذلك لم يُرسل. احذفها وحاول من جديد.",
+  "The AI provider did not answer. Try again later.":
+    "مزود الذكاء الاصطناعي لم يرد. حاول لاحقاً.",
+  "Dictation is off because your company keeps its data on a private model. Type the note instead.":
+    "الإملاء الصوتي متوقف لأن شركتك تحفظ بياناتها على نموذج خاص. اكتب الملاحظة بدلاً منه.",
+  "Summary before a visit": "ملخص قبل الزيارة",
+  "Compliance check of visit notes": "فحص ملاحظات الزيارات",
+  ...Object.fromEntries(
+    Object.values(noteProblems).flatMap(item => [
+      [item.title, item.titleAr],
+      [item.advice, item.adviceAr],
+    ])
+  ),
 };

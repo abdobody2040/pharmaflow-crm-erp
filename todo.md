@@ -267,3 +267,6 @@
 - [ ] Have an accountant check the salary figures before a company pays its first real month from them.
 - [x] Import distributor sales files and compare them with representatives' visits by area, representative, customer and product.
 - [ ] Try the import with a real distributor's file.
+- [x] Show representatives a summary before each visit, point out risky wording in visit notes, and answer questions about the company's data in Arabic, all without an outside AI provider.
+- [x] Keep the AI provider off until a company turns it on, and take names and contact details out of what is sent.
+- [ ] Try the AI helpers with a real provider key, and compare the answers with a compliance manager's own reading of real notes.

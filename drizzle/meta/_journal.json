@@ -267,6 +267,13 @@
       "when": 1798839120998,
       "tag": "0037_integration_api",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1798839602167,
+      "tag": "0038_ai_tasks",
+      "breakpoints": true
     }
   ]
 }

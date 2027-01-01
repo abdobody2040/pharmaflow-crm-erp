@@ -1,3 +1,4 @@
+import type { NoteFinding } from "../../shared/noteCheck";
 import type { SampleBag } from "../../shared/samples";
 import type { Account, Shift, Stop } from "./session";
 import type { QueuedItem } from "./queue";
@@ -9,6 +10,8 @@ import {
 } from "./transport";
 
 const TIMEOUT = 20_000;
+/** An AI provider takes longer to write than the server takes to read. */
+const AI_TIMEOUT = 70_000;
 type Server = Pick<Account, "apiBaseUrl"> & { accessToken?: string };
 
 async function call<T>(
@@ -21,7 +24,10 @@ async function call<T>(
   const query =
     method === "GET" && body ? `?input=${encodeURIComponent(body)}` : "";
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT);
+  const timer = setTimeout(
+    () => abort.abort(),
+    method === "POST" && path.startsWith("ai.") ? AI_TIMEOUT : TIMEOUT
+  );
   try {
     const response = await fetch(`${apiBaseUrl}/api/trpc/${path}${query}`, {
       method,
@@ -284,3 +290,52 @@ export const structureNote = async (
       input
     )
   ).draft;
+
+type Money = { amount: string; currency: string };
+export type VisitBrief = {
+  contacts: Array<{ name: string; title: string | null }>;
+  planned: { objective: string | null } | null;
+  visits: Array<{
+    at: Date;
+    rep: string | null;
+    objective: string;
+    products: string[];
+  }>;
+  samples: Array<{ product: string; quantity: number }>;
+  sales: {
+    bought: Array<{ product: string; quantity: number }>;
+    owed: Money[];
+  } | null;
+  reminders: Array<
+    | { code: "first_visit" }
+    | { code: "next_step"; text: string }
+    | { code: "long_gap" | "stopped_buying"; days: number }
+    | { code: "overdue"; amounts: Money[] }
+  >;
+};
+export const visitBrief = (account: Account, accountId: string) =>
+  query<VisitBrief>(account, "ai.brief.get", { accountId });
+
+/** What the company's AI provider can be used for now. */
+export const aiStatus = (account: Account) =>
+  query<{ brief: boolean; noteCheck: boolean }>(account, "ai.status");
+
+export type WrittenBrief = {
+  summary: string;
+  talkingPoints: string[];
+  questions: string[];
+};
+export const writeBrief = (
+  account: Account,
+  input: { accountId: string; language: "ar" | "en" }
+) => mutation<WrittenBrief>(account, "ai.brief.write", input);
+
+export const askNoteCheck = (
+  account: Account,
+  input: { note: string; accountId: string }
+) =>
+  mutation<Array<NoteFinding & { why: string }>>(
+    account,
+    "ai.noteCheck.ask",
+    input
+  );
