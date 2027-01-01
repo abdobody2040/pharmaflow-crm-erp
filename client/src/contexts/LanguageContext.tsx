@@ -683,7 +683,6 @@ Object.assign(arabicStrings, {
     "تُستخدم المقاييس الدلالية المعتمدة فقط؛ ولا تصل بيانات العميل إلى SQL حر.",
   Archive: "أرشفة",
   Ask: "اسأل",
-  "Ask your operational data": "اسأل بياناتك التشغيلية",
   "Associated contacts": "جهات الاتصال المرتبطة",
   Attendance: "الحضور",
   "Attendance evidence": "دليل الحضور",

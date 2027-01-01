@@ -1396,7 +1396,13 @@ export const aiInvocationEvents = mysqlTable(
       onDelete: "restrict",
       onUpdate: "restrict",
     }),
-    task: mysqlEnum("task", ["call_assist", "next_best_action"]).notNull(),
+    task: mysqlEnum("task", [
+      "call_assist",
+      "next_best_action",
+      "visit_brief",
+      "note_check",
+      "data_question",
+    ]).notNull(),
     provider: mysqlEnum("provider", [
       "openai",
       "anthropic",
