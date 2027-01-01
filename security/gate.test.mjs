@@ -6,6 +6,7 @@ import { createHash, createHmac, randomBytes, randomUUID, scryptSync } from "nod
 import { spawn } from "node:child_process";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, test } from "node:test";
+import ExcelJS from "exceljs";
 import { SignJWT } from "jose";
 import mysql from "mysql2/promise";
 import superjson from "superjson";
@@ -617,6 +618,66 @@ test("incentives: a representative sees only their own, and other companies see 
   const approvals = await Promise.all([1, 2].map(() => m("incentives.results.approve", { ...key, total }, A.manager)));
   assert.deepEqual(approvals.map(result => result.status).sort(), [200, 400], "a period was approved twice");
 });
+test("salaries: only administrators and HR see them, and only inside their company", async () => {
+  const now = new Date();
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  const salary = (userId, basic = 10_000) => ({
+    userId, startDate: "2020-01-01", lastDay: null, nationalId: null, insuranceNumber: null, bankAccount: null, opening: null,
+    fromMonth: month, terms: { basic, allowances: [], insurance: "standard", insuredWage: 10_000, tax: "standard" },
+  });
+  const entries = { dayOvertime: 0, nightOvertime: 0, absentDays: 0, penaltyDays: 0, loan: 0, additions: [], deductions: [] };
+  await must(m("payroll.saveEmployee", salary(A.ids.rep), A.hr));
+  await must(m("payroll.saveEmployee", salary(A.ids.hr), A.admin));
+  assert.equal((await m("payroll.saveEmployee", salary(A.ids.hr, 90_000), A.hr)).status, 403, "HR raised their own salary");
+  assert.equal((await m("payroll.adjust", { userId: A.ids.hr, month, entries }, A.hr)).status, 403);
+  assert.equal((await m("payroll.saveEmployee", salary(A.ids.rep), B.admin)).status, 404);
+  assert.equal((await m("payroll.adjust", { userId: A.ids.rep, month, entries }, B.admin)).status, 404);
+
+  for (const who of [A.rep, A.manager, A.exec]) {
+    assert.equal((await q("payroll.month", { month }, who)).status, 403);
+    assert.equal((await q("payroll.employees", undefined, who)).status, 403);
+    assert.equal((await m("payroll.saveEmployee", salary(A.ids.rep), who)).status, 403);
+    assert.equal((await m("payroll.export", { month, arabic: false }, who)).status, 403);
+  }
+  const { rows } = await must(q("payroll.month", { month }, A.hr));
+  const net = Math.round(rows.reduce((sum, row) => sum + row.details.net, 0) * 100) / 100;
+  assert.equal((await m("payroll.approve", { month, net }, A.hr)).status, 403, "HR approved the salaries they prepared");
+  const approvals = await Promise.all([1, 2].map(() => m("payroll.approve", { month, net }, A.admin)));
+  assert.deepEqual(approvals.map(result => result.status).sort(), [200, 400], "a month was approved twice");
+
+  const [slip] = await must(q("payroll.mine", undefined, A.rep));
+  await must(q("payroll.slip", { id: slip.id }, A.rep));
+  for (const who of [A.manager, A.exec, B.admin])
+    assert.equal((await q("payroll.slip", { id: slip.id }, who)).status, 404);
+  assert.deepEqual((await must(q("payroll.month", { month }, B.admin))).rows, []);
+  assert.equal((await m("payroll.cancel", { month, reason: "not mine" }, B.admin)).status, 400);
+  const log = JSON.stringify(await must(q("compliance.audit.list", { entityType: "payroll" }, A.exec)));
+  assert.ok(log.includes("payroll.approved") && !log.includes("10000"), "the audit log shows a salary");
+});
+test("distributor sales: other companies' files, names and customers stay out of reach", async () => {
+  const now = new Date();
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  const distributorId = (await must(m("crm.accounts.create", { accountType: "distributor", name: "Distributor" }, A.admin))).id;
+  const row = { product: { code: null, name: "Unknown drug" }, customer: { code: null, name: "Unknown" }, area: null, quantity: 5, freeQuantity: 0, value: null };
+  const file = extra => ({ id: randomUUID(), distributorId, month, fileName: "a.xlsx", replace: false, rows: [row], ...extra });
+  for (const who of [A.rep, A.hr, A.exec])
+    assert.equal((await m("distributorSales.files.upload", file(), who)).status, 403);
+  assert.equal((await m("distributorSales.files.upload", file(), B.admin)).status, 404);
+  assert.equal((await m("distributorSales.files.upload", file({ distributorId: A.account }), A.admin)).status, 404);
+  const uploads = await Promise.all([1, 2].map(() => m("distributorSales.files.upload", file(), A.manager)));
+  assert.deepEqual(uploads.map(result => result.status).sort(), [200, 409], "a month has two files of one distributor");
+  const { id } = uploads.find(result => result.status === 200).data;
+  assert.equal((await m("distributorSales.files.upload", file({ id }), B.admin)).status, 404);
+  assert.equal((await m("distributorSales.files.cancel", { id, reason: "not mine" }, B.admin)).status, 404);
+
+  const [name] = (await must(q("distributorSales.names.list", { kind: "customer", linked: false }, A.admin))).rows;
+  assert.equal((await m("distributorSales.names.link", { id: name.id, targetId: B.account }, A.admin)).status, 404);
+  assert.equal((await m("distributorSales.names.link", { id: name.id, targetId: B.account }, B.admin)).status, 404);
+  assert.deepEqual(await must(q("distributorSales.files.list", undefined, B.admin)), []);
+  assert.equal((await must(q("distributorSales.compare", { month, distributorId }, B.admin))).hasFiles, false);
+  assert.equal((await must(q("distributorSales.compare", { month, distributorId: null }, A.rep))).totals.units, 0, "a representative saw sales outside their territory");
+  assert.equal((await q("distributorSales.compare", { month, distributorId: null }, A.hr)).status, 403);
+});
 test("21 the signing key can change without signing anyone out", async () => {
   const next = randomBytes(32).toString("hex");
   await startServer(PORT + 1, { JWT_SECRET: next, JWT_SECRET_PREVIOUS: SECRET });
@@ -826,6 +887,29 @@ test("30 erasing a customer empties the notes about them too", async () => {
   assert.equal(notes.length, 1);
   const [trail] = await database.execute("SELECT oldValue, newValue, reason FROM auditEvents WHERE entityId = ?", [person.accountId]);
   assert.doesNotMatch(JSON.stringify([notes, trail]), /01009998887|indebted@/);
+});
+test("30 a customer's name in distributor files is copied and erased too", async () => {
+  const person = await contact(A, "resold");
+  const fileId = randomUUID(), customer = randomUUID(), product = randomUUID();
+  const [[{ tenantId }]] = await database.execute("SELECT tenantId FROM accounts WHERE id = ?", [person.accountId]);
+  const addName = (id, kind, name, accountId) => database.execute(
+    "INSERT INTO distributorNames (id, tenantId, distributorId, kind, nameHash, code, name, accountId) VALUES (?, ?, ?, ?, ?, 'C-77', ?, ?)",
+    [id, tenantId, A.account, kind, id, name, accountId]);
+  await addName(customer, "customer", "Dr Resold Spelled Differently", person.accountId);
+  await addName(product, "product", "Resold Tablets", null);
+  await database.execute("INSERT INTO distributorFiles (id, tenantId, distributorId, month, fileName, currency, createdBy) VALUES (?, ?, ?, '2026-01-01', 'a.xlsx', 'EGP', (SELECT MIN(id) FROM users))", [fileId, tenantId, A.account]);
+  await database.execute("INSERT INTO distributorSalesRows (tenantId, fileId, customerNameId, productNameId, quantity, freeQuantity) VALUES (?, ?, ?, ?, 12, 0)", [tenantId, fileId, customer, product]);
+  const copy = await must(m("privacy.people.export", { kind: "account", id: person.accountId, language: "en" }, A.admin));
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(copy.content, "base64"));
+  const cells = JSON.stringify(workbook.worksheets[0].getSheetValues());
+  assert.match(cells, /Dr Resold Spelled Differently - C-77/);
+  assert.match(cells, /Resold Tablets \(12\)/);
+  const { id } = await must(m("privacy.requests.create", {
+    requestType: "erasure", personName: "Dr resold", person: { kind: "account", id: person.accountId }, receivedOn: "2026-01-04" }, A.admin));
+  await must(m("privacy.requests.erase", { id }, A.admin));
+  const [[left]] = await database.execute("SELECT name, code, accountId FROM distributorNames WHERE id = ?", [customer]);
+  assert.deepEqual({ ...left }, { name: "—", code: null, accountId: person.accountId });
 });
 test("31 locations disappear when the agreed time is over", async () => {
   const add = async ago => {

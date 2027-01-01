@@ -126,6 +126,13 @@ const definitions = {
     pages: ["/e-invoicing"],
     requires: ["sales"],
   },
+  distributorSales: {
+    label: "Distributor sales compared with visits",
+    group: "sales",
+    procedures: ["distributorSales"],
+    pages: ["/distributor-sales"],
+    requires: ["visits"],
+  },
   purchasing: {
     label: "Purchasing",
     group: "sales",
@@ -169,11 +176,18 @@ const definitions = {
     requires: [],
   },
   hr: {
-    label: "Attendance, leave, expenses and payroll",
+    label: "Attendance, leave and expenses",
     group: "team",
     procedures: ["hr"],
     pages: ["/hr"],
     requires: [],
+  },
+  payroll: {
+    label: "Salaries with Egyptian tax and insurance",
+    group: "team",
+    procedures: ["payroll"],
+    pages: ["/payroll"],
+    requires: ["hr"],
   },
   incentives: {
     label: "Sales targets and incentives",
@@ -291,6 +305,7 @@ export const featurePresets: Record<
       "opportunities",
       "forecasts",
       "hr",
+      "payroll",
       "incentives",
       "fleet",
       "documents",

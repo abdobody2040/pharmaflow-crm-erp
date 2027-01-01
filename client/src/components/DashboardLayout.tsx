@@ -2,6 +2,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import {
+  Banknote,
   BarChart3,
   Building2,
   Cable,
@@ -113,6 +114,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         roles: ["admin", "manager", "exec"],
       },
       {
+        label: "Distributor sales",
+        path: "/distributor-sales",
+        icon: Truck,
+        roles: ["admin", "manager", "rep", "exec"],
+      },
+      {
         label: "Targets and incentives",
         path: "/incentives",
         icon: Target,
@@ -128,6 +135,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         path: "/hr",
         icon: UsersRound,
         roles: ["admin", "manager", "rep", "hr"],
+      },
+      {
+        label: "Salaries",
+        path: "/payroll",
+        icon: Banknote,
+        roles: ["admin", "manager", "rep", "hr", "exec", "accountant"],
       },
     ],
   },

@@ -12,6 +12,20 @@ const admin = {
   openId: "local:qa-admin",
 };
 
+/** Everything else answers with an empty list. */
+const replies: Record<string, unknown> = {
+  "auth.me": admin,
+  "payroll.months": { approved: [], open: ["2027-01-01"] },
+  "payroll.month": {
+    approvedAt: null,
+    isLast: false,
+    figuresKnown: true,
+    rows: [],
+    missing: [],
+    sick: [],
+  },
+};
+
 const accountId = "00000000-0000-4000-8000-000000000001";
 const operationalRoutes = [
   "/",
@@ -21,6 +35,8 @@ const operationalRoutes = [
   "/sales",
   "/e-invoicing",
   "/incentives",
+  "/distributor-sales",
+  "/payroll",
   "/suppliers",
   `/suppliers/${accountId}`,
   "/costs",
@@ -65,7 +81,7 @@ test.beforeEach(async ({ page }) => {
       contentType: "application/json",
       body: JSON.stringify(
         procedures.map(procedure => ({
-          result: { data: { json: procedure === "auth.me" ? admin : [] } },
+          result: { data: { json: replies[procedure] ?? [] } },
         }))
       ),
     });
