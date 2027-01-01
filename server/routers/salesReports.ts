@@ -31,7 +31,7 @@ import {
 import { fromCents, toCents } from "../services/sales";
 import { tenantRoleProcedure } from "../_core/trpc";
 
-const readers = ["admin", "manager", "rep", "exec"] as const;
+const readers = ["admin", "manager", "rep", "exec", "accountant"] as const;
 /** Representatives see only what they sold themselves. */
 const own = (scope: TenantScope) =>
   scope.role === "rep" ? eq(salesOrders.createdBy, scope.userId) : undefined;

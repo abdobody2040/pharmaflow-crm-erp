@@ -42,6 +42,9 @@ import SalesPage from "@/pages/Sales";
 import SalesInvoicePage, { SalesReturnPage } from "@/pages/SalesInvoice";
 import InventoryPage from "@/pages/Inventory";
 import DocumentsPage from "@/pages/Documents";
+import SuppliersPage, { SupplierDetail } from "@/pages/Suppliers";
+import CostsPage from "@/pages/Costs";
+import AccountingPage from "@/pages/Accounting";
 import EInvoicingPage from "@/pages/EInvoicing";
 import IncentivesPage from "@/pages/Incentives";
 import IntegrationsPage from "@/pages/Integrations";
@@ -124,6 +127,26 @@ function Router() {
       <Route path="/sales">
         <Framed>
           <SalesPage />
+        </Framed>
+      </Route>
+      <Route path="/suppliers/:id">
+        <Framed>
+          <SupplierDetail />
+        </Framed>
+      </Route>
+      <Route path="/suppliers">
+        <Framed>
+          <SuppliersPage />
+        </Framed>
+      </Route>
+      <Route path="/costs">
+        <Framed>
+          <CostsPage />
+        </Framed>
+      </Route>
+      <Route path="/accounting">
+        <Framed>
+          <AccountingPage />
         </Framed>
       </Route>
       <Route path="/e-invoicing">

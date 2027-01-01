@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { arabicAccounting } from "@/lib/arabicAccounting";
 import { arabicScreens } from "@/lib/arabicScreens";
 import { trpc } from "@/lib/trpc";
 
@@ -1098,7 +1099,7 @@ Object.assign(arabicStrings, {
   "Manage HCPs, doctors, pharmacies, hospitals, distributors, and organizations inside the active tenant boundary.":
     "أدر مقدمي الرعاية والأطباء والصيدليات والمستشفيات والموزعين والمنظمات ضمن حدود العميل النشط.",
 });
-Object.assign(arabicStrings, arabicScreens);
+Object.assign(arabicStrings, arabicScreens, arabicAccounting);
 type LanguageContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;

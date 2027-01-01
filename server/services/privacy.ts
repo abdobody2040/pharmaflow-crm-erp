@@ -6,6 +6,7 @@ import {
   aiCallAssistDrafts,
   aiNextBestActions,
   campaignDeliveries,
+  cheques,
   collectionFollowUps,
   contacts,
   fieldEventAttendees,
@@ -17,6 +18,7 @@ import {
   privacySettings,
   salesInvoices,
   salesOrders,
+  salesPayments,
   sampleTransactions,
   users,
   visitProposalLines,
@@ -169,6 +171,7 @@ const words = {
     visit: "Visits",
     event: "Events",
     invoice: "Invoices",
+    cheque: "Cheques",
     sample: "Samples received",
     followUp: "Payment follow-up",
     name: "Name",
@@ -195,6 +198,7 @@ const words = {
     visit: "الزيارات",
     event: "الفعاليات",
     invoice: "الفواتير",
+    cheque: "الشيكات",
     sample: "عينة مستلمة",
     followUp: "متابعة سداد",
     name: "الاسم",
@@ -236,7 +240,7 @@ export async function exportPerson(
       ],
       [t.customer, t.added, day(account.createdAt)]
     );
-    const [[tax], visits, invoices, samples, followUps] = await Promise.all([
+    const [[tax], visits, invoices, paidByCheque, samples, followUps] = await Promise.all([
       db
         .select()
         .from(accountTaxDetails)
@@ -267,6 +271,24 @@ export async function exportPerson(
           )
         )
         .orderBy(desc(salesInvoices.createdAt)),
+      db
+        .select({
+          number: cheques.number,
+          bankName: cheques.bankName,
+          amount: cheques.amount,
+          currency: cheques.currency,
+          createdAt: cheques.createdAt,
+        })
+        .from(cheques)
+        .innerJoin(salesPayments, eq(cheques.salesPaymentId, salesPayments.id))
+        .innerJoin(salesInvoices, eq(salesPayments.invoiceId, salesInvoices.id))
+        .where(
+          and(
+            eq(cheques.tenantId, tenantId),
+            eq(salesInvoices.accountId, account.id)
+          )
+        )
+        .orderBy(desc(cheques.createdAt)),
       db
         .select()
         .from(sampleTransactions)
@@ -309,6 +331,14 @@ export async function exportPerson(
         t.invoice,
         `${invoice.invoiceNumber} (${day(invoice.createdAt)})`,
         `${invoice.total} ${invoice.currency}`,
+      ]);
+    for (const cheque of paidByCheque)
+      rows.push([
+        t.cheque,
+        day(cheque.createdAt),
+        [cheque.number, cheque.bankName, `${cheque.amount} ${cheque.currency}`]
+          .filter(Boolean)
+          .join(" - "),
       ]);
     for (const sample of samples)
       rows.push([
@@ -402,7 +432,7 @@ export async function exportPerson(
 /**
  * Empties what identifies a person. Signed visits, samples and the audit trail cannot be
  * changed, and a customer who has bought something keeps the name on the invoices, because the
- * tax law asks for it. Their addresses are refused for messages first, so an old list imported
+ * tax law asks for it, and the cheques they paid with stay in the accounts. Their addresses are refused for messages first, so an old list imported
  * later does not start them again.
  */
 export async function erasePerson(

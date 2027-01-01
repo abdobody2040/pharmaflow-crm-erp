@@ -12,7 +12,7 @@ import { countsRouter, expiryReport } from "./stockControl";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
-const readable = ["admin", "manager", "rep", "exec"] as const;
+const readable = ["admin", "manager", "rep", "exec", "accountant"] as const;
 const requiredReason = z.string().trim().min(3).max(3000);
 async function siteForTenant(tenantId: string, siteId: string) {
   const db = await getDb();

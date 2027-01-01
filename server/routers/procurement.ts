@@ -6,6 +6,7 @@ import {
   inventoryStockLedger,
   procurementRequests,
   purchaseOrders,
+  suppliers,
 } from "../../drizzle/schema";
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope, type TenantScope } from "../security/access";
@@ -15,6 +16,7 @@ import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const staff = ["admin", "manager", "rep", "hr", "exec"] as const;
 const operators = ["admin", "manager", "hr"] as const;
+const orderReaders = [...operators, "accountant"] as const;
 const stockManagers = ["admin", "manager"] as const;
 const id = z.string().uuid();
 const quantity = z.number().int().positive().max(1_000_000);
@@ -59,6 +61,29 @@ async function requestForTenant(
   if (!row)
     throw new Error("Procurement request was not found in the active tenant");
   return row;
+}
+
+/** The supplier with this name; ordering from a new one creates its record. */
+async function supplierByName(
+  tx: Transaction,
+  scope: TenantScope,
+  name: string
+) {
+  const [known] = await tx
+    .select()
+    .from(suppliers)
+    .where(and(eq(suppliers.tenantId, scope.tenantId), eq(suppliers.name, name)))
+    .limit(1);
+  if (known?.status === "archived")
+    throw new Error("This supplier is archived. Open its record first.");
+  if (known) return known;
+  const supplier = { id: randomUUID(), name };
+  await tx.insert(suppliers).values({
+    ...supplier,
+    tenantId: scope.tenantId,
+    createdBy: scope.userId,
+  });
+  return supplier;
 }
 
 export const procurementRouter = router({
@@ -144,7 +169,7 @@ export const procurementRouter = router({
       );
       return { success: true };
     }),
-  orders: tenantRoleProcedure(operators).query(async ({ ctx }) => {
+  orders: tenantRoleProcedure(orderReaders).query(async ({ ctx }) => {
     const { tenantId } = resolveTenantScope(ctx.user!);
     const db = await getDb();
     if (!db) return [];
@@ -196,10 +221,13 @@ export const procurementRouter = router({
         );
         if (request.status !== "approved")
           throw new Error("Only approved requests can receive purchase orders");
+        const supplier = await supplierByName(tx, scope, input.supplierName);
         await tx.insert(purchaseOrders).values({
           id: orderId,
           tenantId: scope.tenantId,
           ...input,
+          supplierId: supplier.id,
+          supplierName: supplier.name,
           currency,
           unitCost: String(input.unitCost),
           expectedDeliveryDate: input.expectedDeliveryDate ?? null,

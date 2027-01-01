@@ -28,6 +28,12 @@ import {
 import { hasLiveDocument } from "../services/eInvoicing/process";
 import { companyCurrency } from "../services/currency";
 import { inCompanyLock, type Transaction } from "../services/companyLock";
+import {
+  addCheque,
+  chequeDetails,
+  reverseSalesPayment,
+} from "../services/cheques";
+import { requireMoneyAccount } from "../services/ledger";
 import { audit, database, fail } from "../services/records";
 import { creditProblem, ordersOverLimit } from "../services/credit";
 import { bonusUnits, customerPricing } from "../services/pricing";
@@ -38,7 +44,9 @@ import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
 const sellers = ["admin", "manager", "rep"] as const;
-const readers = ["admin", "manager", "rep", "exec"] as const;
+const collectors = [...sellers, "accountant"] as const;
+const refunders = [...managers, "accountant"] as const;
+const readers = [...collectors, "exec"] as const;
 const id = z.string().uuid();
 const price = z.number().min(0).max(9_999_999).multipleOf(0.01);
 const paymentInput = z.object({
@@ -47,6 +55,8 @@ const paymentInput = z.object({
   amount: price.positive(),
   method: z.enum(["cash", "cheque", "bank_transfer", "other"]),
   reference: z.string().trim().max(160).optional(),
+  cheque: chequeDetails,
+  moneyAccountId: id.optional(),
 });
 const why = z.string().trim().min(5).max(500);
 const atTaxAuthority =
@@ -76,6 +86,45 @@ async function savedPayment(
   if (saved && (saved.invoiceId !== invoiceId || saved.amount !== amount))
     throw fail("This request was already used for another payment", "CONFLICT");
   return saved;
+}
+
+/** Saves money that came in, or went back to the customer when the amount is negative. */
+async function savePayment(
+  tx: Transaction,
+  scope: TenantScope,
+  paymentId: string,
+  invoice: typeof salesInvoices.$inferSelect,
+  amount: string,
+  input: z.infer<typeof paymentInput>
+) {
+  const isCheque = input.method === "cheque";
+  if (input.moneyAccountId && !isCheque)
+    await requireMoneyAccount(tx, scope.tenantId, input.moneyAccountId);
+  await tx.insert(salesPayments).values({
+    id: paymentId,
+    tenantId: scope.tenantId,
+    invoiceId: invoice.id,
+    amount,
+    method: input.method,
+    // A cheque reaches an account only when it clears.
+    moneyAccountId: isCheque ? null : (input.moneyAccountId ?? null),
+    reference: input.reference || null,
+    createdBy: scope.userId,
+    requestId: input.requestId,
+  });
+  if (isCheque)
+    await addCheque(
+      tx,
+      scope,
+      {
+        direction: toCents(amount) > 0 ? "received" : "issued",
+        number: input.reference || null,
+        amount: fromCents(Math.abs(toCents(amount))),
+        currency: invoice.currency,
+        salesPaymentId: paymentId,
+      },
+      input.cheque
+    );
 }
 
 /** Representatives see and collect only what they sold themselves. */
@@ -1138,7 +1187,7 @@ export const salesRouter = router({
   }),
 
   payments: router({
-    record: tenantRoleProcedure(sellers)
+    record: tenantRoleProcedure(collectors)
       .input(paymentInput)
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
@@ -1157,16 +1206,7 @@ export const salesRouter = router({
           if (invoice.status !== "issued") throw fail("The invoice is voided");
           if (toCents(input.amount) > (await outstandingCents(tx, invoice)))
             throw fail("The amount is more than what is left on the invoice");
-          await tx.insert(salesPayments).values({
-            id: paymentId,
-            tenantId: scope.tenantId,
-            invoiceId: invoice.id,
-            amount,
-            method: input.method,
-            reference: input.reference || null,
-            createdBy: scope.userId,
-            requestId: input.requestId,
-          });
+          await savePayment(tx, scope, paymentId, invoice, amount, input);
         });
         if (saved) return { id: saved.id };
         await audit(
@@ -1179,7 +1219,7 @@ export const salesRouter = router({
         );
         return { id: paymentId };
       }),
-    refund: tenantRoleProcedure(managers)
+    refund: tenantRoleProcedure(refunders)
       .input(paymentInput)
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
@@ -1197,16 +1237,7 @@ export const salesRouter = router({
           if (earlier) return earlier;
           if (toCents(input.amount) > -(await outstandingCents(tx, invoice)))
             throw fail("The amount is more than what the customer is owed");
-          await tx.insert(salesPayments).values({
-            id: refundId,
-            tenantId: scope.tenantId,
-            invoiceId: invoice.id,
-            amount,
-            method: input.method,
-            reference: input.reference || null,
-            createdBy: scope.userId,
-            requestId: input.requestId,
-          });
+          await savePayment(tx, scope, refundId, invoice, amount, input);
         });
         if (saved) return { id: saved.id };
         await audit(
@@ -1223,8 +1254,7 @@ export const salesRouter = router({
       .input(z.object({ id, reason: why }))
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
-        const reversalId = randomUUID();
-        await inCompanyLock(scope.tenantId, async tx => {
+        const reversalId = await inCompanyLock(scope.tenantId, async tx => {
           const related = await tx
             .select()
             .from(salesPayments)
@@ -1238,15 +1268,9 @@ export const salesRouter = router({
           if (!payment) throw fail("Payment not found", "NOT_FOUND");
           if (payment.reversesPaymentId || related.length > 1)
             throw fail("This payment is already reversed");
-          await tx.insert(salesPayments).values({
-            id: reversalId,
-            tenantId: scope.tenantId,
-            invoiceId: payment.invoiceId,
-            amount: fromCents(-toCents(payment.amount)),
-            method: payment.method,
-            reference: payment.reference,
-            reversesPaymentId: payment.id,
-            createdBy: scope.userId,
+          return reverseSalesPayment(tx, scope, payment, {
+            status: "cancelled",
+            note: input.reason,
           });
         });
         await audit(

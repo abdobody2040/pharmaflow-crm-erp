@@ -90,7 +90,7 @@ export const creditRouter = router({
       );
       return { success: true } as const;
     }),
-  followUp: tenantRoleProcedure(["admin", "manager", "rep"])
+  followUp: tenantRoleProcedure(["admin", "manager", "rep", "accountant"])
     .input(
       z.object({
         accountId: id,
@@ -124,7 +124,7 @@ export const creditRouter = router({
       );
       return { id: followUpId };
     }),
-  history: tenantRoleProcedure(["admin", "manager", "rep", "exec"])
+  history: tenantRoleProcedure(["admin", "manager", "rep", "exec", "accountant"])
     .input(z.object({ accountId: id }))
     .query(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
