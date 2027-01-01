@@ -15,38 +15,14 @@ import {
   businessDay,
   database,
   fail,
-  type Reader,
 } from "../services/records";
-import { lotKey, stockBalances } from "../services/stock";
+import { ledgerOf, lotKey, stockBalances } from "../services/stock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
 const readers = ["admin", "manager", "rep", "exec"] as const;
 const id = z.string().uuid();
 const quantity = z.number().min(0).max(9_999_999).multipleOf(0.01);
-
-const ledgerOf = (db: Reader, tenantId: string, siteId?: string) =>
-  db
-    .select({
-      siteId: inventoryStockLedger.siteId,
-      productName: inventoryStockLedger.productName,
-      lotNumber: inventoryStockLedger.lotNumber,
-      expiryDate: inventoryStockLedger.expiryDate,
-      quantityDelta: sql<string>`SUM(${inventoryStockLedger.quantityDelta})`,
-    })
-    .from(inventoryStockLedger)
-    .where(
-      and(
-        eq(inventoryStockLedger.tenantId, tenantId),
-        siteId ? eq(inventoryStockLedger.siteId, siteId) : undefined
-      )
-    )
-    .groupBy(
-      inventoryStockLedger.siteId,
-      inventoryStockLedger.productName,
-      inventoryStockLedger.lotNumber,
-      inventoryStockLedger.expiryDate
-    );
 
 async function openCount(tx: Transaction, tenantId: string, countId: string) {
   const [count] = await tx

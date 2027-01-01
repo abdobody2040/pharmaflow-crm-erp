@@ -1,3 +1,7 @@
+import { and, eq, sql } from "drizzle-orm";
+import { inventoryStockLedger } from "../../drizzle/schema";
+import type { Reader } from "./records";
+
 type Lot = {
   productName: string;
   lotNumber: string | null;
@@ -27,3 +31,27 @@ export function stockBalances<
   }
   return Array.from(lots.values()).filter(lot => lot.quantity !== 0);
 }
+
+/** The sum of all movements of each batch, for `stockBalances`. */
+export const ledgerOf = (db: Reader, tenantId: string, siteId?: string) =>
+  db
+    .select({
+      siteId: inventoryStockLedger.siteId,
+      productName: inventoryStockLedger.productName,
+      lotNumber: inventoryStockLedger.lotNumber,
+      expiryDate: inventoryStockLedger.expiryDate,
+      quantityDelta: sql<string>`SUM(${inventoryStockLedger.quantityDelta})`,
+    })
+    .from(inventoryStockLedger)
+    .where(
+      and(
+        eq(inventoryStockLedger.tenantId, tenantId),
+        siteId ? eq(inventoryStockLedger.siteId, siteId) : undefined
+      )
+    )
+    .groupBy(
+      inventoryStockLedger.siteId,
+      inventoryStockLedger.productName,
+      inventoryStockLedger.lotNumber,
+      inventoryStockLedger.expiryDate
+    );

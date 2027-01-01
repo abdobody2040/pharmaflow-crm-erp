@@ -26,6 +26,7 @@ const uploadProcedures = [
   "hr.expenses.submit",
   "marketing.content.create",
   "ai.callAssist.transcribe",
+  "traceability.lists.import",
   "distributorSales.files.upload",
 ];
 const isUploadPath = (path: string) =>

@@ -1,6 +1,9 @@
-import { FormEvent, useState } from "react";
-import { PackagePlus } from "lucide-react";
+import { FormEvent, useRef, useState } from "react";
+import { toast } from "sonner";
+import { readCode } from "@shared/gs1";
 import { useFeatures } from "@/_core/hooks/useFeatures";
+import { ScanInput, useMessage } from "@/components/traceability/parts";
+import { PackagePlus } from "lucide-react";
 import { Field, selectClass } from "@/components/FormField";
 import {
   Name,
@@ -126,6 +129,46 @@ function OrderForm({ request }: { request: Request }) {
   );
 }
 
+/** Fills in the batch and expiry date from the code on a pack. */
+function ScanDetails({ order }: { order: Order }) {
+  const { tr } = useLanguage();
+  const translate = useMessage();
+  const open = useFeatures()("traceability");
+  const products = trpc.traceability.products.useQuery(undefined, {
+    enabled: open,
+  });
+  const place = useRef<HTMLDivElement>(null);
+  if (!products.data?.length) return null;
+  const scan = (text: string) => {
+    try {
+      const code = readCode(text);
+      if (code.type === "container" || !code.lotNumber || !code.expiryDate)
+        throw new Error("Scan a code that has the batch and expiry date");
+      const product = products.data.find(row => row.gtin === code.gtin);
+      if (product?.productName.toLowerCase() !== order.productName.toLowerCase())
+        throw new Error("This code is for another product");
+      const { elements } = place.current!.closest("form")!;
+      const fill = (name: string, value: string) => {
+        (elements.namedItem(name) as HTMLInputElement).value = value;
+      };
+      fill("lotNumber", code.lotNumber);
+      fill("expiryDate", code.expiryDate);
+    } catch (error) {
+      toast.error(translate((error as Error).message));
+    }
+  };
+  return (
+    <div ref={place} className="sm:col-span-2">
+      <ScanInput label="Scan a pack to fill in its batch" onScan={scan} />
+      <p className="mt-1 text-xs text-muted-foreground">
+        {tr(
+          "To record each pack's serial number, receive the order on the barcode screen instead."
+        )}
+      </p>
+    </div>
+  );
+}
+
 function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const { tr } = useLanguage();
   const saved = useSaved();
@@ -155,6 +198,7 @@ function ReceiveForm({ order, onDone }: { order: Order; onDone: () => void }) {
       onSubmit={submit}
       className="grid w-full items-end gap-2 sm:grid-cols-2"
     >
+      <ScanDetails order={order} />
       <Field label="Warehouse">
         <select name="siteId" required className={selectClass}>
           <option value="">{tr("Choose a warehouse")}</option>

@@ -41,6 +41,8 @@ import VisitRecordsPage from "@/pages/VisitRecords";
 import SalesPage from "@/pages/Sales";
 import SalesInvoicePage, { SalesReturnPage } from "@/pages/SalesInvoice";
 import InventoryPage from "@/pages/Inventory";
+import TraceabilityPage from "@/pages/Traceability";
+import CartonLabelsPage from "@/pages/CartonLabels";
 import DocumentsPage from "@/pages/Documents";
 import SuppliersPage, { SupplierDetail } from "@/pages/Suppliers";
 import CostsPage from "@/pages/Costs";
@@ -178,6 +180,14 @@ function Router() {
       <Route path="/inventory">
         <Framed>
           <InventoryPage />
+        </Framed>
+      </Route>
+      <Route path="/traceability/labels/:id">
+        <CartonLabelsPage />
+      </Route>
+      <Route path="/traceability">
+        <Framed>
+          <TraceabilityPage />
         </Framed>
       </Route>
       <Route path="/documents">
