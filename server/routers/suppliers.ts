@@ -239,6 +239,13 @@ async function moveAdvance(
   ]);
 }
 
+/** The audit trail can never be emptied, so the contact person stays out of it. */
+const audited = ({
+  name,
+  taxNumber,
+  paymentDays,
+}: z.infer<typeof supplierFields>) => ({ name, taxNumber, paymentDays });
+
 export const suppliersRouter = router({
   /** Each supplier with what the company owes it, in the company's currency. */
   list: tenantRoleProcedure(readers).query(async ({ ctx }) => {
@@ -318,7 +325,7 @@ export const suppliersRouter = router({
         "supplier",
         supplierId,
         "supplier.created",
-        input,
+        audited(input),
         "Supplier created"
       );
       return { id: supplierId };
@@ -342,7 +349,7 @@ export const suppliersRouter = router({
         "supplier",
         input.id,
         "supplier.updated",
-        input,
+        { ...audited(input), status: input.status },
         "Supplier details changed",
         "status_change"
       );

@@ -38,14 +38,9 @@ const definitions = {
   samples: {
     label: "Medical samples",
     group: "field",
-    procedures: [
-      "compliance.samples",
-      "compliance.custody",
-      "rep.sampleCheckout",
-      "rep.sampleInventory",
-    ],
+    procedures: ["samples", "compliance.samples", "compliance.custody"],
     pages: ["/samples"],
-    requires: ["visits"],
+    requires: ["visits", "inventory"],
   },
   tracking: {
     label: "GPS tracking",
@@ -94,6 +89,27 @@ const definitions = {
     group: "sales",
     procedures: ["sales"],
     pages: ["/sales"],
+    requires: ["inventory"],
+  },
+  creditControl: {
+    label: "Credit limits and collection reminders",
+    group: "sales",
+    procedures: ["sales.credit"],
+    pages: [],
+    requires: ["sales"],
+  },
+  priceLists: {
+    label: "Price lists and bonus offers",
+    group: "sales",
+    procedures: ["sales.pricing"],
+    pages: [],
+    requires: ["sales"],
+  },
+  stockControl: {
+    label: "Expiry alerts and stock counts",
+    group: "sales",
+    procedures: ["inventory.expiry", "inventory.counts"],
+    pages: [],
     requires: ["inventory"],
   },
   eInvoicing: {
@@ -214,8 +230,15 @@ export type Feature = keyof typeof definitions;
 export const features = Object.keys(definitions) as [Feature, ...Feature[]];
 export const featureInfo: Record<Feature, FeatureDefinition> = definitions;
 
-/** Customers, territories, employees, wording and settings: every company has these. */
-const coreProcedures = ["system", "company", "directory", "terminology", "crm"];
+/** Customers, territories, employees, wording, settings and data protection: every company has these. */
+const coreProcedures = [
+  "system",
+  "company",
+  "directory",
+  "terminology",
+  "crm",
+  "privacy",
+];
 
 export const featureGroups: Record<FeatureDefinition["group"], string> = {
   field: "Field work and promotion",
@@ -249,6 +272,9 @@ export const featurePresets: Record<
     features: [
       "inventory",
       "sales",
+      "creditControl",
+      "priceLists",
+      "stockControl",
       "eInvoicing",
       "purchasing",
       "suppliers",

@@ -2,7 +2,11 @@ import type { Request, Response } from "express";
 import { parse } from "cookie";
 import type { User } from "../../drizzle/schema";
 import { getSessionCookieOptions } from "../_core/cookies";
-import { ACCESS_TOKEN_HOURS, issueAccessToken } from "./localJwt";
+import {
+  ACCESS_TOKEN_HOURS,
+  issueAccessToken,
+  verifyAccessToken,
+} from "./localJwt";
 
 const SESSION_COOKIE = "pharmaflow_session";
 
@@ -19,6 +23,24 @@ export async function startSession(req: Request, res: Response, user: User) {
 
 export function endSession(req: Request, res: Response) {
   res.clearCookie(SESSION_COOKIE, options(req));
+}
+
+/** The app's token from the header, or the browser's session cookie. Not verified yet. */
+export function requestToken(req: Request) {
+  const { authorization } = req.headers;
+  return authorization?.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : readSession(req);
+}
+
+/** Who sends the request, from a genuine token only, so nobody can invent identities. */
+export async function signedInUserId(req: Request) {
+  const token = requestToken(req);
+  if (!token) return null;
+  return verifyAccessToken(token).then(
+    claims => claims.sub,
+    () => null
+  );
 }
 
 export const readSession = (req: Request) =>

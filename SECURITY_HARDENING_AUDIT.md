@@ -20,7 +20,7 @@ This audit covers the application’s tRPC routers, platform procedures, HTTP en
 
 ## Implemented HTTP controls
 
-The Express server removes `X-Powered-By`, limits JSON/form request bodies to 1 MB, returns no-store headers on API responses, and adds CSP, framing, MIME, referrer, permissions, and opener-policy headers. It applies an in-process per-IP API limit of 300 requests per minute. Nginx supplies a separate 20 requests-per-second API limit with a bounded burst and a 6 MB body limit, preserving the 5 MB receipt-upload requirement while restricting oversized requests.
+The Express server removes `X-Powered-By`, limits JSON/form request bodies to 1 MB, returns no-store headers on API responses, and adds CSP, framing, MIME, referrer, permissions, and opener-policy headers. It applies an in-process API limit of 300 requests per minute per signed-in user, and per IP for requests without a valid session. Nginx supplies a separate 20 requests-per-second API limit with a bounded burst and a 6 MB body limit, preserving the 5 MB receipt-upload requirement while restricting oversized requests.
 
 The operator must set `TRUST_PROXY=true` only when the bundled Nginx instance is the immediate proxy. Trusting arbitrary forwarded headers would weaken client-IP rate limiting. In production, TLS termination, firewall restriction, host patching, time synchronization, encrypted backups, and secret rotation remain operator responsibilities.
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, lte } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, lt, lte } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -168,6 +168,7 @@ export const hrRouter = router({
             and(
               eq(repLocationEvents.tenantId, scope.tenantId),
               eq(repLocationEvents.repUserId, scope.userId),
+              isNotNull(repLocationEvents.latitude),
               ...(input?.locationEventId
                 ? [eq(repLocationEvents.id, input.locationEventId)]
                 : [])

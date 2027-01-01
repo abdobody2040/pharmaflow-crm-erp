@@ -446,6 +446,7 @@ test("only the people who keep the books can see or change them", async ({
     "accountant"
   );
   expect((await accountant.get("accounting.overview")).code).toBeUndefined();
+  expect((await accountant.get("sales.balances")).code).toBeUndefined();
   expect((await accountant.get("hr.expenses.list")).code).toBe("FORBIDDEN");
 });
 

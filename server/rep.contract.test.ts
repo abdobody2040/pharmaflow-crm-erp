@@ -22,7 +22,6 @@ describe("rep offline and telemetry contract", () => {
     const source = readFileSync(new URL("./routers/rep.ts", import.meta.url), "utf8");
     expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"location"/);
     expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"visit"/);
-    expect(source).toMatch(/await recordSync\(\s*scope,\s*input\.clientMutationId,\s*"sample"/);
     expect(source.match(/appendAuditEvent/g)?.length).toBeGreaterThanOrEqual(4);
   });
 });

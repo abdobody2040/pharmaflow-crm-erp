@@ -8,6 +8,7 @@ import {
 } from "../../drizzle/schema";
 import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
+import { countsRouter, expiryReport } from "./stockControl";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
@@ -53,6 +54,8 @@ async function evidence(
 }
 
 export const inventoryRouter = router({
+  expiry: expiryReport,
+  counts: countsRouter,
   sites: router({
     list: tenantRoleProcedure(readable).query(async ({ ctx }) => {
       const db = await getDb();

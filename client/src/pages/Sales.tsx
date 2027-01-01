@@ -1,10 +1,18 @@
 import { PageHeader } from "@/components/Page";
-import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
-import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
+import { CustomerBalances } from "@/components/sales/CustomerBalances";
+import {
+  DataTable,
+  isoDay,
+  Name,
+  useSalesRefresh,
+} from "@/components/sales/parts";
+import { PriceLists } from "@/components/sales/PriceLists";
+import { SalesSummary } from "@/components/sales/SalesSummary";
 import { Field, selectClass } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,92 +40,27 @@ const orderStatuses = {
   cancelled: "Cancelled",
 } as const;
 
-const isoDay = (daysFromNow: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromNow);
-  // Local calendar day, not the UTC one.
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 10);
-};
-
-/** Names typed by users are never sent through the page translator. */
-const Name = ({ children }: { children: ReactNode }) => (
-  <span data-i18n-dynamic="true">{children}</span>
-);
-
-function DataTable({
-  headers,
-  empty,
-  children,
-}: {
-  headers: string[];
-  empty: string | false;
-  children: ReactNode;
-}) {
-  const { tr } = useLanguage();
-  return (
-    <Card>
-      <CardContent className="overflow-x-auto p-0">
-        <table className="w-full min-w-[720px] text-start text-sm">
-          <thead className="bg-muted text-xs text-muted-foreground">
-            <tr>
-              {headers.map((header, index) => (
-                <th key={index} className="px-4 py-3 text-start">
-                  {tr(header)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y">{children}</tbody>
-        </table>
-        {empty && (
-          <p className="p-8 text-center text-sm text-muted-foreground">
-            {tr(empty)}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function useSalesRefresh() {
-  const { tr } = useLanguage();
-  const utils = trpc.useUtils();
-  return (message: string) => ({
-    onSuccess: async () => {
-      toast.success(tr(message));
-      await utils.sales.invalidate();
-      await utils.inventory.ledger.invalidate();
-    },
-    onError: (error: { message: string }) => {
-      // This message carries a product name, so it has no fixed translation.
-      const shortage = /^Not enough valid stock: (.+) \(missing (.+)\)$/.exec(
-        error.message
-      );
-      toast.error(
-        shortage
-          ? `${tr("Not enough valid stock")}: ${shortage[1]} (${tr("missing")} ${shortage[2]})`
-          : tr(error.message)
-      );
-    },
-  });
-}
-
 const newLine = () => ({
   key: crypto.randomUUID(),
   productId: "",
   quantity: "1",
   discount: "0",
+  /** Empty until someone changes what the offer gives. */
+  bonus: "",
 });
 
-function NewOrder({ onDone }: { onDone: () => void }) {
+function NewOrder({ role, onDone }: { role: string; onDone: () => void }) {
+  const has = useFeatures();
   const { tr } = useLanguage();
   const refresh = useSalesRefresh();
   const accounts = trpc.crm.accounts.list.useQuery();
   const products = trpc.sales.products.list.useQuery();
   const currency = trpc.company.settings.useQuery().data?.currency;
   const [accountId, setAccountId] = useState("");
+  const prices = trpc.sales.orders.pricesFor.useQuery(
+    { accountId },
+    { enabled: !!accountId }
+  );
   const [note, setNote] = useState("");
   const [lines, setLines] = useState([newLine()]);
   // Sending the same form twice repeats this id, so the server saves one order.
@@ -133,7 +76,14 @@ function NewOrder({ onDone }: { onDone: () => void }) {
       onDone();
     },
   });
-  const active = products.data?.filter(item => item.status === "active") ?? [];
+  // Until a customer is chosen these are the usual prices.
+  const active = (
+    products.data?.filter(item => item.status === "active") ?? []
+  ).map(product => ({
+    ...product,
+    offer: null as { buyQuantity: number; freeQuantity: number } | null,
+    ...prices.data?.find(price => price.productId === product.id),
+  }));
   const change = (key: string, patch: Partial<ReturnType<typeof newLine>>) =>
     setLines(current =>
       current.map(line => (line.key === key ? { ...line, ...patch } : line))
@@ -160,6 +110,7 @@ function NewOrder({ onDone }: { onDone: () => void }) {
         productId: line.productId,
         quantity: Number(line.quantity),
         discountPercent: Number(line.discount),
+        bonusQuantity: line.bonus === "" ? undefined : Number(line.bonus),
       })),
     });
   };
@@ -194,74 +145,103 @@ function NewOrder({ onDone }: { onDone: () => void }) {
               />
             </Field>
           </div>
-          {lines.map(line => (
-            <div
-              key={line.key}
-              className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
-            >
-              <Field label="Product">
-                <select
-                  required
-                  className={selectClass}
-                  value={line.productId}
-                  onChange={event =>
-                    change(line.key, { productId: event.target.value })
-                  }
-                >
-                  <option value="">{tr("Choose a product")}</option>
-                  {active.map(product => (
-                    <option
-                      key={product.id}
-                      value={product.id}
-                      data-i18n-dynamic="true"
+          {lines.map(line => {
+            const offer = active.find(
+              item => item.id === line.productId
+            )?.offer;
+            const free = offer
+              ? Math.floor(Number(line.quantity) / offer.buyQuantity) *
+                offer.freeQuantity
+              : 0;
+            return (
+              <div key={line.key} className="grid gap-1.5">
+                <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+                  <Field label="Product">
+                    <select
+                      required
+                      className={selectClass}
+                      value={line.productId}
+                      onChange={event =>
+                        change(line.key, { productId: event.target.value })
+                      }
                     >
-                      {product.name} (
-                      {formatCurrency(product.unitPrice, product.currency)})
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Quantity">
-                <Input
-                  required
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={line.quantity}
-                  onChange={event =>
-                    change(line.key, { quantity: event.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Discount %">
-                <Input
-                  required
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={line.discount}
-                  onChange={event =>
-                    change(line.key, { discount: event.target.value })
-                  }
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={tr("Remove line")}
-                disabled={lines.length === 1}
-                onClick={() =>
-                  setLines(current =>
-                    current.filter(item => item.key !== line.key)
-                  )
-                }
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
+                      <option value="">{tr("Choose a product")}</option>
+                      {active.map(product => (
+                        <option
+                          key={product.id}
+                          value={product.id}
+                          data-i18n-dynamic="true"
+                        >
+                          {product.name} (
+                          {formatCurrency(product.unitPrice, product.currency)})
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Quantity">
+                    <Input
+                      required
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={line.quantity}
+                      onChange={event =>
+                        change(line.key, { quantity: event.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Discount %">
+                    <Input
+                      required
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={line.discount}
+                      onChange={event =>
+                        change(line.key, { discount: event.target.value })
+                      }
+                    />
+                  </Field>
+                  {has("priceLists") && (
+                    <Field label="Free units">
+                      <Input
+                        type="number"
+                        min="0"
+                        max={managers.includes(role) ? undefined : free}
+                        step="1"
+                        placeholder={String(free)}
+                        value={line.bonus}
+                        onChange={event =>
+                          change(line.key, { bonus: event.target.value })
+                        }
+                      />
+                    </Field>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={tr("Remove line")}
+                    disabled={lines.length === 1}
+                    onClick={() =>
+                      setLines(current =>
+                        current.filter(item => item.key !== line.key)
+                      )
+                    }
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {offer && (
+                  <p className="text-xs text-muted-foreground">
+                    {tr("Offer")}: {tr("buy")} {formatNumber(offer.buyQuantity)}{" "}
+                    {tr("and get free")} {formatNumber(offer.freeQuantity)}
+                  </p>
+                )}
+              </div>
+            );
+          })}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
@@ -289,16 +269,21 @@ function NewOrder({ onDone }: { onDone: () => void }) {
 
 function IssueInvoice({
   orderId,
+  overCredit,
+  paymentDays,
   onDone,
 }: {
   orderId: string;
+  overCredit: boolean;
+  paymentDays: number | null;
   onDone: () => void;
 }) {
   const { tr } = useLanguage();
   const refresh = useSalesRefresh();
   const sites = trpc.inventory.sites.list.useQuery();
   const [siteId, setSiteId] = useState("");
-  const [dueDate, setDueDate] = useState(isoDay(30));
+  const [dueDate, setDueDate] = useState(isoDay(paymentDays ?? 30));
+  const [creditReason, setCreditReason] = useState("");
   const options = refresh("Invoice issued and stock deducted.");
   const issue = trpc.sales.invoices.issue.useMutation({
     ...options,
@@ -312,7 +297,12 @@ function IssueInvoice({
       className="flex flex-wrap items-end gap-3"
       onSubmit={event => {
         event.preventDefault();
-        issue.mutate({ orderId, siteId, dueDate });
+        issue.mutate({
+          orderId,
+          siteId,
+          dueDate,
+          creditReason: creditReason || undefined,
+        });
       }}
     >
       <Field label="Take stock from">
@@ -340,6 +330,16 @@ function IssueInvoice({
           onChange={event => setDueDate(event.target.value)}
         />
       </Field>
+      {overCredit && (
+        <Field label="Reason to go over the credit limit">
+          <Input
+            required
+            minLength={5}
+            value={creditReason}
+            onChange={event => setCreditReason(event.target.value)}
+          />
+        </Field>
+      )}
       <Button disabled={issue.isPending}>{tr("Issue invoice")}</Button>
       <Button type="button" variant="outline" onClick={onDone}>
         {tr("Cancel")}
@@ -360,7 +360,7 @@ function Orders({ role }: { role: string }) {
   return (
     <div className="space-y-4">
       {adding ? (
-        <NewOrder onDone={() => setAdding(false)} />
+        <NewOrder role={role} onDone={() => setAdding(false)} />
       ) : (
         sellers.includes(role) && (
           <Button onClick={() => setAdding(true)}>
@@ -382,7 +382,12 @@ function Orders({ role }: { role: string }) {
               </p>
             </td>
             <td className="px-4 py-3">
-              <Name>{order.accountName}</Name>
+              <Link
+                href={`/crm/accounts/${order.accountId}`}
+                className="hover:underline"
+              >
+                <Name>{order.accountName}</Name>
+              </Link>
               <p className="text-xs text-muted-foreground">
                 <Name>{order.sellerName}</Name>
               </p>
@@ -392,6 +397,8 @@ function Orders({ role }: { role: string }) {
                 <p key={line.id}>
                   <Name>{line.productName}</Name> ×{" "}
                   {formatNumber(line.quantity)}
+                  {line.bonusQuantity > 0 &&
+                    ` + ${formatNumber(line.bonusQuantity)} ${tr("free")}`}
                   {Number(line.discountPercent) > 0 &&
                     ` (−${formatNumber(line.discountPercent)}%)`}
                 </p>
@@ -405,12 +412,21 @@ function Orders({ role }: { role: string }) {
             <td className="px-4 py-3 font-medium">
               {formatCurrency(order.total, order.currency)}
             </td>
-            <td className="px-4 py-3">{tr(orderStatuses[order.status])}</td>
+            <td className="px-4 py-3">
+              {tr(orderStatuses[order.status])}
+              {order.overCredit && (
+                <p className="text-xs text-destructive">
+                  {tr("Over the credit limit")}
+                </p>
+              )}
+            </td>
             <td className="px-4 py-3">
               {order.status === "submitted" &&
                 (invoicing === order.id ? (
                   <IssueInvoice
                     orderId={order.id}
+                    overCredit={order.overCredit}
+                    paymentDays={order.paymentDays}
                     onDone={() => setInvoicing(null)}
                   />
                 ) : (
@@ -610,7 +626,12 @@ function Invoices({ role }: { role: string }) {
               </p>
             </td>
             <td className="px-4 py-3">
-              <Name>{invoice.accountName}</Name>
+              <Link
+                href={`/crm/accounts/${invoice.accountId}`}
+                className="hover:underline"
+              >
+                <Name>{invoice.accountName}</Name>
+              </Link>
             </td>
             <td className="px-4 py-3">
               {formatCurrency(invoice.total, invoice.currency)}
@@ -663,75 +684,6 @@ function Invoices({ role }: { role: string }) {
           </tr>
         );
       })}
-    </DataTable>
-  );
-}
-
-function Balances() {
-  const invoices = trpc.sales.invoices.list.useQuery();
-  const today = isoDay(0);
-  const customers = new Map<
-    string,
-    {
-      name: string;
-      currency: string;
-      owed: number;
-      late: number;
-      credit: number;
-      count: number;
-    }
-  >();
-  for (const invoice of invoices.data ?? []) {
-    const owed = Number(invoice.outstanding);
-    if (!owed) continue;
-    // Different currencies are never added together, so each has its own row.
-    const key = `${invoice.accountId}:${invoice.currency}`;
-    const row = customers.get(key) ?? {
-      name: invoice.accountName,
-      currency: invoice.currency,
-      owed: 0,
-      late: 0,
-      credit: 0,
-      count: 0,
-    };
-    if (owed > 0) {
-      row.owed += owed;
-      row.count += 1;
-      if (invoice.dueDate < today) row.late += owed;
-    } else row.credit -= owed;
-    customers.set(key, row);
-  }
-  const rows = Array.from(customers.entries()).sort(
-    (a, b) => b[1].owed - a[1].owed
-  );
-  return (
-    <DataTable
-      headers={[
-        "Customer",
-        "Open invoices",
-        "Left to pay",
-        "Late amount",
-        "Owed to the customer",
-      ]}
-      empty={!!invoices.data && !rows.length && "No customer owes anything."}
-    >
-      {rows.map(([key, row]) => (
-        <tr key={key}>
-          <td className="px-4 py-3 font-medium">
-            <Name>{row.name}</Name>
-          </td>
-          <td className="px-4 py-3">{formatNumber(row.count)}</td>
-          <td className="px-4 py-3 font-medium">
-            {formatCurrency(row.owed, row.currency)}
-          </td>
-          <td className={`px-4 py-3 ${row.late ? "text-destructive" : ""}`}>
-            {formatCurrency(row.late, row.currency)}
-          </td>
-          <td className="px-4 py-3">
-            {formatCurrency(row.credit, row.currency)}
-          </td>
-        </tr>
-      ))}
     </DataTable>
   );
 }
@@ -939,6 +891,7 @@ function Products({ role }: { role: string }) {
 export default function SalesPage() {
   const { user } = useAuth();
   const { tr } = useLanguage();
+  const has = useFeatures();
   if (!user || !readers.includes(user.role)) return <AccessDenied />;
   return (
     <section className="space-y-5">
@@ -949,6 +902,12 @@ export default function SalesPage() {
           <TabsTrigger value="invoices">{tr("Invoices")}</TabsTrigger>
           <TabsTrigger value="balances">{tr("Customer balances")}</TabsTrigger>
           <TabsTrigger value="products">{tr("Products & prices")}</TabsTrigger>
+          {has("priceLists") && user.role !== "rep" && (
+            <TabsTrigger value="lists">
+              {tr("Price lists & offers")}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="summary">{tr("Sales summary")}</TabsTrigger>
         </TabsList>
         <TabsContent value="orders">
           <Orders role={user.role} />
@@ -957,10 +916,16 @@ export default function SalesPage() {
           <Invoices role={user.role} />
         </TabsContent>
         <TabsContent value="balances">
-          <Balances />
+          <CustomerBalances role={user.role} />
         </TabsContent>
         <TabsContent value="products">
           <Products role={user.role} />
+        </TabsContent>
+        <TabsContent value="lists">
+          <PriceLists role={user.role} />
+        </TabsContent>
+        <TabsContent value="summary">
+          <SalesSummary />
         </TabsContent>
       </Tabs>
     </section>

@@ -10,11 +10,14 @@ import { createContext } from "./context";
 import { serveCalendarFeed } from "../services/calendarFeed";
 import { dailyAnomalyMonitor } from "../scheduled/anomalyMonitor";
 import { startEInvoicing } from "../services/eInvoicing/process";
+import { startLocationCleanup } from "../services/locationRetention";
+import { registerOptOutRoute } from "../services/optOut";
 import { registerSignerRoutes } from "../services/eInvoicing/signer";
 import { serveStatic, setupVite } from "./vite";
 import { assertProductionEnvironment } from "../security/environment";
 import { requireSameOrigin } from "../security/sameOrigin";
 import { createRateLimit, securityHeaders } from "../security/httpHardening";
+import { signedInUserId } from "../security/session";
 
 /** Files arrive inside JSON, so only the procedures that take a file accept a large body. */
 const uploadProcedures = [
@@ -66,6 +69,7 @@ async function startServer() {
   registerOAuthRoutes(app);
   app.post("/api/scheduled/anomaly-monitor", dailyAnomalyMonitor);
   registerSignerRoutes(app);
+  registerOptOutRoute(app);
   app.get(
     "/api/calendar/:file",
     createRateLimit({ windowMs: 60_000, max: 60, namespace: "calendar" }),
@@ -74,7 +78,8 @@ async function startServer() {
   // tRPC API
   app.use(
     "/api/trpc",
-    createRateLimit({ windowMs: 60_000, max: 300, namespace: "trpc" }),
+    // Colleagues often share one address, so each signed-in person has their own limit.
+    createRateLimit({ windowMs: 60_000, max: 300, namespace: "trpc", userId: signedInUserId }),
     createExpressMiddleware({
       router: appRouter,
       createContext,
@@ -100,6 +105,7 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
     startEInvoicing();
+    startLocationCleanup();
   });
 }
 

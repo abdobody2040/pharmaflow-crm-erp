@@ -4,9 +4,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardLayout from "@/components/DashboardLayout";
 import NotFound from "@/pages/NotFound";
 import ComplianceRegistry from "@/pages/ComplianceRegistry";
+import SamplesPage from "@/pages/Samples";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import CompanyCurrencyCard from "@/components/CompanyCurrencyCard";
 import EmailVerificationCard from "@/components/EmailVerificationCard";
+import { TwoStepCard, TwoStepPolicyCard } from "@/components/TwoStep";
+import PrivacyPage from "@/pages/Privacy";
+import UnsubscribePage from "@/pages/Unsubscribe";
 import ResetPasswordPage from "@/pages/ResetPassword";
 import VerifyEmailPage from "@/pages/VerifyEmail";
 import DirectoryPage from "@/pages/Directory";
@@ -14,7 +18,8 @@ import Overview from "@/pages/Overview";
 import TenantsPage from "@/pages/Tenants";
 import AccountsPage from "@/pages/Accounts";
 import { OpportunitiesPage, PlansPage } from "@/pages/CRM";
-import { ContactsPage, VisitCapturePage } from "@/pages/CRMOperations";
+import { VisitCapturePage } from "@/pages/CRMOperations";
+import ContactsPage from "@/pages/Contacts";
 import {
   AccountDetail,
   CyclePlanner,
@@ -53,6 +58,8 @@ function SettingsPage() {
       <PageHeader title="Settings" />
       <div className="grid gap-6 md:grid-cols-2">
         <ChangePasswordCard />
+        <TwoStepCard />
+        <TwoStepPolicyCard />
         <EmailVerificationCard />
         <CompanyCurrencyCard />
         <div className="rounded-xl border border-border bg-card p-5">
@@ -92,6 +99,14 @@ function Router() {
       </Route>
       <Route path="/reset-password">
         <ResetPasswordPage />
+      </Route>
+      <Route path="/unsubscribe/:token">
+        <UnsubscribePage />
+      </Route>
+      <Route path="/privacy">
+        <Framed>
+          <PrivacyPage />
+        </Framed>
       </Route>
       <Route path="/verify-email">
         <Framed>
@@ -271,12 +286,12 @@ function Router() {
       </Route>
       <Route path="/samples">
         <Framed>
-          <ComplianceRegistry kind="samples" />
+          <SamplesPage />
         </Framed>
       </Route>
       <Route path="/signatures">
         <Framed>
-          <ComplianceRegistry kind="signatures" />
+          <ComplianceRegistry />
         </Framed>
       </Route>
       <Route component={NotFound} />

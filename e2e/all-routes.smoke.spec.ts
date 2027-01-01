@@ -50,6 +50,7 @@ const operationalRoutes = [
   "/visits",
   "/samples",
   "/signatures",
+  "/privacy",
 ];
 
 test.beforeEach(async ({ page }) => {

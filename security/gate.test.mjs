@@ -2,7 +2,7 @@
 // Uses a throwaway database only: it creates companies, employees and invoices that cannot be deleted.
 // Run after `pnpm build`, with the migrations applied: DATABASE_URL=... pnpm test:security
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, test } from "node:test";
@@ -21,9 +21,15 @@ const database = mysql.createPool({ uri: process.env.DATABASE_URL, timezone: "Z"
 const children = [];
 let mailbox;
 
-const storageServer = createHttpServer((_request, response) =>
-  response.end(JSON.stringify({ url: "https://signed.example/file" }))
-);
+const campaignMessages = [];
+const storageServer = createHttpServer(async (request, response) => {
+  if (request.url !== "/campaigns")
+    return response.end(JSON.stringify({ url: "https://signed.example/file" }));
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  campaignMessages.push(JSON.parse(body));
+  response.end(JSON.stringify({ id: "sent" }));
+});
 
 async function startServer(port, env = {}) {
   const child = spawn("node", ["dist/index.js"], {
@@ -31,7 +37,8 @@ async function startServer(port, env = {}) {
       PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), DATABASE_URL: process.env.DATABASE_URL,
       JWT_SECRET: SECRET, APP_URL: BASE, MAIL_FROM: "test@example.com",
       SECRETS_KEY: SECRET, SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
-      BUILT_IN_FORGE_API_URL: `http://127.0.0.1:${storageServer.address().port}`, BUILT_IN_FORGE_API_KEY: "x", ...env,
+      BUILT_IN_FORGE_API_URL: `http://127.0.0.1:${storageServer.address().port}`, BUILT_IN_FORGE_API_KEY: "x",
+      MARKETING_EMAIL_WEBHOOK_URL: `http://127.0.0.1:${storageServer.address().port}/campaigns`, MARKETING_EMAIL_WEBHOOK_TOKEN: "x", ...env,
     },
     stdio: ["ignore", "ignore", "ignore"],
   });
@@ -306,11 +313,17 @@ test("05 a calendar address stops working with its owner's account", async () =>
   assert.equal(await status(path), 404);
 });
 
-test("06 negative sample quantities are refused", async () => {
-  const checkout = quantity => m("rep.sampleCheckout", {
-    clientMutationId: randomUUID(), productName: "Sample", lotNumber: "S1", expiryDate: new Date("2030-01-01"), quantity,
+test("06 a representative cannot invent samples or raise their own stock of them", async () => {
+  const hand = quantity => m("rep.syncVisit", {
+    clientMutationId: randomUUID(), accountName: "Clinic", objective: "visit", productsDiscussed: ["Drug"], occurredAt: new Date(),
+    accountId: A.account, samples: [{ productName: "Sample", lotNumber: "S1", expiryDate: "2030-01-01", quantity }],
   }, A.rep);
-  assert.equal((await checkout("-500")).status, 400, "negative quantity was accepted");
+  assert.equal((await hand(-500)).status, 400, "a negative quantity was accepted");
+  assert.equal((await hand(5)).status, 400, "samples the representative does not hold were accepted");
+  const allocate = { requestId: randomUUID(), repUserId: 1, siteId: randomUUID(), productName: "Sample", quantity: 5 };
+  assert.equal((await m("samples.allocate", allocate, A.rep)).status, 403);
+  assert.equal((await m("samples.setLimit", { productName: "", maxQuantity: 9999, periodDays: 30 }, A.rep)).status, 403);
+  assert.equal((await m("samples.setSignatureRequired", { required: false }, A.manager)).status, 403);
 });
 test("06 oversized text is refused by validation", async () => {
   const result = await m("rep.syncVisit", {
@@ -430,6 +443,19 @@ test("15 guessing one account from many addresses stops", async () => {
   for (let i = 0; i < 30; i++)
     if ((await m("auth.localLogin", { email: "hr@example.com", password: `guess-${i}`, tenantSlug: A.slug })).status !== 429) allowed++;
   assert.ok(allowed <= 15, `${allowed} of 30 guesses on one account were checked`);
+});
+
+test("15 one office address does not share a limit, and only real sessions get their own", async () => {
+  const ask = token => fetch(`${BASE}/api/trpc/auth.me`, { headers: { "x-forwarded-for": "203.0.113.90", ...(token && { authorization: `Bearer ${token}` }) } });
+  const status = [];
+  for (let i = 0; i < 301; i++) status.push((await ask(i % 2 ? `invented-${i}` : undefined)).status);
+  assert.deepEqual([status[299], status[300]], [200, 429]);
+  assert.equal((await ask(A.rep)).status, 200);
+  assert.equal((await ask(`${A.rep.slice(0, -4)}AAAA`)).status, 429);
+  const left = async token => Number((await ask(token)).headers.get("ratelimit-remaining"));
+  const manager = await left(A.manager);
+  await left(A.rep);
+  assert.equal(await left(A.manager), manager - 1);
 });
 
 test("16 a database error does not show SQL", async () => {
@@ -600,4 +626,209 @@ test("24 simultaneous events keep the audit chain in one line, and each hash can
   const { tenantId, actorUserId, entityType, entityId, eventType, operation, oldValue, newValue, reason, createdAt, previousHash } = event;
   const text = JSON.stringify({ tenantId, actorUserId, entityType, entityId, eventType, operation, oldValue, newValue, reason, createdAt: createdAt.toISOString(), previousHash });
   assert.equal(createHash("sha256").update(text).digest("hex"), event.eventHash);
+});
+
+/** What an authenticator app does (RFC 6238). `ahead` moves to the next 30 seconds, because a code works once. */
+function appCode(secret, ahead = 0) {
+  const bits = [...secret].map(letter => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
+  const hash = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)))).update(counter).digest();
+  return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+async function employee(name, role = "rep", who = A) {
+  const email = `${name}@example.com`;
+  const { id } = await must(m("directory.create", { name, email, role, password: PW }, who.admin));
+  const password = () => must(m("auth.localLogin", { email, password: PW, tenantSlug: who.slug, returnToken: true }));
+  return { id, email, password, token: (await password()).token };
+}
+async function twoStep(person) {
+  const { secret } = await must(m("auth.twoStep.start", { password: PW }, person.token));
+  const done = await must(m("auth.twoStep.confirm", { code: appCode(secret, -1), returnToken: true }, person.token));
+  return { secret, ...done };
+}
+
+test("28 a password alone does not open an account with two-step sign-in", async () => {
+  const person = await employee("two-step");
+  assert.equal((await m("auth.twoStep.start", { password: "wrong-password-1" }, person.token)).status, 400);
+  const { secret, token, recoveryCodes } = await twoStep(person);
+  assert.equal((await q("sales.orders.list", undefined, person.token)).status, 401, "a session from before still worked");
+  assert.equal((await q("sales.orders.list", undefined, token)).status, 200);
+  const [[stored]] = await database.execute("SELECT * FROM userTwoStep WHERE userId = ?", [person.id]);
+  assert.ok(!JSON.stringify(stored).includes(secret), "the secret is stored in plain text");
+  assert.ok(!JSON.stringify(stored).includes(recoveryCodes[0]), "a recovery code is stored in plain text");
+  assert.equal((await q("auth.twoStep.status", undefined, token)).text.includes(secret), false);
+
+  const first = await person.password();
+  assert.equal(first.token, null);
+  assert.equal(first.user, null);
+  assert.equal((await q("sales.orders.list", undefined, first.secondStep)).status, 401, "the half-finished sign-in opened data");
+  const finish = (code, secondStep = first.secondStep) => m("auth.finishLogin", { secondStep, code, returnToken: true });
+  assert.equal((await finish("000000")).status, 400);
+  assert.equal((await finish(appCode(secret, -1))).status, 400, "the code from the setup worked again");
+  assert.notEqual((await finish(appCode(secret, 1), token)).status, 200, "a session token passed as the first step");
+  const code = appCode(secret, 0);
+  const both = await Promise.all([finish(code), finish(code)]);
+  assert.deepEqual(both.map(result => result.status).sort(), [200, 400], "one code signed in twice");
+  const recovery = await Promise.all([finish(recoveryCodes[0]), finish(recoveryCodes[0])]);
+  assert.deepEqual(recovery.map(result => result.status).sort(), [200, 400], "one recovery code signed in twice");
+});
+test("28 codes cannot be guessed from many addresses", async () => {
+  const person = await employee("guessed");
+  await twoStep(person);
+  const { secondStep } = await person.password();
+  const answers = [];
+  for (let i = 0; i < 12; i++) answers.push((await m("auth.finishLogin", { secondStep, code: "000000" })).status);
+  assert.equal(answers.at(-1), 429);
+});
+test("28 the company's rule closes everything until two-step sign-in is set up", async () => {
+  const C = {};
+  await company(C, "gamma");
+  assert.equal((await m("company.setTwoStepPolicy", { twoStepPolicy: "everyone" }, C.manager)).status, 403);
+  await must(m("company.setTwoStepPolicy", { twoStepPolicy: "managers" }, C.admin));
+  assert.equal((await q("crm.accounts.list", undefined, C.rep)).status, 200);
+  for (const who of [C.admin, C.manager, C.hr, C.exec])
+    assert.equal((await q("crm.accounts.list", undefined, who)).status, 401, "a role under the rule still had access");
+  await must(m("company.setTwoStepPolicy", { twoStepPolicy: "everyone" }, (await twoStep({ token: C.admin })).token));
+  assert.equal((await q("crm.accounts.list", undefined, C.rep)).status, 401);
+  assert.equal((await q("crm.accounts.list", undefined, (await twoStep({ token: C.rep })).token)).status, 200);
+});
+test("28 only those in charge may turn off someone's two-step sign-in", async () => {
+  const person = await employee("lost-phone");
+  await twoStep(person);
+  const reset = (userId, who) => m("directory.resetTwoStep", { userId }, who);
+  for (const who of [A.rep, A.manager, A.exec]) assert.equal((await reset(person.id, who)).status, 403);
+  assert.notEqual((await reset(person.id, B.admin)).status, 200, "another company turned it off");
+  const boss = await employee("second-admin", "admin");
+  await twoStep(boss);
+  assert.equal((await reset(boss.id, A.hr)).status, 403, "HR opened an administrator's account");
+  await must(reset(person.id, A.hr));
+  assert.ok((await person.password()).token);
+  const [[tenant]] = await database.execute("SELECT id FROM tenants WHERE slug = ?", [A.slug]);
+  const operator = who => m("platform.resetAdminTwoStep", { tenantId: tenant.id, email: boss.email }, who);
+  assert.equal((await operator(A.admin)).status, 403);
+  await must(operator(root));
+  assert.ok((await boss.password()).token);
+});
+
+const contact = async (who, name, extra = {}) => {
+  const accountId = (await must(m("crm.accounts.create", { accountType: "hcp", name: `Dr ${name}` }, who.admin))).id;
+  const email = `${name}@patients.example`;
+  const { id } = await must(m("crm.contacts.create", { accountId, firstName: name, lastName: "Person", email, ...extra }, who.admin));
+  return { id, accountId, email };
+};
+const consent = (contactId, decision, occurredAt = new Date(), who = A.rep) =>
+  m("marketing.consent.record", { contactId, channels: ["email"], decision, source: "in_person", occurredAt }, who);
+const day = 86_400_000;
+
+test("29 marketing messages go only to people who agreed, and the link stops them", async () => {
+  const yes = await contact(A, "yes"), no = await contact(A, "no"), later = await contact(A, "later"), silent = await contact(A, "silent");
+  const campaign = async () => {
+    const { id } = await must(m("marketing.campaigns.create", { name: "News", channel: "email", subject: "News", messageBody: "Hello" }, A.manager));
+    await must(m("marketing.campaigns.review", { id, status: "approved" }, A.manager));
+    return id;
+  };
+  const first = await campaign();
+  const queue = id => m("marketing.campaigns.queue", { id }, A.manager);
+  const send = async id => {
+    campaignMessages.length = 0;
+    const result = await must(m("marketing.campaigns.dispatch", { id }, A.manager));
+    return { ...result, to: campaignMessages.map(message => message.recipient).sort() };
+  };
+  assert.equal((await queue(first)).status, 412, "a campaign without a named sender was queued");
+  assert.equal((await m("privacy.settings.save", { senderName: "X", contactAddress: "x", officerName: "", licenceNumber: "" }, A.manager)).status, 403);
+  await must(m("privacy.settings.save", { senderName: "Alpha Pharma", contactAddress: "privacy@alpha.example", officerName: "", licenceNumber: "" }, A.admin));
+  assert.equal((await queue(first)).status, 412, "nobody agreed, but messages were queued");
+
+  for (const person of [yes, no, later]) await must(consent(person.id, "granted", new Date(Date.now() - 3 * day)));
+  await must(consent(no.id, "withdrawn", new Date(Date.now() - day)));
+  // An older paper form typed in afterwards does not undo the refusal.
+  await must(consent(no.id, "granted", new Date(Date.now() - 2 * day)));
+  assert.equal((await consent(yes.id, "granted", new Date(Date.now() + day))).status, 400);
+  assert.notEqual((await consent(yes.id, "withdrawn", new Date(), B.rep)).status, 200, "another company changed a decision");
+  assert.equal((await must(queue(first))).queued, 2);
+  // Changing their mind between queueing and sending counts.
+  await must(consent(later.id, "withdrawn"));
+  const sent = await send(first);
+  assert.deepEqual(sent.to, [yes.email]);
+  assert.equal(sent.skipped, 1);
+
+  const { messageBody, headers } = campaignMessages[0];
+  assert.match(messageBody, /Alpha Pharma/);
+  assert.match(messageBody, /privacy@alpha\.example/);
+  const token = messageBody.match(/\/unsubscribe\/([\w-]{32})/)[1];
+  const [[stored]] = await database.execute("SELECT COUNT(*) AS found FROM campaignDeliveries WHERE optOutTokenHash = ?", [token]);
+  assert.equal(stored.found, 0, "the link is stored in plain text");
+  const view = await q("privacy.optOut.view", { token });
+  assert.equal(view.data.stopped, false);
+  assert.ok(!view.text.includes(yes.email), "the public page shows who got the message");
+  assert.equal((await q("privacy.optOut.view", { token: "x".repeat(32) })).status, 404);
+  const oneClick = headers["List-Unsubscribe"].slice(1, -1);
+  assert.equal((await fetch(oneClick)).ok && (await q("privacy.optOut.view", { token })).data.stopped, false, "opening the link was enough");
+  assert.equal((await fetch(oneClick, { method: "POST", body: "List-Unsubscribe=One-Click" })).status, 200);
+  assert.equal((await q("privacy.optOut.view", { token })).data.stopped, true);
+  assert.equal((await queue(await campaign())).status, 412, "a stopped address was queued again");
+  assert.ok(silent.id);
+});
+test("29 recorded decisions cannot be changed or deleted, even in the database", async () => {
+  await assert.rejects(database.execute("UPDATE messageConsents SET decision = 'granted'"));
+  await assert.rejects(database.execute("DELETE FROM messageConsents"));
+});
+test("30 a person's data can be copied and erased by their own company's administrator only", async () => {
+  const person = await contact(A, "erase-me", { phone: "01001234567" });
+  await must(consent(person.id, "granted"));
+  const target = { kind: "contact", id: person.id };
+  const copy = who => m("privacy.people.export", { ...target, language: "ar" }, who);
+  for (const who of [A.rep, A.manager, A.hr]) assert.equal((await copy(who)).status, 403);
+  assert.equal((await copy(B.admin)).status, 404);
+  assert.ok((await must(copy(A.admin))).content.length > 1000);
+  for (const proc of ["requests.list", "settings.get"]) assert.equal((await q(`privacy.${proc}`, undefined, A.rep)).status, 403);
+  assert.equal((await q("privacy.breaches.list", undefined, A.manager)).status, 403);
+
+  const request = (who, extra = {}) => m("privacy.requests.create", {
+    requestType: "erasure", personName: "erase-me Person", person: target, receivedOn: "2026-01-04", ...extra }, who);
+  assert.equal((await request(B.admin)).status, 404, "another company's person was linked");
+  const { id, dueOn } = await must(request(A.manager));
+  assert.equal(dueOn, "2026-01-12", "six working days, without Friday and Saturday");
+  const erase = who => m("privacy.requests.erase", { id }, who);
+  assert.equal((await erase(A.manager)).status, 403);
+  assert.equal((await erase(B.admin)).status, 404);
+  await must(erase(A.admin));
+  assert.equal((await erase(A.admin)).status, 409);
+  const [[left]] = await database.execute("SELECT * FROM contacts WHERE id = ?", [person.id]);
+  assert.doesNotMatch(JSON.stringify(left), /erase-me|01001234567/);
+  const [trail] = await database.execute("SELECT oldValue, newValue, reason FROM auditEvents WHERE entityId IN (?, ?)", [person.id, id]);
+  assert.doesNotMatch(JSON.stringify(trail), /erase-me@|01001234567/, "the audit trail kept what was erased");
+  assert.ok(!(await q("crm.contacts.list", undefined, A.admin)).text.includes(person.id));
+  assert.notEqual((await consent(person.id, "granted")).status, 200);
+});
+test("30 erasing a customer empties the notes about them too", async () => {
+  const person = await contact(A, "indebted");
+  await must(m("sales.credit.followUp", { accountId: person.accountId, channel: "call", note: "His brother pays on 01009998887", promisedDate: null, nextFollowUpOn: "2030-01-01" }, A.manager));
+  const { id } = await must(m("privacy.requests.create", {
+    requestType: "erasure", personName: "Dr indebted", person: { kind: "account", id: person.accountId }, receivedOn: "2026-01-04" }, A.admin));
+  await must(m("privacy.requests.erase", { id }, A.admin));
+  const [notes] = await database.execute("SELECT note FROM collectionFollowUps WHERE accountId = ?", [person.accountId]);
+  assert.equal(notes.length, 1);
+  const [trail] = await database.execute("SELECT oldValue, newValue, reason FROM auditEvents WHERE entityId = ?", [person.accountId]);
+  assert.doesNotMatch(JSON.stringify([notes, trail]), /01009998887|indebted@/);
+});
+test("31 locations disappear when the agreed time is over", async () => {
+  const add = async ago => {
+    const { id: consentId } = await must(m("rep.shift.consent", { policyVersion: "v1", retentionDays: 30 }, B.rep));
+    const shift = await must(m("rep.shift.start", { consentId }, B.rep));
+    const { id } = await must(m("rep.location", {
+      clientMutationId: randomUUID(), shiftId: shift.id, latitude: "30.1", longitude: "31.2", nearPlannedStop: false, capturedAt: new Date(),
+    }, B.rep));
+    await database.execute("UPDATE repLocationEvents SET capturedAt = NOW() - INTERVAL ? DAY WHERE id = ?", [ago, id]);
+    await must(m("rep.shift.stop", { shiftId: shift.id, endedAt: new Date() }, B.rep));
+    return id;
+  };
+  const old = await add(31), recent = await add(29);
+  // The cleanup runs when the server starts.
+  await startServer(PORT + 3);
+  const latitude = async id => (await database.execute("SELECT latitude FROM repLocationEvents WHERE id = ?", [id]))[0][0].latitude;
+  for (let i = 0; i < 50 && (await latitude(old)) !== null; i++) await new Promise(done => setTimeout(done, 100));
+  assert.equal(await latitude(old), null);
+  assert.notEqual(await latitude(recent), null);
 });

@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   accounts,
+  accountSalesTerms,
   inventorySites,
   inventoryStockLedger,
   products,
@@ -16,7 +17,6 @@ import {
   tenants,
   users,
 } from "../../drizzle/schema";
-import { appendAuditEvent, getDb } from "../db";
 import { resolveTenantScope, type TenantScope } from "../security/access";
 import {
   allocateStock,
@@ -34,6 +34,12 @@ import {
   reverseSalesPayment,
 } from "../services/cheques";
 import { requireMoneyAccount } from "../services/ledger";
+import { audit, database, fail } from "../services/records";
+import { creditProblem, ordersOverLimit } from "../services/credit";
+import { bonusUnits, customerPricing } from "../services/pricing";
+import { creditRouter } from "./salesCredit";
+import { pricingRouter } from "./salesPricing";
+import { balances, customerSales, salesDashboard } from "./salesReports";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
@@ -58,39 +64,6 @@ const atTaxAuthority =
 /** Business decision: the largest discount a representative may give without a manager. */
 const maxRepDiscount = 10;
 const percent = z.number().min(0).max(100).multipleOf(0.01);
-
-const fail = (
-  message: string,
-  code: "BAD_REQUEST" | "NOT_FOUND" | "CONFLICT" = "BAD_REQUEST"
-) => new TRPCError({ code, message });
-
-async function database() {
-  const db = await getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db;
-}
-
-// Written after the transaction commits, because it uses its own connection.
-const audit = (
-  scope: TenantScope,
-  entityType: string,
-  entityId: string,
-  eventType: string,
-  newValue: unknown,
-  reason: string,
-  operation: "create" | "status_change" = "create"
-) =>
-  appendAuditEvent({
-    tenantId: scope.tenantId,
-    actorUserId: scope.userId,
-    entityType,
-    entityId,
-    eventType,
-    operation,
-    oldValue: null,
-    newValue,
-    reason,
-  });
 
 /** The payment that an earlier copy of the same request already saved, if there is one. */
 async function savedPayment(
@@ -236,6 +209,12 @@ async function findInvoice(
 }
 
 export const salesRouter = router({
+  credit: creditRouter,
+  pricing: pricingRouter,
+  balances,
+  customer: customerSales,
+  dashboard: salesDashboard,
+
   products: router({
     list: tenantRoleProcedure(readers).query(async ({ ctx }) => {
       const scope = resolveTenantScope(ctx.user!);
@@ -344,6 +323,32 @@ export const salesRouter = router({
   }),
 
   orders: router({
+    /** The prices, bonus offers and payment days that apply to one customer today. */
+    pricesFor: tenantRoleProcedure(sellers)
+      .input(z.object({ accountId: id }))
+      .query(async ({ ctx, input }) => {
+        const scope = resolveTenantScope(ctx.user!);
+        const db = await database();
+        const rows = await db
+          .select()
+          .from(products)
+          .where(
+            and(
+              eq(products.tenantId, scope.tenantId),
+              eq(products.status, "active")
+            )
+          );
+        const priceOf = await customerPricing(
+          db,
+          scope.tenantId,
+          input.accountId,
+          ctx.features
+        );
+        return rows.map(product => ({
+          productId: product.id,
+          ...priceOf(product),
+        }));
+      }),
     list: tenantRoleProcedure(readers).query(async ({ ctx }) => {
       const scope = resolveTenantScope(ctx.user!);
       const db = await database();
@@ -351,6 +356,7 @@ export const salesRouter = router({
         .select({
           id: salesOrders.id,
           orderNumber: salesOrders.orderNumber,
+          accountId: salesOrders.accountId,
           accountName: accounts.name,
           sellerName: users.name,
           status: salesOrders.status,
@@ -378,8 +384,27 @@ export const salesRouter = router({
             )
           )
         );
+      const waiting = orders.filter(order => order.status === "submitted");
+      const over = ctx.features.includes("creditControl")
+        ? await ordersOverLimit(db, scope.tenantId, waiting)
+        : new Set<string>();
+      const terms = ctx.features.includes("creditControl")
+        ? await db
+            .select({
+              accountId: accountSalesTerms.accountId,
+              paymentDays: accountSalesTerms.paymentDays,
+            })
+            .from(accountSalesTerms)
+            .where(eq(accountSalesTerms.tenantId, scope.tenantId))
+        : [];
+      const days = new Map(
+        terms.map(row => [row.accountId, row.paymentDays] as const)
+      );
       return orders.map(order => ({
         ...order,
+        /** Only yes or no: a representative may not see what others sold. */
+        overCredit: over.has(order.id),
+        paymentDays: days.get(order.accountId) ?? null,
         lines: lines.filter(line => line.orderId === order.id),
       }));
     }),
@@ -395,6 +420,13 @@ export const salesRouter = router({
                 productId: id,
                 quantity: z.number().int().positive().max(1_000_000),
                 discountPercent: percent.default(0),
+                /** Left out, the customer gets what the running offer gives. */
+                bonusQuantity: z
+                  .number()
+                  .int()
+                  .min(0)
+                  .max(1_000_000)
+                  .optional(),
               })
             )
             .min(1)
@@ -456,7 +488,13 @@ export const salesRouter = router({
             .select({ currency: tenants.currency })
             .from(tenants)
             .where(eq(tenants.id, scope.tenantId));
-          if (catalogue.some(product => product.currency !== currency))
+          const priceOf = await customerPricing(
+            tx,
+            scope.tenantId,
+            input.accountId,
+            ctx.features
+          );
+          if (catalogue.some(product => priceOf(product).currency !== currency))
             throw fail(
               "A product's price is in another currency. A manager must set its price again first."
             );
@@ -465,7 +503,12 @@ export const salesRouter = router({
           const lines = input.lines.map(line => {
             const product = catalogue.find(item => item.id === line.productId);
             if (!product) throw fail("Choose an active product");
-            const amounts = lineAmounts({ ...line, ...product });
+            const { unitPrice, offer } = priceOf(product);
+            const offered = bonusUnits(offer, line.quantity);
+            const bonusQuantity = line.bonusQuantity ?? offered;
+            if (scope.role === "rep" && bonusQuantity > offered)
+              throw fail("Free units above the offer need a manager");
+            const amounts = lineAmounts({ ...line, ...product, unitPrice });
             net += amounts.net;
             tax += amounts.tax;
             return {
@@ -475,7 +518,8 @@ export const salesRouter = router({
               productId: product.id,
               productName: product.name,
               quantity: line.quantity,
-              unitPrice: product.unitPrice,
+              bonusQuantity,
+              unitPrice,
               discountPercent: line.discountPercent.toFixed(2),
               taxRate: product.taxRate,
               netAmount: fromCents(amounts.net),
@@ -670,6 +714,8 @@ export const salesRouter = router({
           orderId: id,
           siteId: id,
           dueDate: z.string().date(),
+          /** Why a customer over the credit limit gets this invoice anyway. */
+          creditReason: why.optional(),
         })
       )
       .mutation(async ({ ctx, input }) => {
@@ -700,6 +746,10 @@ export const salesRouter = router({
             )
             .limit(1);
           if (!site) throw fail("Choose an active warehouse");
+          const problem =
+            ctx.features.includes("creditControl") &&
+            (await creditProblem(tx, scope.tenantId, order));
+          if (problem && !input.creditReason) throw fail(problem);
           const lines = await tx
             .select()
             .from(salesOrderLines)
@@ -709,7 +759,9 @@ export const salesRouter = router({
           for (const line of lines)
             needed.set(
               line.productName,
-              (needed.get(line.productName) ?? 0) + line.quantity
+              (needed.get(line.productName) ?? 0) +
+                line.quantity +
+                line.bonusQuantity
             );
           const stock = await tx
             .select()
@@ -785,6 +837,7 @@ export const salesRouter = router({
             invoiceNumber,
             total: order.total,
             currency: order.currency,
+            overCreditLimit: !!problem,
           };
         });
         await audit(
@@ -793,7 +846,9 @@ export const salesRouter = router({
           invoiceId,
           "sales_invoice.issued",
           { ...issued, ...input },
-          "Sales invoice issued and stock deducted"
+          issued.overCreditLimit
+            ? `Issued over the credit limit: ${input.creditReason}`
+            : "Sales invoice issued and stock deducted"
         );
         return issued;
       }),
@@ -857,12 +912,21 @@ export const salesRouter = router({
           reason: why,
           lines: z
             .array(
-              z.object({
-                orderLineId: id,
-                lotNumber: z.string().max(128).nullable(),
-                quantity: z.number().int().positive().max(1_000_000),
-                condition: z.enum(["sellable", "damaged"]),
-              })
+              z
+                .object({
+                  orderLineId: id,
+                  lotNumber: z.string().max(128).nullable(),
+                  quantity: z.number().int().min(0).max(1_000_000),
+                  /** Free units sent back: they return to stock without credit. */
+                  bonusQuantity: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(1_000_000)
+                    .default(0),
+                  condition: z.enum(["sellable", "damaged"]),
+                })
+                .refine(line => line.quantity + line.bonusQuantity > 0)
             )
             .min(1)
             .max(100),
@@ -885,6 +949,7 @@ export const salesRouter = router({
             | "productName"
             | "lotNumber"
             | "quantity"
+            | "bonusQuantity"
             | "netAmount"
             | "taxAmount"
           >[] = await tx
@@ -893,6 +958,7 @@ export const salesRouter = router({
               productName: salesReturnLines.productName,
               lotNumber: salesReturnLines.lotNumber,
               quantity: salesReturnLines.quantity,
+              bonusQuantity: salesReturnLines.bonusQuantity,
               netAmount: salesReturnLines.netAmount,
               taxAmount: salesReturnLines.taxAmount,
             })
@@ -923,6 +989,7 @@ export const salesRouter = router({
             orderLineId,
             lotNumber,
             quantity,
+            bonusQuantity,
             condition,
           } of input.lines) {
             const line = orderLines.find(row => row.id === orderLineId);
@@ -936,21 +1003,23 @@ export const salesRouter = router({
             const sum = (rows: typeof earlier) =>
               rows.reduce((total, row) => total + row.quantity, 0);
             const onLine = earlier.filter(row => row.orderLineId === line.id);
+            const sumBonus = (rows: typeof earlier) =>
+              rows.reduce((total, row) => total + row.bonusQuantity, 0);
             const returnedOnLine = sum(onLine);
-            const returnedFromLot = sum(
-              earlier.filter(
-                row =>
-                  row.productName === line.productName &&
-                  row.lotNumber === lotNumber
-              )
+            const fromLot = earlier.filter(
+              row =>
+                row.productName === line.productName &&
+                row.lotNumber === lotNumber
             );
+            const returnedFromLot = sum(fromLot) + sumBonus(fromLot);
             const soldFromLot = -lots.reduce(
               (total, row) => total + Number(row.quantityDelta),
               0
             );
             if (
               returnedOnLine + quantity > line.quantity ||
-              returnedFromLot + quantity > soldFromLot
+              sumBonus(onLine) + bonusQuantity > line.bonusQuantity ||
+              returnedFromLot + quantity + bonusQuantity > soldFromLot
             )
               throw fail(
                 "The quantity is more than what was sold and not returned"
@@ -977,6 +1046,7 @@ export const salesRouter = router({
               productName: line.productName,
               lotNumber,
               quantity,
+              bonusQuantity,
               netAmount: fromCents(credit.net),
               taxAmount: fromCents(credit.tax),
             });
@@ -989,6 +1059,7 @@ export const salesRouter = router({
               lotNumber,
               expiryDate: lots[0].expiryDate,
               quantity,
+              bonusQuantity,
               condition,
               netAmount: fromCents(credit.net),
               taxAmount: fromCents(credit.tax),
@@ -1002,7 +1073,7 @@ export const salesRouter = router({
                 lotNumber,
                 expiryDate: lots[0].expiryDate,
                 transactionType: "return",
-                quantityDelta: String(quantity),
+                quantityDelta: String(quantity + bonusQuantity),
                 referenceType: "sales_return",
                 referenceId: returnId,
                 reason: `Sales return ${returnNumber}: ${input.reason}`,
