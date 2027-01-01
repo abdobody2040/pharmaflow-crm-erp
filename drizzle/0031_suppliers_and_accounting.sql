@@ -207,9 +207,7 @@ CREATE TABLE `suppliers` (
 ALTER TABLE `roles` MODIFY COLUMN `code` enum('super_admin','admin','manager','rep','hr','exec','accountant') NOT NULL;--> statement-breakpoint
 ALTER TABLE `users` MODIFY COLUMN `role` enum('super_admin','admin','manager','rep','hr','exec','accountant') NOT NULL DEFAULT 'rep';--> statement-breakpoint
 ALTER TABLE `purchaseOrders` ADD `supplierId` varchar(36);--> statement-breakpoint
-ALTER TABLE `salesInvoices` ADD `voidedAt` timestamp;--> statement-breakpoint
 ALTER TABLE `salesPayments` ADD `moneyAccountId` varchar(36);--> statement-breakpoint
-ALTER TABLE `salesReturns` ADD `voidedAt` timestamp;--> statement-breakpoint
 ALTER TABLE `accountingSettings` ADD CONSTRAINT `accountingSettings_tenantId_tenants_id_fk` FOREIGN KEY (`tenantId`) REFERENCES `tenants`(`id`) ON DELETE restrict ON UPDATE restrict;--> statement-breakpoint
 ALTER TABLE `bankStatementLines` ADD CONSTRAINT `bankStatementLines_tenantId_tenants_id_fk` FOREIGN KEY (`tenantId`) REFERENCES `tenants`(`id`) ON DELETE restrict ON UPDATE restrict;--> statement-breakpoint
 ALTER TABLE `bankStatementLines` ADD CONSTRAINT `bankStatementLines_accountId_ledgerAccounts_id_fk` FOREIGN KEY (`accountId`) REFERENCES `ledgerAccounts`(`id`) ON DELETE restrict ON UPDATE restrict;--> statement-breakpoint
