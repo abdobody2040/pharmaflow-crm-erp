@@ -232,6 +232,20 @@ test("05 suppliers and accounts stay inside one company and away from representa
   assert.match((await m("accounting.entries.reverse", { id: entry.id, date: today, reason: "Not mine" }, B.admin)).error, /Correct this/);
 });
 
+test("05 serial codes stay inside one company and away from representatives", async () => {
+  await must(m("traceability.setup.saveGtin", { productId: A.product, gtin: "6221234000015" }, A.admin));
+  const batch = { productId: A.product, siteId: A.site, lotNumber: "T1", expiryDate: "2030-01-01", manufacturedOn: "2026-12-01", quantity: 2 };
+  assert.equal((await m("traceability.lists.generate", batch, A.rep)).status, 403);
+  assert.notEqual((await m("traceability.lists.generate", batch, B.admin)).status, 200, "another company's product was used");
+  await must(m("traceability.lists.generate", batch, A.admin));
+  const [list] = await must(q("traceability.lists.list", undefined, A.admin));
+  const [pack] = await must(q("traceability.lists.codes", { id: list.id }, A.admin));
+  await must(q("traceability.lookup", { code: pack.written }, A.admin));
+  for (const [proc, input] of [["lists.codes", { id: list.id }], ["reports.csv", { ids: [list.id] }], ["reports.xml", { id: list.id }], ["lookup", { code: pack.written }]]) {
+    assert.notEqual((await q(`traceability.${proc}`, input, B.admin)).status, 200, `${proc} opened another company's codes`);
+  }
+});
+
 test("05 tax details, client secrets and signing keys stay inside one company", async () => {
   const address = { governorate: "Cairo", city: "Nasr", street: "Abbas", buildingNumber: "1" };
   const settings = {
