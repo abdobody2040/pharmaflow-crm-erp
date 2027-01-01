@@ -73,9 +73,7 @@ export function Lookup() {
                 {found.statuses.map(status => (
                   <Badge
                     key={status}
-                    className={badgeTone(
-                      status === "in_stock" ? "active" : ""
-                    )}
+                    className={badgeTone(status === "in_stock" ? "active" : "")}
                   >
                     {tr(packStatuses[status])}
                   </Badge>

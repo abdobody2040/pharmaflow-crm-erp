@@ -42,7 +42,14 @@ function WhereItWent({ batch }: { batch: Batch }) {
         ))}
       </p>
       <DataTable
-        headers={["Customer", "Phone", "Invoice", "Sold", "Returned", "Not returned"]}
+        headers={[
+          "Customer",
+          "Phone",
+          "Invoice",
+          "Sold",
+          "Returned",
+          "Not returned",
+        ]}
         empty={
           !report.customers.length && "No customer bought from this batch."
         }

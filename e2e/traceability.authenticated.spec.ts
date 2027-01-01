@@ -179,9 +179,7 @@ test("packs are followed from the supplier to the customer and back", async ({
         codes: [`00${carton}`],
       })
     ).error
-  ).toBe(
-    "This is more than the invoice has of this batch: Cardio 10mg LOT7"
-  );
+  ).toBe("This is more than the invoice has of this batch: Cardio 10mg LOT7");
   await page.reload();
   await page.getByRole("button", { name: "Scan now" }).click();
   await scan(page, "Scan a pack or carton", writtenCode(pack("A1")));
@@ -284,7 +282,9 @@ test("packs are followed from the supplier to the customer and back", async ({
     .selectOption({ label: "Pack a carton or pallet" });
   await page.getByLabel(/^Warehouse/).selectOption({ label: "Main store" });
   await scan(page, "Scan a pack or carton", writtenCode(pack("A1")));
-  await page.getByRole("button", { name: "Pack a carton or pallet (1)" }).click();
+  await page
+    .getByRole("button", { name: "Pack a carton or pallet (1)" })
+    .click();
   await page.getByRole("link", { name: "Print label" }).click();
   await expect(page.getByRole("img", { name: /^SSCC 0622123/ })).toBeVisible();
   await expect(page.getByText("QTY 1")).toBeVisible();
@@ -396,7 +396,9 @@ test("a maker's serial numbers, cartons and the authority's CSV", async ({
   const file = await readFile(await (await downloading).path(), "utf8");
   const rows = file.trim().split("\r\n").slice(1);
   // 2,500 packs, 50 cartons and 2 pallets are made, then put inside each other.
-  expect(rows.filter(row => row.includes(",commissioning,"))).toHaveLength(2552);
+  expect(rows.filter(row => row.includes(",commissioning,"))).toHaveLength(
+    2552
+  );
   expect(rows.filter(row => row.includes(",packing,"))).toHaveLength(2550);
   await page.getByRole("button", { name: "Mark as sent" }).click();
   await expect(page.getByText("Sent", { exact: true })).toHaveCount(2);
@@ -407,7 +409,9 @@ test("a maker's serial numbers, cartons and the authority's CSV", async ({
     .map(row => /\(00\)(\d{18}),\(00\)(\d{18})/.exec(row)?.[2]);
   const codes = Array.from(new Set(pallets)).filter(Boolean);
   expect(codes).toHaveLength(2);
-  expect(await call("traceability.receive", { siteId: site.id, codes })).toMatchObject({
+  expect(
+    await call("traceability.receive", { siteId: site.id, codes })
+  ).toMatchObject({
     packs: 2500,
   });
 

@@ -21,6 +21,9 @@ import { salesRouter } from "./routers/sales";
 import { samplesRouter } from "./routers/samples";
 import { companyRouter } from "./routers/company";
 import { eInvoicingRouter } from "./routers/eInvoicing";
+import { suppliersRouter } from "./routers/suppliers";
+import { costingRouter } from "./routers/costing";
+import { accountingRouter } from "./routers/accounting";
 import { privacyRouter } from "./routers/privacy";
 import { incentivesRouter } from "./routers/incentives";
 import { documentsRouter } from "./routers/documents";
@@ -51,6 +54,9 @@ export const appRouter = router({
   samples: samplesRouter,
   traceability: traceabilityRouter,
   eInvoicing: eInvoicingRouter,
+  suppliers: suppliersRouter,
+  costing: costingRouter,
+  accounting: accountingRouter,
   incentives: incentivesRouter,
   visitRecords: visitRecordsRouter,
   documents: documentsRouter,

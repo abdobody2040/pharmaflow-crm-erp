@@ -15,7 +15,7 @@ import { audit, database, fail, type Database } from "../services/records";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const managers = ["admin", "manager"] as const;
-const readers = ["admin", "manager", "exec"] as const;
+const readers = ["admin", "manager", "exec", "accountant"] as const;
 const id = z.string().uuid();
 const units = z.number().int().positive().max(1_000_000);
 

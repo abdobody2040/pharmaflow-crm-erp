@@ -52,10 +52,7 @@ export default function CartonLabelsPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-6 print:max-w-none print:p-0">
       <div className="flex gap-2 print:hidden">
-        <Button
-          disabled={!labels.data.length}
-          onClick={() => window.print()}
-        >
+        <Button disabled={!labels.data.length} onClick={() => window.print()}>
           {tr("Print labels")}
         </Button>
         <Button variant="outline" onClick={() => window.history.back()}>

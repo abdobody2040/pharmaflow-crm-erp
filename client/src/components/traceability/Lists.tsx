@@ -102,13 +102,7 @@ function Generate() {
             <Input name="expiry" type="date" required />
           </Field>
           <Field label="Number of packs">
-            <Input
-              name="quantity"
-              type="number"
-              required
-              min="1"
-              max="20000"
-            />
+            <Input name="quantity" type="number" required min="1" max="20000" />
           </Field>
           <Field label="Packs in each carton (optional)">
             <Input name="perCarton" type="number" min="1" />
@@ -278,8 +272,8 @@ export function Lists({ canManage }: { canManage: boolean }) {
               <td className="px-4 py-3">
                 {list.lots.map((lot, index) => (
                   <p key={index}>
-                    <Name>{lot.productName}</Name> · <Code>{lot.lotNumber}</Code>{" "}
-                    · {formatDate(lot.expiryDate)}
+                    <Name>{lot.productName}</Name> ·{" "}
+                    <Code>{lot.lotNumber}</Code> · {formatDate(lot.expiryDate)}
                   </p>
                 ))}
               </td>

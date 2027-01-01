@@ -20,6 +20,7 @@ import {
   Handshake,
   IdCard,
   KanbanSquare,
+  Landmark,
   Languages,
   LayoutDashboard,
   LockKeyhole,
@@ -29,12 +30,14 @@ import {
   Megaphone,
   Menu,
   MessageSquareText,
+  Percent,
   Receipt,
   Route,
   ScanBarcode,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Truck,
   Target,
   UsersRound,
   Warehouse,
@@ -83,7 +86,25 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Sales & Collections",
         path: "/sales",
         icon: Receipt,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
+      },
+      {
+        label: "Suppliers",
+        path: "/suppliers",
+        icon: Truck,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Cost & Profit Margin",
+        path: "/costs",
+        icon: Percent,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Accounts & Banks",
+        path: "/accounting",
+        icon: Landmark,
+        roles: ["admin", "exec", "accountant"],
       },
       {
         label: "E-invoicing",
@@ -174,7 +195,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Warehouse Inventory",
         path: "/inventory",
         icon: Warehouse,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
       },
       {
         label: "Barcodes and drug tracking",
@@ -316,6 +337,7 @@ const roleNames: Record<string, string> = {
   rep: "Representative",
   hr: "Human resources",
   exec: "Executive",
+  accountant: "Accountant",
 };
 
 function initials(name: string | null | undefined) {

@@ -80,9 +80,7 @@ export async function findPacks(
         )
       )
   );
-  return new Map(
-    rows.map(row => [`${row.gtin} ${row.serial}`, row] as const)
-  );
+  return new Map(rows.map(row => [`${row.gtin} ${row.serial}`, row] as const));
 }
 
 export const findContainers = (db: Reader, tenantId: string, ssccs: string[]) =>
@@ -192,12 +190,16 @@ export async function selectCodes(
   const ids = new Set(inside.packs.map(pack => pack.id));
   const twice = single.find(pack => ids.has(pack.id));
   if (twice)
-    throw fail(`This pack is inside a carton you also scanned: ${twice.serial}`);
+    throw fail(
+      `This pack is inside a carton you also scanned: ${twice.serial}`
+    );
   for (const container of outer) {
     const own = inside.containers.filter(
       row => row.id === container.id || row.parentId === container.id
     );
-    if (!inside.packs.some(pack => own.some(row => row.id === pack.containerId)))
+    if (
+      !inside.packs.some(pack => own.some(row => row.id === pack.containerId))
+    )
       throw fail(`This carton is empty: ${container.sscc}`);
     if (outer.some(row => row.id === container.parentId))
       throw fail(

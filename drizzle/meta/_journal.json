@@ -246,6 +246,20 @@
       "when": 1798837309432,
       "tag": "0034_data_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "5",
+      "when": 1798837758004,
+      "tag": "0035_suppliers_and_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1798838725326,
+      "tag": "0036_traceability",
+      "breakpoints": true
     }
   ]
 }

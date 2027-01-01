@@ -16,6 +16,7 @@ const roleLabels = {
   manager: "Manager",
   hr: "HR",
   exec: "Executive",
+  accountant: "Accountant",
   admin: "Administrator",
 } as const;
 type EmployeeRole = keyof typeof roleLabels;

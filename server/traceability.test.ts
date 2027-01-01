@@ -63,12 +63,23 @@ describe("GS1 codes", () => {
   });
 
   it("refuses letters typed by an Arabic keyboard and unfinished scans", () => {
-    for (const text of ["", "لا-0001", `01${gtin}21`, `01${gtin}21سيريال`, "99123"])
+    for (const text of [
+      "",
+      "لا-0001",
+      `01${gtin}21`,
+      `01${gtin}21سيريال`,
+      "99123",
+    ])
       expect(() => readCode(text), text).toThrow("not complete");
   });
 
   it("reads carton labels", () => {
-    for (const text of [carton, `00${carton}`, `(00)${carton}`, `]C100${carton}`])
+    for (const text of [
+      carton,
+      `00${carton}`,
+      `(00)${carton}`,
+      `]C100${carton}`,
+    ])
       expect(readCode(text)).toEqual({ type: "container", sscc: carton });
   });
 
@@ -195,7 +206,9 @@ describe("files for the drug authority", () => {
     expect(shipping).toContain(
       'type="urn:epcglobal:cbv:sdt:owning_party">urn:epc:id:sgln:5413868.00001.0</destination>'
     );
-    expect(shipping).toContain("<eventTime>2026-03-05T12:00:00+02:00</eventTime>");
+    expect(shipping).toContain(
+      "<eventTime>2026-03-05T12:00:00+02:00</eventTime>"
+    );
     expect(shipping).toContain(
       "<sbdh:InstanceIdentifier>0B0E7A523C554A308F2E0A2B9C1D4E5F</sbdh:InstanceIdentifier>"
     );

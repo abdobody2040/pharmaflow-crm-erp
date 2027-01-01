@@ -208,10 +208,7 @@ function Shipments() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-medium">{tr("Last shipments")}</h3>
-      <DataTable
-        headers={["Record", "From", "To", "Packs", ""]}
-        empty={false}
-      >
+      <DataTable headers={["Record", "From", "To", "Packs", ""]} empty={false}>
         {shipments.data.slice(0, 15).map(row => (
           <tr key={row.id}>
             <td className="px-4 py-3 font-medium">

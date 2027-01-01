@@ -140,7 +140,12 @@ export function epcisFile(
     `<action>${action}</action><bizStep>urn:epcglobal:cbv:bizstep:${event.kind}</bizStep>` +
     `<disposition>urn:epcglobal:cbv:disp:${disposition}</disposition>` +
     `<readPoint><id>${here}</id></readPoint><bizLocation><id>${here}</id></bizLocation>`;
-  const objects = (codes: FileCode[], action: string, disposition: string, more = "") =>
+  const objects = (
+    codes: FileCode[],
+    action: string,
+    disposition: string,
+    more = ""
+  ) =>
     `<ObjectEvent>${time}<epcList>${codes.map(epc).join("")}</epcList>${about(action, disposition)}${more}</ObjectEvent>`;
 
   let body = "";

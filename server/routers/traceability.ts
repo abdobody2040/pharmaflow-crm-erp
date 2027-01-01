@@ -375,9 +375,10 @@ async function invoiceLots(db: Reader, tenantId: string, invoiceIds: string[]) {
       productName: salesReturnLines.productName,
       lotNumber: salesReturnLines.lotNumber,
       condition: salesReturnLines.condition,
-      quantity: sql<number>`SUM(${salesReturnLines.quantity} + ${salesReturnLines.bonusQuantity})`.mapWith(
-        Number
-      ),
+      quantity:
+        sql<number>`SUM(${salesReturnLines.quantity} + ${salesReturnLines.bonusQuantity})`.mapWith(
+          Number
+        ),
     })
     .from(salesReturnLines)
     .innerJoin(salesReturns, eq(salesReturns.id, salesReturnLines.returnId))
@@ -622,9 +623,7 @@ const lotsRouter = router({
       const containers = new Map(
         (
           await readParts(
-            Array.from(
-              new Set(packs.flatMap(pack => pack.containerId ?? []))
-            ),
+            Array.from(new Set(packs.flatMap(pack => pack.containerId ?? []))),
             some =>
               db
                 .select()
@@ -1046,9 +1045,10 @@ const recallsRouter = router({
       const sites = await db
         .select({
           siteName: inventorySites.name,
-          quantity: sql<number>`SUM(${inventoryStockLedger.quantityDelta})`.mapWith(
-            Number
-          ),
+          quantity:
+            sql<number>`SUM(${inventoryStockLedger.quantityDelta})`.mapWith(
+              Number
+            ),
         })
         .from(inventoryStockLedger)
         .innerJoin(
@@ -1069,9 +1069,10 @@ const recallsRouter = router({
           sold: sql<number>`-SUM(${inventoryStockLedger.quantityDelta})`.mapWith(
             Number
           ),
-          returned: sql<number>`COALESCE((SELECT SUM(l.quantity + l.bonusQuantity) FROM salesReturnLines l INNER JOIN salesReturns r ON r.id = l.returnId WHERE r.invoiceId = ${salesInvoices.id} AND r.status = 'issued' AND l.productName = ${product.name} AND l.lotNumber = ${input.lotNumber}), 0)`.mapWith(
-            Number
-          ),
+          returned:
+            sql<number>`COALESCE((SELECT SUM(l.quantity + l.bonusQuantity) FROM salesReturnLines l INNER JOIN salesReturns r ON r.id = l.returnId WHERE r.invoiceId = ${salesInvoices.id} AND r.status = 'issued' AND l.productName = ${product.name} AND l.lotNumber = ${input.lotNumber}), 0)`.mapWith(
+              Number
+            ),
         })
         .from(inventoryStockLedger)
         .innerJoin(
@@ -1163,7 +1164,9 @@ const setupRouter = router({
     .mutation(async ({ ctx, input }) => {
       const scope = resolveTenantScope(ctx.user!);
       const values = { ...input, updatedBy: scope.userId };
-      await (await database())
+      await (
+        await database()
+      )
         .insert(traceSettings)
         .values({ ...values, tenantId: scope.tenantId })
         .onDuplicateKeyUpdate({ set: values });
@@ -1546,7 +1549,9 @@ export const traceabilityRouter = router({
         );
         if (input.orderId) {
           if (!bought.length || arrived.length)
-            throw fail("Receive the purchase order and the transfer separately");
+            throw fail(
+              "Receive the purchase order and the transfer separately"
+            );
           const { productName } = await receivePurchase(
             tx,
             scope,
@@ -1804,7 +1809,10 @@ export const traceabilityRouter = router({
       .leftJoin(salesInvoices, eq(salesInvoices.id, traceEvents.invoiceId))
       .leftJoin(accounts, eq(accounts.id, salesInvoices.accountId))
       .where(
-        and(eq(traceEvents.tenantId, tenantId), eq(traceEvents.kind, "shipping"))
+        and(
+          eq(traceEvents.tenantId, tenantId),
+          eq(traceEvents.kind, "shipping")
+        )
       )
       .orderBy(newest)
       .limit(50);

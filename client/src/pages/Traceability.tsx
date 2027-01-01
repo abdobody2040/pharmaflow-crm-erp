@@ -14,9 +14,7 @@ export default function TraceabilityPage() {
   const { user } = useAuth();
   const canManage = user?.role === "admin" || user?.role === "manager";
   const tabs = [
-    ...(canManage
-      ? [{ id: "scan", title: "Scan", content: <Scan /> }]
-      : []),
+    ...(canManage ? [{ id: "scan", title: "Scan", content: <Scan /> }] : []),
     { id: "lookup", title: "Look up a code", content: <Lookup /> },
     {
       id: "lists",
@@ -34,9 +32,7 @@ export default function TraceabilityPage() {
       content: <Reports canManage={canManage} />,
     },
     { id: "differences", title: "Stock check", content: <Differences /> },
-    ...(canManage
-      ? [{ id: "setup", title: "Setup", content: <Setup /> }]
-      : []),
+    ...(canManage ? [{ id: "setup", title: "Setup", content: <Setup /> }] : []),
   ];
   return (
     <div className="space-y-6">

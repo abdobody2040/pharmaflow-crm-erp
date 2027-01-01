@@ -100,7 +100,12 @@ function OrderForm({ request }: { request: Request }) {
       className="grid w-full items-end gap-2 sm:grid-cols-2"
     >
       <Field label="Supplier">
-        <Input name="supplier" required minLength={2} />
+        <Input
+          name="supplier"
+          required
+          minLength={2}
+          list="known-suppliers"
+        />
       </Field>
       <Field label="Quantity">
         <Input
@@ -238,6 +243,10 @@ export function PurchasingSection({ role }: { role: string }) {
   const { tr } = useLanguage();
   const saved = useSaved();
   const canReview = operators.includes(role);
+  const has = useFeatures();
+  const suppliers = trpc.suppliers.list.useQuery(undefined, {
+    enabled: has("suppliers") && stockManagers.includes(role),
+  });
   const [receiving, setReceiving] = useState<string | null>(null);
   const requests = trpc.expansion.procurement.list.useQuery();
   const orders = trpc.expansion.procurement.orders.useQuery(undefined, {
@@ -282,6 +291,13 @@ export function PurchasingSection({ role }: { role: string }) {
           {tr("Submit purchase request")}
         </Button>
       </form>
+      <datalist id="known-suppliers">
+        {suppliers.data
+          ?.filter(supplier => supplier.status === "active")
+          .map(supplier => (
+            <option key={supplier.id} value={supplier.name} />
+          ))}
+      </datalist>
       <Records
         items={requests.data}
         empty="No procurement requests for this tenant yet."
