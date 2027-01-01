@@ -25,6 +25,7 @@ import { appendAuditEvent, getDb, getTenantUserById } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
 import { router, tenantRoleProcedure } from "../_core/trpc";
+import { visitProposalsRouter } from "./visitProposals";
 
 const managerRoles = ["admin", "manager"] as const;
 const readableRoles = ["admin", "manager", "rep", "exec"] as const;
@@ -618,6 +619,7 @@ export const crmRouter = router({
       }),
   }),
   plans: router({
+    proposals: visitProposalsRouter,
     list: tenantRoleProcedure(readableRoles).query(async ({ ctx }) => {
       const db = await getDb();
       if (!db) return [];
