@@ -262,6 +262,11 @@
 - [x] Show planned visits in Google Calendar and Outlook through a private address each person can replace or turn off.
 - [ ] Try the calendar address in real Google and Outlook accounts, which needs a public HTTPS server.
 - [x] Add targets and incentive plans for representatives, set by each company, with approval and payroll export.
+- [x] Add customer consent and opt-out for marketing messages, requests to copy or erase personal data, a breach log, expiry of location records, and two-step sign-in on the web and in the mobile app.
+- [x] Add monthly salaries: Egyptian social insurance and salary tax, overtime, absence, deductions and approved incentives, with approval and payslips.
+- [ ] Have an accountant check the salary figures before a company pays its first real month from them.
+- [x] Import distributor sales files and compare them with representatives' visits by area, representative, customer and product.
+- [ ] Try the import with a real distributor's file.
 - [x] Show representatives a summary before each visit, point out risky wording in visit notes, and answer questions about the company's data in Arabic, all without an outside AI provider.
 - [x] Keep the AI provider off until a company turns it on, and take names and contact details out of what is sent.
 - [ ] Try the AI helpers with a real provider key, and compare the answers with a compliance manager's own reading of real notes.

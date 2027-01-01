@@ -177,7 +177,7 @@ function AnswerView({ answer }: { answer: Answer }) {
                         ? "Amount"
                         : info.value === "percent"
                           ? "Completed"
-                          : "Count"
+                          : "How many"
                     )}
                   </th>
                 </>

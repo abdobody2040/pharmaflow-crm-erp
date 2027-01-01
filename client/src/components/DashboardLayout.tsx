@@ -2,6 +2,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import {
+  Banknote,
   BarChart3,
   Building2,
   Cable,
@@ -20,19 +21,23 @@ import {
   Handshake,
   IdCard,
   KanbanSquare,
+  Landmark,
   Languages,
   LayoutDashboard,
+  LockKeyhole,
   LogOut,
   Map,
   MapPinned,
   Megaphone,
   Menu,
   MessageSquareText,
+  Percent,
   Receipt,
   Route,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Truck,
   Target,
   UsersRound,
   Warehouse,
@@ -40,6 +45,7 @@ import {
 import { useState } from "react";
 import { useLocation } from "wouter";
 import LoginPage from "@/pages/Login";
+import { TwoStepRequired } from "@/components/TwoStep";
 import { pageIsOpen } from "@shared/features";
 import { CapsuleMark } from "@/components/Capsules";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -80,13 +86,37 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Sales & Collections",
         path: "/sales",
         icon: Receipt,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
+      },
+      {
+        label: "Suppliers",
+        path: "/suppliers",
+        icon: Truck,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Cost & Profit Margin",
+        path: "/costs",
+        icon: Percent,
+        roles: ["admin", "manager", "exec", "accountant"],
+      },
+      {
+        label: "Accounts & Banks",
+        path: "/accounting",
+        icon: Landmark,
+        roles: ["admin", "exec", "accountant"],
       },
       {
         label: "E-invoicing",
         path: "/e-invoicing",
         icon: FileCheck2,
         roles: ["admin", "manager", "exec"],
+      },
+      {
+        label: "Distributor sales",
+        path: "/distributor-sales",
+        icon: Truck,
+        roles: ["admin", "manager", "rep", "exec"],
       },
       {
         label: "Targets and incentives",
@@ -104,6 +134,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         path: "/hr",
         icon: UsersRound,
         roles: ["admin", "manager", "rep", "hr"],
+      },
+      {
+        label: "Salaries",
+        path: "/payroll",
+        icon: Banknote,
+        roles: ["admin", "manager", "rep", "hr", "exec", "accountant"],
       },
     ],
   },
@@ -171,7 +207,7 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         label: "Warehouse Inventory",
         path: "/inventory",
         icon: Warehouse,
-        roles: ["admin", "manager", "rep", "exec"],
+        roles: ["admin", "manager", "rep", "exec", "accountant"],
       },
     ],
   },
@@ -272,6 +308,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         roles: ["admin", "exec"],
       },
       {
+        label: "Data protection",
+        path: "/privacy",
+        icon: LockKeyhole,
+        roles: ["admin", "manager"],
+      },
+      {
         label: "Document Register",
         path: "/documents",
         icon: FileText,
@@ -301,6 +343,7 @@ const roleNames: Record<string, string> = {
   rep: "Representative",
   hr: "Human resources",
   exec: "Executive",
+  accountant: "Accountant",
 };
 
 function initials(name: string | null | undefined) {
@@ -338,9 +381,20 @@ export default function DashboardLayout({
   const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const setUpNow = !!user?.twoStepRequired && !user.twoStepEnabled;
+  // Stays open after the code is accepted, until the recovery codes are saved.
+  const [settingUp, setSettingUp] = useState(false);
+  if (setUpNow && !settingUp) setSettingUp(true);
 
   if (loading) return <div className="min-h-screen" />;
   if (!user) return <LoginPage />;
+  if (setUpNow || settingUp)
+    return (
+      <TwoStepRequired
+        onSignOut={logout}
+        onDone={() => setSettingUp(false)}
+      />
+    );
 
   const currentSection = sections.find(section =>
     section.items.some(item => item.path === location)

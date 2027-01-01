@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   electronicSignatures,
+  sampleReceipts,
   sampleTransactions,
   users,
   visitLogs,
@@ -12,6 +13,7 @@ import { appendAuditEvent, createSignature, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
 import { visitNote } from "../services/noteCheck";
+import { notReversed } from "../services/samples";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const subjectType = "visit_log";
@@ -83,31 +85,54 @@ export const visitRecordsRouter = router({
             inArray(visitLogs.supersedesId, ids)
           )
         );
-      const checked = ctx.features.includes("noteCheck");
-      const given =
-        checked && ctx.features.includes("samples")
-          ? new Set(
-              (
-                await db
-                  .select({ visitId: sampleTransactions.visitLogId })
-                  .from(sampleTransactions)
-                  .where(
-                    and(
-                      eq(sampleTransactions.tenantId, scope.tenantId),
-                      inArray(sampleTransactions.visitLogId, ids)
-                    )
-                  )
-              ).map(row => row.visitId)
+      const withSamples = ctx.features.includes("samples");
+      const samples = withSamples
+        ? await db
+            .select({
+              visitId: sampleTransactions.visitLogId,
+              productName: sampleTransactions.productName,
+              lotNumber: sampleTransactions.lotNumber,
+              quantity: sampleTransactions.quantity,
+            })
+            .from(sampleTransactions)
+            .where(
+              and(
+                eq(sampleTransactions.tenantId, scope.tenantId),
+                eq(sampleTransactions.transactionType, "handoff"),
+                inArray(sampleTransactions.visitLogId, ids),
+                notReversed
+              )
             )
-          : null;
+        : [];
+      const receipts = withSamples
+        ? await db
+            .select({
+              visitId: sampleReceipts.visitLogId,
+              signerName: sampleReceipts.signerName,
+            })
+            .from(sampleReceipts)
+            .where(
+              and(
+                eq(sampleReceipts.tenantId, scope.tenantId),
+                inArray(sampleReceipts.visitLogId, ids)
+              )
+            )
+        : [];
+      const checked = ctx.features.includes("noteCheck");
       return visits.map(({ nextSteps, ...visit }) => ({
         ...visit,
         remarks: checked
           ? findNoteProblems(
               visitNote({ objective: visit.objective, nextSteps }),
-              { samplesRecorded: !given || given.has(visit.id) }
+              {
+                samplesRecorded:
+                  !withSamples || samples.some(row => row.visitId === visit.id),
+              }
             )
           : [],
+        samples: samples.filter(row => row.visitId === visit.id),
+        samplesSignedBy:
+          receipts.find(row => row.visitId === visit.id)?.signerName ?? null,
         corrected: corrections.some(row => row.visitId === visit.id),
         signatures: signatures.filter(row => row.visitId === visit.id),
       }));

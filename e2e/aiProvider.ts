@@ -1,7 +1,7 @@
 import { createServer } from "http";
 
 /** A local stand-in for a company's private model. Playwright's server is pointed at it. */
-export async function openAiProvider(port = 3227) {
+export async function openAiProvider(port = 3228) {
   const received: string[] = [];
   const server = createServer(async (request, response) => {
     let text = "";

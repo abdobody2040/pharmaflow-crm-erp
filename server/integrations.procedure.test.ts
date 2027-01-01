@@ -11,7 +11,7 @@ import {
   assertPublicWebhookTarget,
   isUnsafeHost,
   postWebhook,
-} from "./routers/integrations";
+} from "./services/webhooks";
 
 const rep = {
   id: 82,
@@ -57,14 +57,11 @@ describe("integration gateway authorization", () => {
       caller.integrations.webhooks.register({
         name: "ERP sync",
         endpointUrl: "https://example.org/pharmaflow",
-        eventTypes: ["document.activated"],
+        eventTypes: ["order.created"],
       })
     ).rejects.toThrow("not authorized");
     await expect(
-      caller.integrations.webhooks.dispatchTest({
-        id,
-        eventType: "document.activated",
-      })
+      caller.integrations.webhooks.dispatchTest({ id })
     ).rejects.toThrow("not authorized");
   });
 
@@ -78,21 +75,21 @@ describe("integration gateway authorization", () => {
       caller.integrations.webhooks.register({
         name: "Controlled target",
         endpointUrl,
-        eventTypes: ["document.activated"],
+        eventTypes: ["order.created"],
       });
 
     await expect(register("http://example.org/hook")).rejects.toThrow(
-      "Webhook URL must use public HTTPS"
+      "Use a public address that starts with https://"
     );
     await expect(register("https://127.0.0.1/hook")).rejects.toThrow(
-      "Webhook URL must use public HTTPS"
+      "Use a public address that starts with https://"
     );
     await expect(register("https://10.0.0.1/hook")).rejects.toThrow(
-      "Webhook URL must use public HTTPS"
+      "Use a public address that starts with https://"
     );
     await expect(
       register("https://user:password@example.org/hook")
-    ).rejects.toThrow("Webhook URL must use public HTTPS");
+    ).rejects.toThrow("Use a public address that starts with https://");
   });
 
   it("blocks reserved ranges and DNS answers that could reach private infrastructure", async () => {
@@ -102,6 +99,7 @@ describe("integration gateway authorization", () => {
     expect(isUnsafeHost("203.0.113.5")).toBe(true);
     expect(isUnsafeHost("224.0.0.1")).toBe(true);
     expect(isUnsafeHost("::ffff:127.0.0.1")).toBe(true);
+    expect(isUnsafeHost(new URL("https://[::1]/hook").hostname)).toBe(true);
 
     await expect(
       assertPublicWebhookTarget("https://callback.example/hook", async () => [
@@ -118,10 +116,17 @@ describe("integration gateway authorization", () => {
   it("connects a webhook to the address that was checked, without asking DNS again", async () => {
     const server = createServer(socket => socket.destroy());
     await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
-    const connected = new Promise<void>(done => server.once("connection", () => done()));
+    const connected = new Promise<void>(done =>
+      server.once("connection", () => done())
+    );
     const { port } = server.address() as AddressInfo;
     await expect(
-      postWebhook(`https://callback.example:${port}/hook`, [{ address: "127.0.0.1", family: 4 }], {}, "{}")
+      postWebhook(
+        `https://callback.example:${port}/hook`,
+        [{ address: "127.0.0.1", family: 4 }],
+        {},
+        "{}"
+      )
     ).rejects.toThrow();
     await connected;
     server.close();

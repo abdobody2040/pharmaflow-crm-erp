@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import {
+  emptySampleForm,
+  readSampleForm,
+  sampleFormFrom,
+  type SampleBag,
+  type SampleForm,
+  type SampleProblem,
+  type UnsentSamples,
+} from "../../../shared/samples";
+import {
   approvedContent,
   recordPresentation,
   structureNote,
@@ -21,6 +30,7 @@ import {
   type VisitPayload,
   type VisitProblem,
 } from "../visit";
+import { VisitSamples } from "./VisitSamples";
 
 export type VisitTarget = {
   accountId: string;
@@ -28,7 +38,12 @@ export type VisitTarget = {
   plannedVisitId?: string;
 };
 
-export function startForm(refused?: VisitPayload): VisitForm {
+export type VisitDraft = VisitForm & { samples: SampleForm };
+
+export function startForm(
+  accountName: string,
+  refused?: VisitPayload
+): VisitDraft {
   const at = refused ? new Date(refused.occurredAt) : new Date();
   return {
     objective: refused?.objective ?? "",
@@ -36,6 +51,9 @@ export function startForm(refused?: VisitPayload): VisitForm {
     nextSteps: refused?.nextSteps ?? "",
     day: dayOf(at),
     time: clock(at),
+    samples: refused?.samples
+      ? sampleFormFrom(refused.samples, refused.receipt)
+      : emptySampleForm(accountName),
   };
 }
 
@@ -44,28 +62,51 @@ export function RecordVisit({
   target,
   form,
   products,
+  bag,
+  unsent,
   onChange,
   onSave,
   onBack,
 }: {
   account: Account;
   target: VisitTarget;
-  form: VisitForm;
+  form: VisitDraft;
   products: string[];
-  onChange: (form: VisitForm) => void;
+  bag: SampleBag | null;
+  unsent: UnsentSamples[];
+  onChange: (form: VisitDraft) => void;
   onSave: (visit: VisitPayload) => void;
   onBack: () => void;
 }) {
-  const { t } = useLanguage();
-  const [problem, setProblem] = useState<VisitProblem | null>(null);
-  const set = (change: Partial<VisitForm>) => {
+  const { language, t } = useLanguage();
+  const [problem, setProblem] = useState<{
+    key: VisitProblem | SampleProblem;
+    productName?: string;
+  } | null>(null);
+  const set = (change: Partial<VisitDraft>) => {
     setProblem(null);
     onChange({ ...form, ...change });
   };
   const save = () => {
-    const result = readVisitForm(form, target, new Date());
-    if ("problem" in result) setProblem(result.problem);
-    else onSave(result.visit);
+    const now = new Date();
+    const result = readVisitForm(form, target, now);
+    if ("problem" in result) return setProblem({ key: result.problem });
+    const handover = bag
+      ? readSampleForm(form.samples, {
+          bag,
+          unsent,
+          accountId: target.accountId,
+          day: form.day,
+          language,
+          now,
+        })
+      : {};
+    if ("problem" in handover)
+      return setProblem({
+        key: handover.problem,
+        productName: handover.productName,
+      });
+    onSave({ ...result.visit, ...handover });
   };
   const today = dayOf(new Date());
   const yesterday = dayBefore(new Date());
@@ -150,10 +191,25 @@ export function RecordVisit({
             canAsk={ai.noteCheck}
           />
         )}
-        {problem && <Notice tone="danger" text={t(problem)} />}
-        <Button title={t("save")} onPress={save} />
-        <Button kind="plain" title={t("back")} onPress={onBack} />
       </Card>
+      {bag && (
+        <VisitSamples
+          bag={bag}
+          unsent={unsent}
+          accountId={target.accountId}
+          day={form.day}
+          form={form.samples}
+          onChange={samples => set({ samples })}
+        />
+      )}
+      {problem && (
+        <Notice
+          tone="danger"
+          text={[t(problem.key), problem.productName].filter(Boolean).join(" ")}
+        />
+      )}
+      <Button title={t("save")} onPress={save} />
+      <Button kind="plain" title={t("back")} onPress={onBack} />
       {account.features.includes("ai") && (
         <NoteAssistant account={account} target={target} onFill={set} />
       )}

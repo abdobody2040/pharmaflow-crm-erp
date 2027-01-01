@@ -4,9 +4,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardLayout from "@/components/DashboardLayout";
 import NotFound from "@/pages/NotFound";
 import ComplianceRegistry from "@/pages/ComplianceRegistry";
+import SamplesPage from "@/pages/Samples";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import CompanyCurrencyCard from "@/components/CompanyCurrencyCard";
 import EmailVerificationCard from "@/components/EmailVerificationCard";
+import { TwoStepCard, TwoStepPolicyCard } from "@/components/TwoStep";
+import PrivacyPage from "@/pages/Privacy";
+import UnsubscribePage from "@/pages/Unsubscribe";
 import ResetPasswordPage from "@/pages/ResetPassword";
 import VerifyEmailPage from "@/pages/VerifyEmail";
 import DirectoryPage from "@/pages/Directory";
@@ -14,7 +18,8 @@ import Overview from "@/pages/Overview";
 import TenantsPage from "@/pages/Tenants";
 import AccountsPage from "@/pages/Accounts";
 import { OpportunitiesPage, PlansPage } from "@/pages/CRM";
-import { ContactsPage, VisitCapturePage } from "@/pages/CRMOperations";
+import { VisitCapturePage } from "@/pages/CRMOperations";
+import ContactsPage from "@/pages/Contacts";
 import {
   AccountDetail,
   CyclePlanner,
@@ -37,8 +42,14 @@ import SalesPage from "@/pages/Sales";
 import SalesInvoicePage, { SalesReturnPage } from "@/pages/SalesInvoice";
 import InventoryPage from "@/pages/Inventory";
 import DocumentsPage from "@/pages/Documents";
+import SuppliersPage, { SupplierDetail } from "@/pages/Suppliers";
+import CostsPage from "@/pages/Costs";
+import AccountingPage from "@/pages/Accounting";
 import EInvoicingPage from "@/pages/EInvoicing";
 import IncentivesPage from "@/pages/Incentives";
+import DistributorSalesPage from "@/pages/DistributorSales";
+import PayrollPage from "@/pages/Payroll";
+import PayslipPage from "@/pages/Payslip";
 import IntegrationsPage from "@/pages/Integrations";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -50,6 +61,8 @@ function SettingsPage() {
       <PageHeader title="Settings" />
       <div className="grid gap-6 md:grid-cols-2">
         <ChangePasswordCard />
+        <TwoStepCard />
+        <TwoStepPolicyCard />
         <EmailVerificationCard />
         <CompanyCurrencyCard />
         <div className="rounded-xl border border-border bg-card p-5">
@@ -90,6 +103,14 @@ function Router() {
       <Route path="/reset-password">
         <ResetPasswordPage />
       </Route>
+      <Route path="/unsubscribe/:token">
+        <UnsubscribePage />
+      </Route>
+      <Route path="/privacy">
+        <Framed>
+          <PrivacyPage />
+        </Framed>
+      </Route>
       <Route path="/verify-email">
         <Framed>
           <VerifyEmailPage />
@@ -111,6 +132,26 @@ function Router() {
           <SalesPage />
         </Framed>
       </Route>
+      <Route path="/suppliers/:id">
+        <Framed>
+          <SupplierDetail />
+        </Framed>
+      </Route>
+      <Route path="/suppliers">
+        <Framed>
+          <SuppliersPage />
+        </Framed>
+      </Route>
+      <Route path="/costs">
+        <Framed>
+          <CostsPage />
+        </Framed>
+      </Route>
+      <Route path="/accounting">
+        <Framed>
+          <AccountingPage />
+        </Framed>
+      </Route>
       <Route path="/e-invoicing">
         <Framed>
           <EInvoicingPage />
@@ -119,6 +160,19 @@ function Router() {
       <Route path="/incentives">
         <Framed>
           <IncentivesPage />
+        </Framed>
+      </Route>
+      <Route path="/distributor-sales">
+        <Framed>
+          <DistributorSalesPage />
+        </Framed>
+      </Route>
+      <Route path="/payroll/slips/:id">
+        <PayslipPage />
+      </Route>
+      <Route path="/payroll">
+        <Framed>
+          <PayrollPage />
         </Framed>
       </Route>
       <Route path="/inventory">
@@ -248,12 +302,12 @@ function Router() {
       </Route>
       <Route path="/samples">
         <Framed>
-          <ComplianceRegistry kind="samples" />
+          <SamplesPage />
         </Framed>
       </Route>
       <Route path="/signatures">
         <Framed>
-          <ComplianceRegistry kind="signatures" />
+          <ComplianceRegistry />
         </Framed>
       </Route>
       <Route component={NotFound} />

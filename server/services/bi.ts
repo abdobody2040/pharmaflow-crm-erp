@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import {
   accounts,
   anomalyAlerts,
@@ -15,6 +15,7 @@ import { getDb } from "../db";
 import type { CompanyCurrency } from "../../shared/currency";
 import { features, type Feature } from "../../shared/features";
 import { totalsByCurrency } from "./currency";
+import { salesKpis } from "../routers/salesReports";
 import { rowsToXlsxBase64 } from "./xlsx";
 
 export type BiDashboard = {
@@ -104,6 +105,7 @@ export async function buildBiDashboard(
       .where(
         and(
           eq(repLocationEvents.tenantId, tenantId),
+          isNotNull(repLocationEvents.latitude),
           ...(role === "rep" ? [eq(repLocationEvents.repUserId, userId)] : [])
         )
       ),
@@ -139,6 +141,20 @@ export async function buildBiDashboard(
         .filter(([key]) => !key.startsWith("last:"))
         .reduce((sum, [, value]) => sum + Number(value), 0) * 10
     ) / 10;
+
+  // The sales figures of the whole company, for the views of managers and executives.
+  const salesFigures =
+    open.includes("sales") && (role === "manager" || role === "exec")
+      ? await salesKpis({ tenantId, userId, role }, currency)
+      : null;
+  const salesKpiCards = salesFigures
+    ? [
+        { label: "Net sales this month", value: salesFigures.netSales },
+        { label: "Collected this month", value: salesFigures.collected },
+        { label: "Left to collect", value: salesFigures.owed },
+        { label: "Late amount", value: salesFigures.late },
+      ].map(kpi => ({ ...kpi, unit: ` ${currency}` }))
+    : [];
 
   const tracking = open.includes("tracking");
   const analytics = open.includes("analytics");
@@ -225,6 +241,7 @@ export async function buildBiDashboard(
             ]
           : []),
         ...(analytics ? [{ label: "Open alerts", value: openAlerts }] : []),
+        ...salesKpiCards,
         ...(open.includes("hr")
           ? totalsByCurrency(
               expenses.filter(
@@ -262,6 +279,7 @@ export async function buildBiDashboard(
       { label: "Team coverage", value: coverage, unit: "%" },
       { label: "Active reps", value: reps.length },
       ...(analytics ? [{ label: "Open alerts", value: openAlerts }] : []),
+      ...salesKpiCards,
     ],
     rows: reps.map((rep: any) => {
       const repVisits = visits.filter(
