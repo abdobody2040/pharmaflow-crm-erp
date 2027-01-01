@@ -10,7 +10,7 @@ type EphemeralIdentity = {
   tenantSlug: string;
 };
 
-function databaseConfig() {
+export function databaseConfig() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error(
@@ -145,11 +145,11 @@ export const test = base.extend<{
   authenticatedPage: import("@playwright/test").Page;
   identity: EphemeralIdentity;
 }>({
-  // Each test is a different visitor. The server allows 300 API requests a minute for
-  // one network address, and the whole suite sends more than that.
-  extraHTTPHeaders: async ({}, use, testInfo) => {
-    const n = Number.parseInt(testInfo.testId.slice(-4), 16);
-    await use({ "X-Forwarded-For": `10.0.${(n >> 8) & 255}.${n & 255}` });
+  // Each test is a visitor with an address of its own, as behind the production proxy.
+  // Otherwise the whole suite shares one request limit and the last tests are refused.
+  extraHTTPHeaders: async ({}, use) => {
+    const [a, b] = randomBytes(2);
+    await use({ "x-forwarded-for": `10.77.${a}.${b}` });
   },
   identity: async ({}, use) => {
     const identity = await createEphemeralIdentity();

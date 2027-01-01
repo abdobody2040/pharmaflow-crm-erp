@@ -33,6 +33,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Target,
   UsersRound,
   Warehouse,
 } from "lucide-react";
@@ -86,6 +87,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         path: "/e-invoicing",
         icon: FileCheck2,
         roles: ["admin", "manager", "exec"],
+      },
+      {
+        label: "Targets and incentives",
+        path: "/incentives",
+        icon: Target,
+        roles: ["admin", "manager", "rep", "exec"],
       },
     ],
   },
