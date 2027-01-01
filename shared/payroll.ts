@@ -290,3 +290,35 @@ export type PayDetails = ReturnType<typeof calculatePay> & {
   name: string;
   department: string | null;
 };
+
+/**
+ * A month of payslips as one balanced entry, in cents: debit positive, credit negative.
+ * Loan instalments reduce what employees owe. What is left after the known parts was
+ * deducted to be passed on.
+ */
+export function salaryEntry(
+  slips: Pick<
+    PayDetails,
+    "gross" | "net" | "tax" | "insurance" | "employerInsurance" | "adjustments"
+  >[]
+) {
+  const cents = (pick: (slip: (typeof slips)[number]) => number) =>
+    slips.reduce((total, slip) => total + Math.round(pick(slip) * 100), 0);
+  const gross = cents(slip => slip.gross);
+  const employer = cents(slip => slip.employerInsurance);
+  const employee = cents(slip => slip.insurance);
+  const net = cents(slip => slip.net);
+  const tax = cents(slip => slip.tax);
+  const loans = cents(slip => slip.adjustments.loan);
+  return [
+    { account: "salaries", amount: gross + employer },
+    { account: "salariesOwed", amount: -net },
+    { account: "salaryTax", amount: -tax },
+    { account: "socialInsurance", amount: -(employee + employer) },
+    { account: "staffLoans", amount: -loans },
+    {
+      account: "salaryDeductions",
+      amount: -(gross - net - tax - employee - loans),
+    },
+  ] as const;
+}

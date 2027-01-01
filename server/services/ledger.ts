@@ -16,6 +16,8 @@ import {
   journalEntries,
   journalLines,
   ledgerAccounts,
+  payrollItems,
+  payrollRuns,
   purchaseOrders,
   salesInvoices,
   salesOrderLines,
@@ -31,6 +33,8 @@ import {
   users,
 } from "../../drizzle/schema";
 import { startingAccounts, type AccountKey } from "../../shared/accounting";
+import { nextPeriod } from "../../shared/incentives";
+import { salaryEntry } from "../../shared/payroll";
 import { businessDay, nextDay } from "./businessDay";
 import type { Transaction } from "./companyLock";
 import { chunks, valueStock } from "./costing";
@@ -60,7 +64,11 @@ const fail = (message: string) =>
 export async function accountsByKey(tx: Transaction, tenantId: string) {
   const load = () =>
     tx
-      .select({ id: ledgerAccounts.id, key: ledgerAccounts.systemKey })
+      .select({
+        id: ledgerAccounts.id,
+        key: ledgerAccounts.systemKey,
+        code: ledgerAccounts.code,
+      })
       .from(ledgerAccounts)
       .where(eq(ledgerAccounts.tenantId, tenantId));
   let rows = await load();
@@ -71,12 +79,15 @@ export async function accountsByKey(tx: Transaction, tenantId: string) {
     ][]
   ).filter(([key]) => !rows.some(row => row.key === key));
   if (missing.length) {
+    // The company may already use the number of an account added in a later version.
+    const taken = new Set(rows.map(row => row.code));
     await tx.insert(ledgerAccounts).values(
-      missing.map(([systemKey, account]) => ({
-        tenantId,
-        systemKey,
-        ...account,
-      }))
+      missing.map(([systemKey, account]) => {
+        let code: string = account.code;
+        while (taken.has(code)) code = String(Number(code) + 1);
+        taken.add(code);
+        return { tenantId, systemKey, ...account, code };
+      })
     );
     rows = await load();
   }
@@ -233,9 +244,15 @@ function grouped<T>(rows: T[], key: (row: T) => string) {
   return groups;
 }
 
+const lastDayOf = (month: string) =>
+  new Date(Date.parse(nextPeriod(month, "month")) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+const salariesOf = (month: string) => `Salaries · ${month.slice(0, 7)}`;
+
 /**
- * Brings the books up to date: every sale, purchase, payment, cheque, expense and stock
- * movement that has no entry yet gets one. Screens and reports call this first, so the
+ * Brings the books up to date: every sale, purchase, payment, cheque, expense, approved
+ * month of salaries and stock movement that has no entry yet gets one. Screens and reports call this first, so the
  * other parts of the system do not need to know about accounting, and records from
  * before accounting was opened are included. Must run inside the company lock.
  */
@@ -683,6 +700,63 @@ export async function postPending(tx: Transaction, tenantId: string) {
             ]),
       ];
     })
+  );
+
+  // Salaries are always in Egyptian pounds. The books show a month's totals, not who earns what.
+  if (currency === "EGP") {
+    const salaries = await tx
+      .select({ run: payrollRuns, details: payrollItems.details })
+      .from(payrollItems)
+      .innerJoin(payrollRuns, eq(payrollItems.runId, payrollRuns.id))
+      .where(
+        and(
+          eq(payrollRuns.tenantId, tenantId),
+          eq(payrollRuns.status, "approved"),
+          notPosted("payroll", payrollRuns.id)
+        )
+      )
+      .orderBy(payrollRuns.month);
+    await journal.write(
+      Array.from(grouped(salaries, row => row.run.id).values()).map(
+        rows => ({
+          date: lastDayOf(rows[0].run.month),
+          sourceType: "payroll",
+          sourceId: rows[0].run.id,
+          description: salariesOf(rows[0].run.month),
+          lines: salaryEntry(rows.map(row => row.details)).map(
+            ({ account, amount }) => ({ accountId: key[account], amount })
+          ),
+        })
+      )
+    );
+  }
+  // Cancelled months go back on the same date, where the corrected month is entered again.
+  const cancelledRuns = await tx
+    .select({ id: payrollRuns.id, month: payrollRuns.month })
+    .from(payrollRuns)
+    .where(
+      and(
+        eq(payrollRuns.tenantId, tenantId),
+        eq(payrollRuns.status, "cancelled"),
+        notPosted("payroll_cancelled", payrollRuns.id)
+      )
+    );
+  const salaryLines = await oppositeLines(
+    tx,
+    tenantId,
+    "payroll",
+    cancelledRuns.map(run => run.id)
+  );
+  await journal.write(
+    cancelledRuns
+      .filter(run => salaryLines.has(run.id))
+      .map(run => ({
+        date: lastDayOf(run.month),
+        sourceType: "payroll_cancelled",
+        sourceId: run.id,
+        description: salariesOf(run.month),
+        lines: salaryLines.get(run.id)!,
+      }))
   );
 
   const vehicleCosts = [
