@@ -18,7 +18,9 @@ import {
 } from "../drizzle/schema";
 import type { Feature } from "../shared/features";
 import type { TenantScope } from "./security/access";
+import { apiKeyRequest } from "./security/apiKeyRequest";
 import { recordHash, verifyPassword } from "./security/localJwt";
+import { queueWebhooks } from "./services/webhookQueue";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -354,9 +356,14 @@ type AuditEventInput = {
   reason: string | null;
 };
 
-export async function appendAuditEvent(input: AuditEventInput) {
+export async function appendAuditEvent(event: AuditEventInput) {
   const db = await getDb();
   if (!db) throw new Error("Database is unavailable");
+  const key = apiKeyRequest.getStore();
+  // A connected system acts under the account that issued its key, so the trail names the key too.
+  const input = key
+    ? { ...event, reason: `${event.reason ?? "Changed"} (integration key ${key.keyPrefix})`.slice(0, 500) }
+    : event;
   // MySQL keeps whole seconds, so the hash uses whole seconds too and can be recalculated later.
   const createdAt = new Date(Math.floor(Date.now() / 1000) * 1000);
   await db.transaction(async tx => {
@@ -365,10 +372,11 @@ export async function appendAuditEvent(input: AuditEventInput) {
       .onDuplicateKeyUpdate({ set: { tenantId: input.tenantId } });
     const [chain] = await tx.select().from(auditChains)
       .where(eq(auditChains.tenantId, input.tenantId)).for("update");
-    const event = { ...input, createdAt: createdAt.toISOString(), previousHash: chain.lastEventHash };
-    const eventHash = recordHash(event);
-    await tx.insert(auditEvents).values({ id: randomUUID(), ...input, createdAt, previousHash: event.previousHash, eventHash });
+    const linked = { ...input, createdAt: createdAt.toISOString(), previousHash: chain.lastEventHash };
+    const eventHash = recordHash(linked);
+    await tx.insert(auditEvents).values({ id: randomUUID(), ...input, createdAt, previousHash: linked.previousHash, eventHash });
     await tx.update(auditChains).set({ lastEventHash: eventHash }).where(eq(auditChains.tenantId, input.tenantId));
+    await queueWebhooks(tx, input, key?.id ?? null);
   });
 }
 

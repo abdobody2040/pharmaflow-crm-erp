@@ -840,7 +840,7 @@ export const accountingRouter = router({
       .mutation(async ({ ctx, input }) => {
         const scope = resolveTenantScope(ctx.user!);
         if (input.date > businessDay()) throw fail("The date is in the future");
-        await inCompanyLock(scope.tenantId, async tx => {
+        const reversalId = await inCompanyLock(scope.tenantId, async tx => {
           const [cheque] = await tx
             .select()
             .from(cheques)
@@ -874,7 +874,7 @@ export const accountingRouter = router({
                 .select()
                 .from(salesPayments)
                 .where(eq(salesPayments.id, cheque.salesPaymentId));
-              await reverseSalesPayment(tx, scope, payment, end);
+              return reverseSalesPayment(tx, scope, payment, end);
             } else {
               const [payment] = await tx
                 .select()
@@ -928,6 +928,16 @@ export const accountingRouter = router({
           input.note || "Cheque state changed",
           "status_change"
         );
+        // Connected systems hear about the debt that came back.
+        if (reversalId)
+          await audit(
+            scope,
+            "sales_payment",
+            reversalId,
+            "sales_payment.reversed",
+            { chequeId: input.id },
+            "The bank returned the customer's cheque"
+          );
         return { success: true } as const;
       }),
   }),

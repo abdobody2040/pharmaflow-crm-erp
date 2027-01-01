@@ -43,7 +43,7 @@ type Sale = {
   units: number;
 };
 
-const same = (a: string | null, b: string | null) =>
+export const same = (a: string | null, b: string | null) =>
   Boolean(a && b) && a!.trim().toLowerCase() === b!.trim().toLowerCase();
 
 /** Who a sale belongs to: the person who entered the order, or the customer's territory. */
@@ -130,7 +130,7 @@ async function collectionsIn(tx: Transaction, plan: Plan, { from, to }: Range) {
  * The newest version of each visit. A correction can be written by a manager, so the visit
  * stays credited to whoever recorded the first version.
  */
-async function visitsIn(
+export async function visitsIn(
   tx: Transaction,
   tenantId: string,
   { from, to }: Range
@@ -141,6 +141,7 @@ async function visitsIn(
     supersedesId: visitLogs.supersedesId,
     accountId: visitLogs.accountId,
     accountName: visitLogs.accountName,
+    productsDiscussed: visitLogs.productsDiscussed,
   };
   const recorded = await tx
     .select(columns)

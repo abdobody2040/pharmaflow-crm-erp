@@ -31,6 +31,12 @@ import {
   type IncentiveDetails,
   type PlanTerms,
 } from "../shared/incentives";
+import type {
+  Adjustments,
+  OpeningTax,
+  PayDetails,
+  SalaryTerms,
+} from "../shared/payroll";
 
 const tenantRecordId = (name: string) =>
   varchar(name, { length: 36 }).$defaultFn(() => randomUUID());
@@ -306,6 +312,7 @@ export const accounts = mysqlTable(
       "organization",
     ]).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
+    /** The customer's number in the company's other system. */
     externalReference: varchar("externalReference", { length: 128 }),
     specialty: varchar("specialty", { length: 160 }),
     tier: mysqlEnum("tier", ["a", "b", "c", "unclassified"])
@@ -340,6 +347,10 @@ export const accounts = mysqlTable(
       table.territoryId
     ),
     index("accounts_tenant_updated_idx").on(table.tenantId, table.updatedAt),
+    uniqueIndex("accounts_tenant_external_reference_unique").on(
+      table.tenantId,
+      table.externalReference
+    ),
   ]
 );
 
@@ -3253,6 +3264,7 @@ export const integrationApiKeys = mysqlTable(
       }),
   },
   table => [
+    uniqueIndex("integration_api_keys_hash_unique").on(table.keyHash),
     uniqueIndex("integration_api_keys_tenant_prefix_unique").on(
       table.tenantId,
       table.keyPrefix
@@ -3308,7 +3320,10 @@ export const webhookEndpoints = mysqlTable(
   ]
 );
 
-/** Insert-only delivery evidence holds no raw business payloads, only a payload hash and bounded response summary. */
+/**
+ * Messages to other systems: waiting, delivered or given up. The content is read when a message
+ * is sent, so no copy of it is kept here, only the hash of the last attempt.
+ */
 export const webhookDeliveryLogs = mysqlTable(
   "webhookDeliveryLogs",
   {
@@ -3326,25 +3341,39 @@ export const webhookDeliveryLogs = mysqlTable(
         onUpdate: "restrict",
       }),
     eventType: varchar("eventType", { length: 128 }).notNull(),
-    payloadHash: varchar("payloadHash", { length: 128 }).notNull(),
+    /** The record the message is about. Empty for a test message. */
+    entityId: varchar("entityId", { length: 36 }),
+    /** The key that made the change, so a system can skip what it changed itself. */
+    apiKeyId: varchar("apiKeyId", { length: 36 }),
+    payloadHash: varchar("payloadHash", { length: 128 }),
     deliveryStatus: mysqlEnum("deliveryStatus", [
+      "pending",
       "delivered",
       "failed",
       "blocked",
     ]).notNull(),
     httpStatus: int("httpStatus"),
     responseSummary: varchar("responseSummary", { length: 500 }),
-    attemptedAt: timestamp("attemptedAt").notNull(),
-    durationMs: int("durationMs").notNull(),
+    attempts: int("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("nextAttemptAt"),
+    attemptedAt: timestamp("attemptedAt"),
+    durationMs: int("durationMs"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
-    createdBy: int("createdBy")
-      .notNull()
-      .references(() => users.id, {
-        onDelete: "restrict",
-        onUpdate: "restrict",
-      }),
+    /** Who sent a test message. Empty for messages the system sends. */
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
   },
   table => [
+    index("webhook_delivery_due_idx").on(
+      table.deliveryStatus,
+      table.nextAttemptAt
+    ),
+    index("webhook_delivery_tenant_created_idx").on(
+      table.tenantId,
+      table.createdAt
+    ),
     index("webhook_delivery_tenant_endpoint_attempt_idx").on(
       table.tenantId,
       table.endpointId,
@@ -4160,6 +4189,11 @@ export const incentiveResults = mysqlTable(
       .notNull()
       .default("approved"),
     cancelReason: text("cancelReason"),
+    /** The approved month of salaries that paid it. */
+    payrollRunId: varchar("payrollRunId", { length: 36 }).references(
+      (): AnyMySqlColumn => payrollRuns.id,
+      restrict
+    ),
     /** The approval date, which decides the payroll file it goes into. */
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     createdBy: createdByRef(),
@@ -4680,3 +4714,210 @@ export const accountingSettings = mysqlTable("accountingSettings", {
   closedThrough: date("closedThrough", { mode: "string" }),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+/** What payroll needs to know about an employee, besides the salary. */
+export const payrollProfiles = mysqlTable(
+  "payrollProfiles",
+  {
+    userId: int("userId")
+      .primaryKey()
+      .references(() => users.id, restrict),
+    tenantId: tenantRef(),
+    startDate: date("startDate", { mode: "string" }).notNull(),
+    /** The last day worked; empty while the person is employed. */
+    lastDay: date("lastDay", { mode: "string" }),
+    nationalId: varchar("nationalId", { length: 32 }),
+    insuranceNumber: varchar("insuranceNumber", { length: 32 }),
+    bankAccount: varchar("bankAccount", { length: 64 }),
+    /** What was paid this year before the company started using this screen. */
+    opening: json("opening").$type<OpeningTax>(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [index("payroll_profiles_tenant_idx").on(table.tenantId)]
+);
+
+/** A salary applies from its month until the next row of the same person. */
+export const employeeSalaries = mysqlTable(
+  "employeeSalaries",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, restrict),
+    fromMonth: date("fromMonth", { mode: "string" }).notNull(),
+    terms: json("terms").$type<SalaryTerms>().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("employee_salaries_month_unique").on(
+      table.userId,
+      table.fromMonth
+    ),
+    index("employee_salaries_tenant_idx").on(table.tenantId),
+  ]
+);
+
+/** Overtime, absence, deductions and additions of one person in one month. */
+export const payrollAdjustments = mysqlTable(
+  "payrollAdjustments",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, restrict),
+    month: date("month", { mode: "string" }).notNull(),
+    entries: json("entries").$type<Adjustments>().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedBy: int("updatedBy")
+      .notNull()
+      .references(() => users.id, restrict),
+  },
+  table => [
+    uniqueIndex("payroll_adjustments_month_unique").on(
+      table.userId,
+      table.month
+    ),
+    index("payroll_adjustments_tenant_month_idx").on(
+      table.tenantId,
+      table.month
+    ),
+  ]
+);
+
+/** An approved month of salaries. A cancelled one stays as a record. */
+export const payrollRuns = mysqlTable(
+  "payrollRuns",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    month: date("month", { mode: "string" }).notNull(),
+    status: mysqlEnum("status", ["approved", "cancelled"])
+      .notNull()
+      .default("approved"),
+    cancelReason: text("cancelReason"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("payroll_runs_tenant_month_idx").on(table.tenantId, table.month),
+  ]
+);
+
+/** One payslip, copied in full, so later salary changes never alter it. */
+export const payrollItems = mysqlTable(
+  "payrollItems",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    runId: varchar("runId", { length: 36 })
+      .notNull()
+      .references(() => payrollRuns.id, restrict),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, restrict),
+    net: money("net").notNull(),
+    details: json("details").$type<PayDetails>().notNull(),
+  },
+  table => [
+    uniqueIndex("payroll_items_run_user_unique").on(table.runId, table.userId),
+    index("payroll_items_tenant_user_idx").on(table.tenantId, table.userId),
+  ]
+);
+
+/** One distributor's sales of one month. A newer file replaces the older one. */
+export const distributorFiles = mysqlTable(
+  "distributorFiles",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    distributorId: varchar("distributorId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    month: date("month", { mode: "string" }).notNull(),
+    fileName: varchar("fileName", { length: 255 }).notNull(),
+    currency: mysqlEnum("currency", companyCurrencies).notNull(),
+    status: mysqlEnum("status", ["active", "replaced", "cancelled"])
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: createdByRef(),
+  },
+  table => [
+    index("distributor_files_tenant_month_idx").on(table.tenantId, table.month),
+  ]
+);
+
+/**
+ * A customer, area or product as one distributor writes it, and what it is in this
+ * company. Linking it once applies to every file, past and future.
+ */
+export const distributorNames = mysqlTable(
+  "distributorNames",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    distributorId: varchar("distributorId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    kind: mysqlEnum("kind", ["customer", "area", "product"]).notNull(),
+    /** Of the code, or of the name when there is none. */
+    nameHash: varchar("nameHash", { length: 64 }).notNull(),
+    code: varchar("code", { length: 64 }),
+    name: varchar("name", { length: 255 }).notNull(),
+    accountId: varchar("accountId", { length: 36 }).references(
+      () => accounts.id,
+      restrict
+    ),
+    territoryId: varchar("territoryId", { length: 36 }).references(
+      () => territories.id,
+      restrict
+    ),
+    productId: varchar("productId", { length: 36 }).references(
+      () => products.id,
+      restrict
+    ),
+  },
+  table => [
+    uniqueIndex("distributor_names_unique").on(
+      table.distributorId,
+      table.kind,
+      table.nameHash
+    ),
+    index("distributor_names_tenant_idx").on(table.tenantId, table.kind),
+  ]
+);
+
+export const distributorSalesRows = mysqlTable(
+  "distributorSalesRows",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    tenantId: tenantRef(),
+    fileId: varchar("fileId", { length: 36 })
+      .notNull()
+      .references(() => distributorFiles.id, restrict),
+    customerNameId: varchar("customerNameId", { length: 36 }).references(
+      () => distributorNames.id,
+      restrict
+    ),
+    areaNameId: varchar("areaNameId", { length: 36 }).references(
+      () => distributorNames.id,
+      restrict
+    ),
+    productNameId: varchar("productNameId", { length: 36 })
+      .notNull()
+      .references(() => distributorNames.id, restrict),
+    quantity: money("quantity").notNull(),
+    /** Units given free with the sale. */
+    freeQuantity: money("freeQuantity").notNull(),
+    value: money("value"),
+  },
+  table => [index("distributor_sales_rows_file_idx").on(table.fileId)]
+);
