@@ -9,6 +9,7 @@ import {
 } from "../db";
 import { resolveTenantScope, type TenantScope } from "../security/access";
 import { hashPassword } from "../security/localJwt";
+import { resetTwoStep } from "../services/twoStep";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const tenantRoles = ["admin", "manager", "rep", "hr", "exec"] as const;
@@ -81,6 +82,19 @@ export const directoryRouter = router({
         input.userId,
         await hashPassword(input.password),
         "Password reset by an administrator or HR"
+      );
+      return { success: true } as const;
+    }),
+  /** For an employee who lost the phone and the recovery codes. The next sign-in needs only the password. */
+  resetTwoStep: tenantRoleProcedure(["admin", "hr"])
+    .input(z.object({ userId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = resolveTenantScope(ctx.user!);
+      const employee = await requireManageableEmployee(scope, input.userId);
+      await resetTwoStep(
+        employee,
+        scope.userId,
+        "Two-step sign-in reset by an administrator or HR"
       );
       return { success: true } as const;
     }),

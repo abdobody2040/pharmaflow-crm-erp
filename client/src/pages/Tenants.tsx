@@ -392,6 +392,7 @@ function FeaturesDialog({
           </DialogDescription>
         </DialogHeader>
         <FeaturePicker value={chosen} onChange={setChosen} />
+        <LostPhoneForm tenantId={tenant.id} />
         <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 py-4">
           <Button variant="outline" onClick={onClose}>
             {tr("Cancel")}
@@ -407,6 +408,49 @@ function FeaturesDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The company's own administrators do this for everyone else. */
+function LostPhoneForm({ tenantId }: { tenantId: string }) {
+  const { tr } = useLanguage();
+  const [email, setEmail] = useState("");
+  const reset = trpc.platform.resetAdminTwoStep.useMutation({
+    onSuccess: () => {
+      setEmail("");
+      toast.success(
+        tr("Two-step sign-in was reset. The next sign-in needs only the password.")
+      );
+    },
+    onError: error => toast.error(tr(error.message)),
+  });
+  return (
+    <form
+      className="grid gap-2 border-t pt-4"
+      onSubmit={event => {
+        event.preventDefault();
+        reset.mutate({ tenantId, email });
+      }}
+    >
+      <Label htmlFor="lost-phone">
+        {tr("An administrator lost their phone and recovery codes")}
+      </Label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id="lost-phone"
+          required
+          type="email"
+          dir="ltr"
+          className="max-w-xs"
+          placeholder="admin@company.com"
+          value={email}
+          onChange={event => setEmail(event.target.value)}
+        />
+        <Button variant="outline" disabled={reset.isPending}>
+          {tr("Turn off their two-step sign-in")}
+        </Button>
+      </div>
+    </form>
   );
 }
 

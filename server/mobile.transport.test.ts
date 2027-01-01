@@ -85,7 +85,7 @@ describe("mobile requests", () => {
     serve();
     await expect(
       signIn(account.apiBaseUrl, "rep@example.com ", "right", " Alpha ")
-    ).resolves.toEqual(account);
+    ).resolves.toEqual({ step: "done", account });
     expect(calls[0].input).toMatchObject({
       email: "rep@example.com",
       tenantSlug: "alpha",

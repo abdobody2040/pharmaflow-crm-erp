@@ -118,7 +118,8 @@ export const creditRouter = router({
         "account",
         input.accountId,
         "account.collection_follow_up",
-        { followUpId, ...input },
+        // The note may hold personal details, and this trail can never be erased.
+        { followUpId, ...input, note: undefined },
         "Customer asked to pay"
       );
       return { id: followUpId };

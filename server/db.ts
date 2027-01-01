@@ -250,6 +250,7 @@ export async function listTenantEmployees(scope: TenantScope) {
     territory: users.territory,
     hireDate: users.hireDate,
     status: users.status,
+    twoStepEnabledAt: users.twoStepEnabledAt,
     createdAt: users.createdAt,
     updatedAt: users.updatedAt,
     createdBy: users.createdBy,

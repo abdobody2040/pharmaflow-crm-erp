@@ -21,6 +21,7 @@ import { salesRouter } from "./routers/sales";
 import { samplesRouter } from "./routers/samples";
 import { companyRouter } from "./routers/company";
 import { eInvoicingRouter } from "./routers/eInvoicing";
+import { privacyRouter } from "./routers/privacy";
 import { incentivesRouter } from "./routers/incentives";
 import { documentsRouter } from "./routers/documents";
 import { integrationsRouter } from "./routers/integrations";
@@ -30,6 +31,7 @@ export const appRouter = router({
   auth: authRouter,
   platform: platformRouter,
   company: companyRouter,
+  privacy: privacyRouter,
   directory: directoryRouter,
   compliance: complianceRouter,
   crm: crmRouter,

@@ -22,6 +22,7 @@ import {
   KanbanSquare,
   Languages,
   LayoutDashboard,
+  LockKeyhole,
   LogOut,
   Map,
   MapPinned,
@@ -40,6 +41,7 @@ import {
 import { useState } from "react";
 import { useLocation } from "wouter";
 import LoginPage from "@/pages/Login";
+import { TwoStepRequired } from "@/components/TwoStep";
 import { pageIsOpen } from "@shared/features";
 import { CapsuleMark } from "@/components/Capsules";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -272,6 +274,12 @@ const sections: Array<{ title: string; items: MenuItem[] }> = [
         roles: ["admin", "exec"],
       },
       {
+        label: "Data protection",
+        path: "/privacy",
+        icon: LockKeyhole,
+        roles: ["admin", "manager"],
+      },
+      {
         label: "Document Register",
         path: "/documents",
         icon: FileText,
@@ -338,9 +346,20 @@ export default function DashboardLayout({
   const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const setUpNow = !!user?.twoStepRequired && !user.twoStepEnabled;
+  // Stays open after the code is accepted, until the recovery codes are saved.
+  const [settingUp, setSettingUp] = useState(false);
+  if (setUpNow && !settingUp) setSettingUp(true);
 
   if (loading) return <div className="min-h-screen" />;
   if (!user) return <LoginPage />;
+  if (setUpNow || settingUp)
+    return (
+      <TwoStepRequired
+        onSignOut={logout}
+        onDone={() => setSettingUp(false)}
+      />
+    );
 
   const currentSection = sections.find(section =>
     section.items.some(item => item.path === location)

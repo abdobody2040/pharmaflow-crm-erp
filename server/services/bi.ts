@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import {
   accounts,
   anomalyAlerts,
@@ -105,6 +105,7 @@ export async function buildBiDashboard(
       .where(
         and(
           eq(repLocationEvents.tenantId, tenantId),
+          isNotNull(repLocationEvents.latitude),
           ...(role === "rep" ? [eq(repLocationEvents.repUserId, userId)] : [])
         )
       ),
