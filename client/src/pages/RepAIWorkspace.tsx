@@ -1,5 +1,7 @@
 import { PageHeader } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
+import NoteRemarks from "@/components/NoteRemarks";
+import VisitBrief from "@/components/VisitBrief";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -216,6 +218,11 @@ export default function RepAIWorkspace() {
                 ? `Drafting for ${account.name}.`
                 : "Select an HCP before structuring a note."}
             </p>
+            {account && (
+              <div className="mt-4">
+                <VisitBrief accountId={account.id} />
+              </div>
+            )}
             <textarea
               value={note}
               onChange={event => setNote(event.target.value)}
@@ -300,6 +307,10 @@ export default function RepAIWorkspace() {
                       className="min-h-20 rounded-lg border bg-card p-3 text-sm font-normal text-secondary-foreground"
                     />
                   </label>
+                  <NoteRemarks
+                    note={[objective, nextSteps].filter(Boolean).join("\n")}
+                    accountId={account?.id}
+                  />
                 </div>
                 <Button
                   className="mt-4"

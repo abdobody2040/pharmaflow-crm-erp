@@ -9,6 +9,7 @@ import {
 import { useLanguage } from "../i18n";
 import type { Account } from "../session";
 import { Button, Card, Chip, Field, Heading, Notice, Text } from "../ui";
+import { Brief, NoteCheck, useAiStatus } from "./VisitHelp";
 import {
   clock,
   dayBefore,
@@ -69,9 +70,17 @@ export function RecordVisit({
   const today = dayOf(new Date());
   const yesterday = dayBefore(new Date());
   const chosen = splitProducts(form.products);
+  const ai = useAiStatus(account);
 
   return (
     <>
+      {account.features.includes("visitBrief") && (
+        <Brief
+          account={account}
+          accountId={target.accountId}
+          canWrite={ai.brief}
+        />
+      )}
       <Card>
         <Heading>{target.accountName}</Heading>
         <Field
@@ -133,6 +142,14 @@ export function RecordVisit({
           maxLength={5}
           style={{ direction: "ltr" }}
         />
+        {account.features.includes("noteCheck") && (
+          <NoteCheck
+            account={account}
+            accountId={target.accountId}
+            note={[form.objective, form.nextSteps].filter(Boolean).join("\n")}
+            canAsk={ai.noteCheck}
+          />
+        )}
         {problem && <Notice tone="danger" text={t(problem)} />}
         <Button title={t("save")} onPress={save} />
         <Button kind="plain" title={t("back")} onPress={onBack} />

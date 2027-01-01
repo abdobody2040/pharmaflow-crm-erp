@@ -262,3 +262,6 @@
 - [x] Show planned visits in Google Calendar and Outlook through a private address each person can replace or turn off.
 - [ ] Try the calendar address in real Google and Outlook accounts, which needs a public HTTPS server.
 - [x] Add targets and incentive plans for representatives, set by each company, with approval and payroll export.
+- [x] Show representatives a summary before each visit, point out risky wording in visit notes, and answer questions about the company's data in Arabic, all without an outside AI provider.
+- [x] Keep the AI provider off until a company turns it on, and take names and contact details out of what is sent.
+- [ ] Try the AI helpers with a real provider key, and compare the answers with a compliance manager's own reading of real notes.

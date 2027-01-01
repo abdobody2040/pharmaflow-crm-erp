@@ -16,9 +16,10 @@ vi.mock("./db", () => ({
     currency: state.currency,
   }),
   getDb: async () => ({
-    select: () => ({
-      from: () => ({ where: async () => state.results.shift() ?? [] }),
-    }),
+    select: () => {
+      const rows = { where: async () => state.results.shift() ?? [] };
+      return { from: () => ({ ...rows, innerJoin: () => rows }) };
+    },
     insert: () => ({
       values: async (row: unknown) => void state.inserted.push(row),
     }),
@@ -32,7 +33,8 @@ vi.mock("./db", () => ({
 }));
 
 import { appRouter } from "./routers";
-import { runAnalyticsPlan, planAnalyticsQuestion } from "./services/analytics";
+import { readQuestion } from "../shared/dataQuestions";
+import { runQuestion } from "./services/analytics";
 import { detectExpenseOutliers } from "./services/anomalyDetection";
 
 const caller = (role: UserRole) =>
@@ -113,31 +115,26 @@ describe("company currency", () => {
   });
 
   it("never adds two currencies together in the expense answer", async () => {
-    state.results = [
-      [
-        {
-          status: "approved",
-          category: "travel",
-          amount: "100",
-          currency: "EGP",
-        },
-        {
-          status: "approved",
-          category: "travel",
-          amount: "7",
-          currency: "USD",
-        },
-      ],
-    ];
-    const answer = await runAnalyticsPlan(
-      "tenant-a",
-      planAnalyticsQuestion("expense by category"),
+    const expense = (amount: string, currency: string) => ({
+      amount,
+      currency,
+      category: "travel",
+      day: new Date("2026-12-20"),
+      rep: "Employee",
+    });
+    state.results = [[expense("100", "EGP"), expense("7", "USD")]];
+    const { plan } = readQuestion("expense by category", "2027-01-01")!;
+    const answer = await runQuestion(
+      { tenantId: "tenant-a", plan, names: { reps: [], products: [] } },
       "EGP"
     );
-    expect(answer.summary).toMatchObject({ value: 100, unit: "EGP + 7 USD" });
+    expect(answer.totals).toEqual([
+      { value: 100, currency: "EGP" },
+      { value: 7, currency: "USD" },
+    ]);
     expect(answer.rows).toEqual([
-      { category: "travel", amount: 100, currency: "EGP" },
-      { category: "travel (USD)", amount: 7, currency: "USD" },
+      { label: "travel", value: 100, currency: "EGP" },
+      { label: "travel", value: 7, currency: "USD" },
     ]);
   });
 

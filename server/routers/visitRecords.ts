@@ -1,10 +1,17 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { electronicSignatures, users, visitLogs } from "../../drizzle/schema";
+import {
+  electronicSignatures,
+  sampleTransactions,
+  users,
+  visitLogs,
+} from "../../drizzle/schema";
+import { findNoteProblems } from "../../shared/noteCheck";
 import { appendAuditEvent, createSignature, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
+import { visitNote } from "../services/noteCheck";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
 const subjectType = "visit_log";
@@ -29,6 +36,7 @@ export const visitRecordsRouter = router({
           id: visitLogs.id,
           accountName: visitLogs.accountName,
           objective: visitLogs.objective,
+          nextSteps: visitLogs.nextSteps,
           occurredAt: visitLogs.occurredAt,
           status: visitLogs.status,
           repUserId: visitLogs.repUserId,
@@ -75,8 +83,31 @@ export const visitRecordsRouter = router({
             inArray(visitLogs.supersedesId, ids)
           )
         );
-      return visits.map(visit => ({
+      const checked = ctx.features.includes("noteCheck");
+      const given =
+        checked && ctx.features.includes("samples")
+          ? new Set(
+              (
+                await db
+                  .select({ visitId: sampleTransactions.visitLogId })
+                  .from(sampleTransactions)
+                  .where(
+                    and(
+                      eq(sampleTransactions.tenantId, scope.tenantId),
+                      inArray(sampleTransactions.visitLogId, ids)
+                    )
+                  )
+              ).map(row => row.visitId)
+            )
+          : null;
+      return visits.map(({ nextSteps, ...visit }) => ({
         ...visit,
+        remarks: checked
+          ? findNoteProblems(
+              visitNote({ objective: visit.objective, nextSteps }),
+              { samplesRecorded: !given || given.has(visit.id) }
+            )
+          : [],
         corrected: corrections.some(row => row.visitId === visit.id),
         signatures: signatures.filter(row => row.visitId === visit.id),
       }));

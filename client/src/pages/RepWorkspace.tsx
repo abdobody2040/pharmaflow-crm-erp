@@ -3,6 +3,8 @@ import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
 import CalendarLink from "@/components/CalendarLink";
+import NoteRemarks from "@/components/NoteRemarks";
+import VisitBrief from "@/components/VisitBrief";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -574,6 +576,7 @@ export default function RepWorkspace() {
                   ? selectedAccount.name
                   : "Select an HCP to begin"}
               </p>
+              {selectedAccount && <VisitBrief accountId={selectedAccount.id} />}
               <textarea
                 required
                 value={objective}
@@ -592,6 +595,10 @@ export default function RepWorkspace() {
                 onChange={event => setNextSteps(event.target.value)}
                 className="min-h-20 w-full rounded-lg border p-3 text-sm"
                 placeholder="Next steps"
+              />
+              <NoteRemarks
+                note={[objective, nextSteps].filter(Boolean).join("\n")}
+                accountId={selectedAccount?.id}
               />
               <div className="flex items-center justify-between gap-3">
                 <span

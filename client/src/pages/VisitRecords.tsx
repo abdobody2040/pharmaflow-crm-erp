@@ -2,7 +2,9 @@ import { PageHeader } from "@/components/Page";
 import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
 import { Field } from "@/components/FormField";
+import { AiNoteCheck, RemarkList } from "@/components/NoteRemarks";
 import { Name } from "@/components/OperationsParts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,6 +79,8 @@ export default function VisitRecordsPage() {
   const { tr } = useLanguage();
   const [signing, setSigning] = useState<string | null>(null);
   const [unsignedOnly, setUnsignedOnly] = useState(false);
+  const [remarksOnly, setRemarksOnly] = useState(false);
+  const checked = useFeatures()("noteCheck");
   const allowed = !!user && readers.includes(user.role);
   const visits = trpc.visitRecords.list.useQuery(undefined, {
     enabled: allowed,
@@ -86,7 +90,9 @@ export default function VisitRecordsPage() {
   const signedByMe = (visit: NonNullable<typeof visits.data>[number]) =>
     visit.signatures.some(row => row.signerUserId === user.id);
   const shown = (visits.data ?? []).filter(
-    visit => !unsignedOnly || (!signedByMe(visit) && !visit.corrected)
+    visit =>
+      (!unsignedOnly || (!signedByMe(visit) && !visit.corrected)) &&
+      (!remarksOnly || (visit.remarks.length > 0 && !visit.corrected))
   );
   return (
     <section className="space-y-6">
@@ -96,16 +102,28 @@ export default function VisitRecordsPage() {
           "Recorded visits cannot be edited. The representative signs the visit, then the manager signs that it was reviewed."
         )}
       />
-      {canSign && (
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={unsignedOnly}
-            onChange={event => setUnsignedOnly(event.target.checked)}
-          />
-          {tr("Only visits waiting for my signature")}
-        </label>
-      )}
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {canSign && (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={unsignedOnly}
+              onChange={event => setUnsignedOnly(event.target.checked)}
+            />
+            {tr("Only visits waiting for my signature")}
+          </label>
+        )}
+        {checked && (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={remarksOnly}
+              onChange={event => setRemarksOnly(event.target.checked)}
+            />
+            {tr("Only visits with remarks")}
+          </label>
+        )}
+      </div>
       <Card>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full min-w-[720px] text-start text-sm">
@@ -130,6 +148,14 @@ export default function VisitRecordsPage() {
                         {visit.objective}
                       </span>
                     </Name>
+                    {checked && (
+                      <div className="mt-3 grid gap-3">
+                        <RemarkList remarks={visit.remarks} />
+                        {user.role !== "exec" && (
+                          <AiNoteCheck request={{ visitId: visit.id }} />
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <Name>{visit.repName}</Name>
@@ -190,9 +216,11 @@ export default function VisitRecordsPage() {
           {visits.data && !shown.length && (
             <p className="p-10 text-center text-sm text-muted-foreground">
               {tr(
-                unsignedOnly
-                  ? "No visits are waiting for your signature."
-                  : "No visits recorded yet."
+                remarksOnly
+                  ? "No visits with remarks."
+                  : unsignedOnly
+                    ? "No visits are waiting for your signature."
+                    : "No visits recorded yet."
               )}
             </p>
           )}
