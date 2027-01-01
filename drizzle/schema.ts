@@ -3714,6 +3714,85 @@ export const incentiveResults = mysqlTable(
   ]
 );
 
+/**
+ * Visits a representative suggests for a cycle. They become planned visits only when a
+ * manager approves them, so reports and routes never count a suggestion.
+ */
+export const visitProposals = mysqlTable(
+  "visitProposals",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    cyclePlanId: varchar("cyclePlanId", { length: 36 })
+      .notNull()
+      .references(() => cyclePlans.id, restrict),
+    repUserId: int("repUserId")
+      .notNull()
+      .references(() => users.id, restrict),
+    status: mysqlEnum("status", ["draft", "submitted", "returned", "approved"])
+      .notNull()
+      .default("draft"),
+    submittedAt: timestamp("submittedAt"),
+    decidedAt: timestamp("decidedAt"),
+    decidedBy: int("decidedBy").references(() => users.id, restrict),
+    /** What the manager asked to change. */
+    decisionNote: text("decisionNote"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    index("visit_proposals_tenant_status_idx").on(table.tenantId, table.status),
+    index("visit_proposals_tenant_rep_cycle_idx").on(
+      table.tenantId,
+      table.repUserId,
+      table.cyclePlanId
+    ),
+  ]
+);
+
+export const visitProposalLines = mysqlTable(
+  "visitProposalLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    proposalId: varchar("proposalId", { length: 36 })
+      .notNull()
+      .references(() => visitProposals.id, restrict),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    plannedStartAt: timestamp("plannedStartAt").notNull(),
+    priority: mysqlEnum("priority", ["critical", "high", "normal", "low"])
+      .notNull()
+      .default("normal"),
+    objective: text("objective"),
+    /** The application's database user cannot delete rows. */
+    removedAt: timestamp("removedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("visit_proposal_lines_proposal_idx").on(
+      table.tenantId,
+      table.proposalId
+    ),
+  ]
+);
+
+/** One private calendar address for each person. Only the hash of its secret is stored. */
+export const calendarFeeds = mysqlTable(
+  "calendarFeeds",
+  {
+    userId: int("userId")
+      .primaryKey()
+      .references(() => users.id, restrict),
+    tenantId: tenantRef(),
+    /** Empty after the person turned the address off. */
+    tokenHash: varchar("tokenHash", { length: 64 }),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [uniqueIndex("calendar_feeds_token_unique").on(table.tokenHash)]
+);
+
 export const suppliers = mysqlTable(
   "suppliers",
   {

@@ -222,8 +222,15 @@
     {
       "idx": 31,
       "version": "5",
-      "when": 1798812346470,
-      "tag": "0031_suppliers_and_accounting",
+      "when": 1798812146580,
+      "tag": "0031_visit_proposals_and_calendar",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "5",
+      "when": 1798812831735,
+      "tag": "0032_suppliers_and_accounting",
       "breakpoints": true
     }
   ]
