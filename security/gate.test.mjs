@@ -37,7 +37,7 @@ async function startServer(port, env = {}) {
     env: {
       PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), DATABASE_URL: process.env.DATABASE_URL,
       JWT_SECRET: SECRET, APP_URL: BASE, MAIL_FROM: "test@example.com",
-      SECRETS_KEY: SECRET, SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
+      SECRETS_KEY: SECRET, WEBHOOK_SIGNING_KEY: SECRET, SMTP_URL: `smtp://127.0.0.1:${mailbox.port}`,
       BUILT_IN_FORGE_API_URL: `http://127.0.0.1:${storageServer.address().port}`, BUILT_IN_FORGE_API_KEY: "x",
       MARKETING_EMAIL_WEBHOOK_URL: `http://127.0.0.1:${storageServer.address().port}/campaigns`, MARKETING_EMAIL_WEBHOOK_TOKEN: "x", ...env,
     },
@@ -937,4 +937,152 @@ test("31 locations disappear when the agreed time is over", async () => {
   for (let i = 0; i < 50 && (await latitude(old)) !== null; i++) await new Promise(done => setTimeout(done, 100));
   assert.equal(await latitude(old), null);
   assert.notEqual(await latitude(recent), null);
+});
+
+const allScopes = ["crm.read", "crm.write", "products.read", "products.write", "inventory.read", "orders.read", "orders.write", "invoices.read", "payments.write"];
+const issueKey = async (admin, scopes = allScopes, extra = {}) =>
+  must(m("integrations.apiKeys.issue", { label: "Shop", scopes, ...extra }, admin));
+async function api(key, method, path, body) {
+  const response = await fetch(`${BASE}/api/v1${path}`, {
+    method,
+    headers: { "content-type": "application/json", "x-forwarded-for": ip(), ...(key && { authorization: `Bearer ${key}` }) },
+    body: typeof body === "string" ? body : body && JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test("30 a connected system works by the same rules as a person", async () => {
+  const { id: keyId, apiKey, keyPrefix } = await issueKey(A.admin);
+  assert.equal((await api(apiKey, "GET", "/company")).body.name, "alpha");
+
+  const externalId = `C-${run}`;
+  const added = await api(apiKey, "POST", "/customers", { name: "API Pharmacy", type: "pharmacy", externalId, phone: "0100", email: "a@example.com" });
+  assert.equal(added.status, 201, JSON.stringify(added.body));
+  assert.equal((await api(apiKey, "POST", "/customers", { name: "Again", type: "pharmacy", externalId })).status, 409);
+  const changed = await api(apiKey, "PATCH", `/customers/${added.body.id}`, { phone: null, tier: "a" });
+  assert.deepEqual([changed.body.phone, changed.body.tier, changed.body.email, changed.body.externalId], [null, "a", "a@example.com", externalId]);
+  // Saving the customer's form keeps the number of the other system.
+  await must(m("crm.accounts.update", { id: added.body.id, accountType: "pharmacy", name: "API Pharmacy 2", tier: "a", status: "active" }, A.admin));
+  const found = await api(apiKey, "GET", `/customers?externalId=${externalId}`);
+  assert.deepEqual(found.body.data.map(row => [row.name, row.externalId]), [["API Pharmacy 2", externalId]]);
+
+  const wanted = { reference: `SHOP-${run}`, customerExternalId: externalId, lines: [{ productCode: "p1", quantity: 2 }] };
+  const first = await api(apiKey, "POST", "/orders", wanted);
+  const repeated = await api(apiKey, "POST", "/orders", wanted);
+  assert.deepEqual([first.status, repeated.status], [201, 200], JSON.stringify(first.body));
+  assert.equal(repeated.body.id, first.body.id);
+  assert.deepEqual([first.body.total, first.body.note], [228, wanted.reference]);
+  assert.equal((await api(apiKey, "POST", "/orders", { ...wanted, customerExternalId: undefined, customerId: A.account })).status, 409);
+
+  const before = new Date(Date.now() - 1000).toISOString();
+  const bill = await must(m("sales.invoices.issue", { orderId: first.body.id, siteId: A.site, dueDate: "2030-01-01" }, A.admin));
+  const pay = { reference: `PAY-${run}`, invoiceId: bill.id, amount: 100.5, method: "bank_transfer" };
+  const paid = await Promise.all([api(apiKey, "POST", "/payments", pay), api(apiKey, "POST", "/payments", pay)]);
+  assert.equal(paid[0].body.id, paid[1].body.id, JSON.stringify(paid));
+  assert.equal((await api(apiKey, "POST", "/payments", { ...pay, amount: 1 })).status, 409);
+  assert.equal((await api(apiKey, "POST", "/payments", { ...pay, reference: "more", amount: 500 })).status, 400);
+  const shown = (await api(apiKey, "GET", `/invoices/${bill.id}`)).body;
+  assert.deepEqual([shown.paid, shown.outstanding, shown.dueDate, shown.lines.length], [100.5, 127.5, "2030-01-01", 1]);
+  const recent = await api(apiKey, "GET", `/invoices?changedSince=${before}`);
+  assert.ok(recent.body.data.some(row => row.id === bill.id));
+  assert.equal((await api(apiKey, "GET", "/invoices?changedSince=2100-01-01T00:00:00Z")).body.data.length, 0);
+  assert.equal((await api(apiKey, "POST", `/orders/${first.body.id}/cancel`)).status, 400);
+
+  const stock = (await api(apiKey, "GET", "/stock?productCode=P1")).body.data;
+  assert.deepEqual(stock.map(row => [row.lotNumber, row.expiryDate, row.warehouseId]), [["L1", "2030-01-01", A.site]]);
+  for (const path of ["/products", "/orders", "/payments", "/returns", "/warehouses"])
+    assert.equal((await api(apiKey, "GET", path)).status, 200, path);
+
+  const seen = new Set();
+  let cursor = null;
+  do {
+    const { body } = await api(apiKey, "GET", `/customers?limit=1${cursor ? `&cursor=${cursor}` : ""}`);
+    for (const row of body.data) assert.ok(!seen.has(row.id) && seen.add(row.id));
+    cursor = body.nextCursor;
+  } while (cursor);
+  assert.equal(seen.size, (await must(q("crm.accounts.list", undefined, A.admin))).length);
+
+  const [[trail]] = await database.execute("SELECT reason FROM auditEvents WHERE entityId = ? AND eventType = 'sales_order.submitted'", [first.body.id]);
+  assert.match(trail.reason, new RegExp(keyPrefix));
+  // A cheque the bank sends back brings the debt back, and the other system can read both.
+  const cheque = await api(apiKey, "POST", "/payments", { reference: `CHQ-${run}`, invoiceId: bill.id, amount: 27.5, method: "cheque", cheque: { dueDate: "2030-02-01", bankName: "CIB" } });
+  assert.equal(cheque.status, 201, JSON.stringify(cheque.body));
+  const [[saved]] = await database.execute("SELECT id, DATE_FORMAT(dueDate, '%Y-%m-%d') AS due FROM cheques WHERE salesPaymentId = ?", [cheque.body.id]);
+  assert.equal(saved.due, "2030-02-01");
+  await must(m("accounting.cheques.change", { id: saved.id, event: "returned", date: "2026-12-31" }, A.admin));
+  const back = (await api(apiKey, "GET", `/payments?invoiceId=${bill.id}`)).body.data.find(row => row.reversesPaymentId === cheque.body.id);
+  assert.equal(back.amount, -27.5);
+  const [told] = await database.execute("SELECT id FROM auditEvents WHERE entityId = ? AND eventType = 'sales_payment.reversed'", [back.id]);
+  assert.equal(told.length, 1);
+
+  // A machine cannot do a second sign-in step, so the company's rule for people does not stop it.
+  const [[{ tenantId }]] = await database.execute("SELECT tenantId FROM accounts WHERE id = ?", [A.account]);
+  await database.execute("UPDATE tenants SET twoStepPolicy = 'everyone' WHERE id = ?", [tenantId]);
+  const strict = await api(apiKey, "PATCH", `/customers/${added.body.id}`, { tier: "b" });
+  await database.execute("UPDATE tenants SET twoStepPolicy = 'optional' WHERE id = ?", [tenantId]);
+  assert.equal(strict.status, 200, JSON.stringify(strict.body));
+  const limits = await Promise.all([1, 2].map(async () => (await fetch(`${BASE}/api/v1/company`, { headers: { authorization: `Bearer ${apiKey}`, "x-forwarded-for": ip() } })).headers.get("ratelimit-remaining")));
+  assert.notEqual(limits[0], limits[1], "two addresses with one key had separate limits");
+
+  await must(m("integrations.apiKeys.revoke", { id: keyId, reason: "finished" }, A.admin));
+  assert.equal((await api(apiKey, "GET", "/company")).status, 401);
+});
+
+test("30 a key opens only its permissions, its company and its features", async () => {
+  const { apiKey: reader } = await issueKey(A.admin, ["crm.read"]);
+  const { apiKey: other } = await issueKey(B.admin);
+  for (const key of [undefined, "pf_v1_wrong", `${reader.slice(0, -4)}AAAA`, A.admin])
+    assert.equal((await api(key, "GET", "/customers")).status, 401);
+  assert.equal((await q("crm.accounts.list", undefined, reader)).status, 401, "a key opened the screens' API");
+  for (const [method, path] of [["GET", "/orders"], ["GET", "/invoices"], ["POST", "/customers"], ["POST", "/orders"]])
+    assert.equal((await api(reader, method, path, method === "POST" ? {} : undefined)).status, 403, path);
+
+  const sold = await invoice(A.admin);
+  assert.equal((await api(other, "GET", `/customers/${A.account}`)).status, 404);
+  assert.equal((await api(other, "PATCH", `/customers/${A.account}`, { name: "Taken" })).status, 404);
+  assert.equal((await api(other, "PATCH", `/products/${A.product}`, { unitPrice: 1 })).status, 404);
+  assert.equal((await api(other, "GET", `/invoices/${sold.id}`)).status, 404);
+  assert.equal((await api(other, "POST", "/payments", { reference: "x", invoiceId: sold.id, amount: 1, method: "cash" })).status, 404);
+  assert.equal((await api(other, "POST", "/orders", { reference: "x", customerId: B.account, lines: [{ productId: A.product, quantity: 1 }] })).status, 400);
+  assert.equal((await api(other, "GET", `/stock?warehouseId=${A.site}`)).body.data.length, 0);
+
+  for (const body of ["{", { name: "X1", type: "pharmacy", role: "admin" }, { name: "X1", type: "nothing" }])
+    assert.equal((await api(other, "POST", "/customers", body)).status, 400);
+  assert.equal((await api(other, "GET", "/customers?limit=100000")).status, 400);
+  assert.equal((await api(other, "GET", "/customers?cursor=%27%20OR%201=1")).status, 400);
+  assert.equal((await api(other, "GET", "/nothing")).status, 404);
+
+  const { id: old, apiKey: expired } = await issueKey(B.admin, ["crm.read"], { expiresAt: new Date(Date.now() + 60_000) });
+  await database.execute("UPDATE integrationApiKeys SET expiresAt = '2020-01-01' WHERE id = ?", [old]);
+  assert.equal((await api(expired, "GET", "/customers")).status, 401);
+
+  const [[{ tenantId }]] = await database.execute("SELECT tenantId FROM accounts WHERE id = ?", [B.account]);
+  await must(m("platform.setFeatures", { tenantId, features: ["integrations"] }, root));
+  assert.equal((await api(other, "GET", "/orders")).status, 403);
+  assert.equal((await api(other, "GET", "/customers")).status, 200);
+  await must(m("platform.setFeatures", { tenantId, features: ["inventory", "sales"] }, root));
+  assert.equal((await api(other, "GET", "/customers")).status, 403);
+});
+
+test("30 messages wait for their address, and only administrators see the secret", async () => {
+  // Added directly, so the test does not depend on finding a real address on the internet.
+  const webhook = { id: randomUUID() };
+  await database.execute(
+    `INSERT INTO webhookEndpoints (id, tenantId, name, endpointUrl, eventTypes, createdBy)
+     SELECT ?, tenantId, 'Books', 'https://books.invalid/hook', '["customer.created"]', createdBy FROM accounts WHERE id = ?`,
+    [webhook.id, A.account]
+  );
+  for (const endpointUrl of ["http://example.com/hook", "https://127.0.0.1/hook", "https://[::1]/hook", "https://localhost/hook"])
+    assert.equal((await m("integrations.webhooks.register", { name: "Inside", endpointUrl, eventTypes: ["customer.created"] }, A.admin)).status, 400, endpointUrl);
+  assert.match((await must(m("integrations.webhooks.secret", { id: webhook.id }, A.admin))).secret, /^whsec_/);
+  assert.equal((await m("integrations.webhooks.secret", { id: webhook.id }, A.manager)).status, 403);
+  assert.notEqual((await m("integrations.webhooks.secret", { id: webhook.id }, B.admin)).status, 200);
+  const messages = async () => (await database.execute("SELECT deliveryStatus FROM webhookDeliveryLogs WHERE endpointId = ?", [webhook.id]))[0].map(row => row.deliveryStatus);
+  const add = (name, admin) => must(m("crm.accounts.create", { accountType: "pharmacy", name }, admin));
+  await add("Announced", A.admin);
+  await add("Another company", B.admin);
+  assert.deepEqual(await messages(), ["pending"]);
+  await must(m("integrations.webhooks.setStatus", { id: webhook.id, status: "revoked", reason: "finished" }, A.admin));
+  await add("Unannounced", A.admin);
+  assert.deepEqual(await messages(), ["failed"]);
 });

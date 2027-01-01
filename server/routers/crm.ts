@@ -50,9 +50,16 @@ const accountInput = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(64).optional(),
   address: z.string().max(3000).optional(),
+  /** Only connected systems send it; left out, the saved one stays. */
+  externalReference: z.string().trim().min(1).max(128).nullish(),
 });
 
-const contactDetails = new Set(["email", "phone", "address"]);
+const contactDetails = new Set([
+  "email",
+  "phone",
+  "address",
+  "externalReference",
+]);
 
 async function accountForTenant(tenantId: string, accountId: string) {
   const db = await getDb();

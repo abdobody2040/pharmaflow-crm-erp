@@ -312,6 +312,7 @@ export const accounts = mysqlTable(
       "organization",
     ]).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
+    /** The customer's number in the company's other system. */
     externalReference: varchar("externalReference", { length: 128 }),
     specialty: varchar("specialty", { length: 160 }),
     tier: mysqlEnum("tier", ["a", "b", "c", "unclassified"])
@@ -346,6 +347,10 @@ export const accounts = mysqlTable(
       table.territoryId
     ),
     index("accounts_tenant_updated_idx").on(table.tenantId, table.updatedAt),
+    uniqueIndex("accounts_tenant_external_reference_unique").on(
+      table.tenantId,
+      table.externalReference
+    ),
   ]
 );
 
@@ -1391,7 +1396,13 @@ export const aiInvocationEvents = mysqlTable(
       onDelete: "restrict",
       onUpdate: "restrict",
     }),
-    task: mysqlEnum("task", ["call_assist", "next_best_action"]).notNull(),
+    task: mysqlEnum("task", [
+      "call_assist",
+      "next_best_action",
+      "visit_brief",
+      "note_check",
+      "data_question",
+    ]).notNull(),
     provider: mysqlEnum("provider", [
       "openai",
       "anthropic",
@@ -3259,6 +3270,7 @@ export const integrationApiKeys = mysqlTable(
       }),
   },
   table => [
+    uniqueIndex("integration_api_keys_hash_unique").on(table.keyHash),
     uniqueIndex("integration_api_keys_tenant_prefix_unique").on(
       table.tenantId,
       table.keyPrefix
@@ -3314,7 +3326,10 @@ export const webhookEndpoints = mysqlTable(
   ]
 );
 
-/** Insert-only delivery evidence holds no raw business payloads, only a payload hash and bounded response summary. */
+/**
+ * Messages to other systems: waiting, delivered or given up. The content is read when a message
+ * is sent, so no copy of it is kept here, only the hash of the last attempt.
+ */
 export const webhookDeliveryLogs = mysqlTable(
   "webhookDeliveryLogs",
   {
@@ -3332,25 +3347,39 @@ export const webhookDeliveryLogs = mysqlTable(
         onUpdate: "restrict",
       }),
     eventType: varchar("eventType", { length: 128 }).notNull(),
-    payloadHash: varchar("payloadHash", { length: 128 }).notNull(),
+    /** The record the message is about. Empty for a test message. */
+    entityId: varchar("entityId", { length: 36 }),
+    /** The key that made the change, so a system can skip what it changed itself. */
+    apiKeyId: varchar("apiKeyId", { length: 36 }),
+    payloadHash: varchar("payloadHash", { length: 128 }),
     deliveryStatus: mysqlEnum("deliveryStatus", [
+      "pending",
       "delivered",
       "failed",
       "blocked",
     ]).notNull(),
     httpStatus: int("httpStatus"),
     responseSummary: varchar("responseSummary", { length: 500 }),
-    attemptedAt: timestamp("attemptedAt").notNull(),
-    durationMs: int("durationMs").notNull(),
+    attempts: int("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("nextAttemptAt"),
+    attemptedAt: timestamp("attemptedAt"),
+    durationMs: int("durationMs"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
-    createdBy: int("createdBy")
-      .notNull()
-      .references(() => users.id, {
-        onDelete: "restrict",
-        onUpdate: "restrict",
-      }),
+    /** Who sent a test message. Empty for messages the system sends. */
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
   },
   table => [
+    index("webhook_delivery_due_idx").on(
+      table.deliveryStatus,
+      table.nextAttemptAt
+    ),
+    index("webhook_delivery_tenant_created_idx").on(
+      table.tenantId,
+      table.createdAt
+    ),
     index("webhook_delivery_tenant_endpoint_attempt_idx").on(
       table.tenantId,
       table.endpointId,

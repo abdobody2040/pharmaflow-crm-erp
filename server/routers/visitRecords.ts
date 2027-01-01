@@ -8,9 +8,11 @@ import {
   users,
   visitLogs,
 } from "../../drizzle/schema";
+import { findNoteProblems } from "../../shared/noteCheck";
 import { appendAuditEvent, createSignature, getDb } from "../db";
 import { resolveTenantScope } from "../security/access";
 import { inCompanyLock } from "../services/companyLock";
+import { visitNote } from "../services/noteCheck";
 import { notReversed } from "../services/samples";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 
@@ -36,6 +38,7 @@ export const visitRecordsRouter = router({
           id: visitLogs.id,
           accountName: visitLogs.accountName,
           objective: visitLogs.objective,
+          nextSteps: visitLogs.nextSteps,
           occurredAt: visitLogs.occurredAt,
           status: visitLogs.status,
           repUserId: visitLogs.repUserId,
@@ -115,8 +118,18 @@ export const visitRecordsRouter = router({
               )
             )
         : [];
-      return visits.map(visit => ({
+      const checked = ctx.features.includes("noteCheck");
+      return visits.map(({ nextSteps, ...visit }) => ({
         ...visit,
+        remarks: checked
+          ? findNoteProblems(
+              visitNote({ objective: visit.objective, nextSteps }),
+              {
+                samplesRecorded:
+                  !withSamples || samples.some(row => row.visitId === visit.id),
+              }
+            )
+          : [],
         samples: samples.filter(row => row.visitId === visit.id),
         samplesSignedBy:
           receipts.find(row => row.visitId === visit.id)?.signerName ?? null,

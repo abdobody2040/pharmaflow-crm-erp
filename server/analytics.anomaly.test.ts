@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planAnalyticsQuestion } from "./services/analytics";
 import { detectExpenseOutliers, detectSampleOutliers } from "./services/anomalyDetection";
-
-describe("governed conversational analytics", () => {
-  it("maps only approved semantic intents and rejects arbitrary questions", () => {
-    expect(planAnalyticsQuestion("Show expense spend by category").intent).toBe("expense_summary");
-    expect(planAnalyticsQuestion("How many visits did our reps make?").intent).toBe("visit_activity");
-    expect(() => planAnalyticsQuestion("Drop all users from the database")).toThrow(/visit activity|account tiers|approved expenses|recorded sample/i);
-  });
-});
 
 describe("daily deterministic anomaly thresholds", () => {
   it("flags only a sample distribution materially above its peer median", () => {

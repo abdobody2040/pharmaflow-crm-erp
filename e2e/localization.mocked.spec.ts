@@ -28,7 +28,7 @@ const majorPaths = [
 ];
 
 const knownEnglishOperationalCopy =
-  /(?:Warehouse Inventory|Document Register|Integrations|Compliance Review|Operations Expansion|Inventory control|Document register|Record compensating movement|Issue v1 API key|Marketing & approved content|GPS tracking & geofencing|Business intelligence|ERP \/ HR workspace|Routing operations|Ask your operational data)/i;
+  /(?:Warehouse Inventory|Document Register|Integrations|Compliance Review|Operations Expansion|Inventory control|Document register|Record compensating movement|Issue v1 API key|Marketing & approved content|GPS tracking & geofencing|Business intelligence|ERP \/ HR workspace|Routing operations|Ask your data)/i;
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
