@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { Download, FileText, LoaderCircle } from "lucide-react";
+import { formatNumber } from "@/lib/locale";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
@@ -126,7 +127,7 @@ export default function BI() {
               <Stat
                 key={`${kpi.label}${kpi.unit ?? ""}`}
                 label={kpi.label}
-                value={`${kpi.value}${kpi.unit ?? ""}`}
+                value={`${formatNumber(kpi.value)}${kpi.unit ?? ""}`}
               />
             ))}
           </div>

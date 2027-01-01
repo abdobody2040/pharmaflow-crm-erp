@@ -1,6 +1,12 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PageHeader, Stat, badgeTone } from "@/components/Page";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useFeatures } from "@/_core/hooks/useFeatures";
+import {
+  ExpiryAlerts,
+  expiryAlertDays,
+  StockCounts,
+} from "@/components/StockControl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +31,11 @@ export default function InventoryPage() {
   const { tr } = useLanguage();
   const { user } = useAuth();
   const canManage = isManager(user?.role);
+  const stockControl = useFeatures()("stockControl");
+  const expiring = trpc.inventory.expiry.useQuery(
+    { days: expiryAlertDays },
+    { enabled: stockControl }
+  );
   const utils = trpc.useUtils();
   const sites = trpc.inventory.sites.list.useQuery();
   const ledger = trpc.inventory.ledger.list.useQuery();
@@ -114,7 +125,7 @@ export default function InventoryPage() {
           </Button>
         }
       />
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Active sites"
           value={
@@ -123,13 +134,25 @@ export default function InventoryPage() {
         />
         <Stat label="Stock positions" value={balances.data?.length ?? 0} />
         <Stat label="Reorder attention" value={alerts.length} />
+        {stockControl && (
+          <Stat
+            label="Batches near expiry"
+            value={expiring.data?.length ?? 0}
+          />
+        )}
       </div>
       <Tabs defaultValue="balances">
-        <TabsList className="grid w-full grid-cols-4 sm:w-[560px]">
+        <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="balances">Balances</TabsTrigger>
           <TabsTrigger value="ledger">Ledger</TabsTrigger>
           <TabsTrigger value="sites">Sites</TabsTrigger>
           <TabsTrigger value="reorder">Reorder</TabsTrigger>
+          {stockControl && (
+            <>
+              <TabsTrigger value="expiry">Expiry</TabsTrigger>
+              <TabsTrigger value="counts">Stock counts</TabsTrigger>
+            </>
+          )}
         </TabsList>
         <TabsContent value="balances" className="mt-5">
           <Card>
@@ -201,6 +224,12 @@ export default function InventoryPage() {
               </table>
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="expiry" className="mt-5">
+          <ExpiryAlerts siteNames={siteNameById} />
+        </TabsContent>
+        <TabsContent value="counts" className="mt-5">
+          <StockCounts canManage={canManage} />
         </TabsContent>
         <TabsContent value="ledger" className="mt-5 space-y-5">
           {canManage && (
