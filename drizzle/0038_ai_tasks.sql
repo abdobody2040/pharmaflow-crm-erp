@@ -1,0 +1,1 @@
+ALTER TABLE `aiInvocationEvents` MODIFY COLUMN `task` enum('call_assist','next_best_action','visit_brief','note_check','data_question') NOT NULL;

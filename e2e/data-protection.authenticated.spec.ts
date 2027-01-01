@@ -151,7 +151,8 @@ test("a customer's agreement, refusal and erasure", async ({
     "UPDATE campaignDeliveries SET optOutTokenHash = ? WHERE campaignId = ?",
     [createHash("sha256").update(link).digest("hex"), id]
   );
-  await database.end();
+  await api("analytics.ask", { question: "Visits to Hala Mansour" });
+  await api("analytics.ask", { question: "Visits this month" });
   const customer = await page.context().browser()!.newContext({ baseURL });
   const visitor = await customer.newPage();
   await visitor.goto(`/unsubscribe/${link}`);
@@ -179,6 +180,15 @@ test("a customer's agreement, refusal and erasure", async ({
   await expect(
     page.getByText("Name and contact details erased.")
   ).toBeVisible();
+  const [questions] = await database.execute<mysql.RowDataPacket[]>(
+    "SELECT question FROM analyticsQueries WHERE tenantId = (SELECT tenantId FROM users WHERE email = ?)",
+    [identity.email]
+  );
+  expect(questions.map(item => item.question).sort()).toEqual([
+    "Visits this month",
+    "—",
+  ]);
+  await database.end();
   await page.getByRole("tab", { name: "Breaches" }).click();
   await page.getByLabel("What happened").fill("A phone was lost");
   await page

@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: externalBaseUrl
     ? undefined
     : {
-        command: `ETA_TEST_URL=http://127.0.0.1:3226 SECRETS_KEY=${ephemeralJwtSecret} JWT_SECRET=${ephemeralJwtSecret} PORT=3200 APP_URL=${localBaseUrl} SMTP_URL=smtp://127.0.0.1:3225 MAIL_FROM=test@example.com pnpm dev`,
+        command: `AI_LOCAL_MODEL_BASE_URL=http://127.0.0.1:3228 ETA_TEST_URL=http://127.0.0.1:3226 WEBHOOK_TEST_URL=http://127.0.0.1:3227 WEBHOOK_SIGNING_KEY=${ephemeralJwtSecret} SECRETS_KEY=${ephemeralJwtSecret} JWT_SECRET=${ephemeralJwtSecret} PORT=3200 APP_URL=${localBaseUrl} SMTP_URL=smtp://127.0.0.1:3225 MAIL_FROM=test@example.com pnpm dev`,
         url: localBaseUrl,
         reuseExistingServer: false,
         timeout: 120_000,

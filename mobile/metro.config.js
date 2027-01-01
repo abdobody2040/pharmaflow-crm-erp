@@ -1,4 +1,4 @@
-// The app shares the sample checks in ../shared with the web screens.
+// The app shares the sample and note checks in ../shared with the web screens.
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 

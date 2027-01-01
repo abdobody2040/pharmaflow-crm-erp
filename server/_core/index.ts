@@ -13,6 +13,8 @@ import { startEInvoicing } from "../services/eInvoicing/process";
 import { startLocationCleanup } from "../services/locationRetention";
 import { registerOptOutRoute } from "../services/optOut";
 import { registerSignerRoutes } from "../services/eInvoicing/signer";
+import { startWebhooks } from "../services/webhooks";
+import { registerPublicApi } from "../publicApi";
 import { serveStatic, setupVite } from "./vite";
 import { assertProductionEnvironment } from "../security/environment";
 import { requireSameOrigin } from "../security/sameOrigin";
@@ -72,6 +74,7 @@ async function startServer() {
   app.post("/api/scheduled/anomaly-monitor", dailyAnomalyMonitor);
   registerSignerRoutes(app);
   registerOptOutRoute(app);
+  registerPublicApi(app);
   app.get(
     "/api/calendar/:file",
     createRateLimit({ windowMs: 60_000, max: 60, namespace: "calendar" }),
@@ -108,6 +111,7 @@ async function startServer() {
     console.log(`Server running on http://localhost:${port}/`);
     startEInvoicing();
     startLocationCleanup();
+    startWebhooks();
   });
 }
 

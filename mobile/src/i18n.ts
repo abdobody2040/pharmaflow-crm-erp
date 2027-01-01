@@ -134,6 +134,29 @@ const en = {
   hospital: "Hospital",
   distributor: "Distributor",
   organization: "Organization",
+  briefTitle: "Before the visit",
+  briefOffline: "The summary of this customer needs a connection.",
+  briefFirst: "This is the first recorded visit to this customer.",
+  briefNext: "Agreed last time: {text}",
+  briefGap: "Last visited {days} days ago.",
+  briefLate: "Late payments: {money}",
+  briefStopped: "Last invoice was {days} days ago.",
+  briefPlanned: "Planned objective",
+  briefPeople: "People there",
+  briefSamples: "Samples given in 90 days",
+  briefBought: "Bought in 180 days",
+  briefOwed: "Owed now",
+  briefVisits: "Last visits",
+  briefWrite: "Suggest talking points with AI",
+  briefPoints: "Points to raise",
+  briefQuestions: "Questions to ask",
+  briefWritten:
+    "Written by AI from the records above. Check it before you rely on it.",
+  checkTitle:
+    "Look at these words before saving. You can still save the visit.",
+  checkAi: "Check the note with AI",
+  checkClean:
+    "The AI check found nothing. You are still responsible for the note.",
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -266,6 +289,27 @@ const ar: Record<keyof typeof en, string> = {
   hospital: "مستشفى",
   distributor: "موزّع",
   organization: "مؤسسة",
+  briefTitle: "قبل الزيارة",
+  briefOffline: "ملخص هذا العميل يحتاج إلى اتصال بالإنترنت.",
+  briefFirst: "هذه أول زيارة مسجلة لهذا العميل.",
+  briefNext: "اتفقتم المرة الماضية على: {text}",
+  briefGap: "آخر زيارة كانت منذ {days} يوم.",
+  briefLate: "مدفوعات متأخرة: {money}",
+  briefStopped: "آخر فاتورة كانت منذ {days} يوم.",
+  briefPlanned: "هدف الزيارة المخطط",
+  briefPeople: "من ستقابل",
+  briefSamples: "عينات سُلّمت خلال 90 يوماً",
+  briefBought: "اشترى خلال 180 يوماً",
+  briefOwed: "عليه الآن",
+  briefVisits: "آخر الزيارات",
+  briefWrite: "اقترح نقاط كلام بالذكاء الاصطناعي",
+  briefPoints: "نقاط تتكلم فيها",
+  briefQuestions: "أسئلة تسألها",
+  briefWritten:
+    "كتبه الذكاء الاصطناعي من السجلات أعلاه. راجعه قبل أن تعتمد عليه.",
+  checkTitle: "راجع هذه الكلمات قبل الحفظ. يمكنك حفظ الزيارة في كل الأحوال.",
+  checkAi: "افحص الملاحظة بالذكاء الاصطناعي",
+  checkClean: "لم يجد الفحص شيئاً. تبقى أنت المسؤول عن الملاحظة.",
 };
 
 export type TextKey = keyof typeof en;

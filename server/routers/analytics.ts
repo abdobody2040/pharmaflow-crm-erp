@@ -9,7 +9,11 @@ import { appendAuditEvent, getDb } from "../db";
 import { createHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
 import { router, tenantRoleProcedure } from "../_core/trpc";
 import { resolveTenantScope } from "../security/access";
-import { intentFeature, planAnalyticsQuestion, runAnalyticsPlan } from "../services/analytics";
+import { cairoDay } from "../../shared/cairoTime";
+import { metricInfo, readQuestion } from "../../shared/dataQuestions";
+import { aiIsReady } from "../services/aiTask";
+import { namesIn, runQuestion } from "../services/analytics";
+import { planWithAi } from "../services/questionPlanner";
 import { companyCurrency } from "../services/currency";
 import { runDailyAnomalyDetection } from "../services/anomalyDetection";
 
@@ -17,7 +21,31 @@ const managers = ["admin", "manager"] as const;
 async function monitorFor(tenantId: string, userId: number) { const db = await getDb(); if (!db) throw new Error("Database unavailable"); const [existing] = await db.select().from(anomalyMonitorConfigs).where(eq(anomalyMonitorConfigs.tenantId, tenantId)).limit(1); if (existing) return existing; const created = { id: randomUUID(), tenantId, createdBy: userId, enabled: 1, cronExpression: "0 0 2 * * *", sampleMultiplier: 3, expenseMultiplier: 2, territoryLookbackHours: 24, scheduleCronTaskUid: null, lastRunAt: null }; await db.insert(anomalyMonitorConfigs).values(created); return { ...created, createdAt: new Date(), updatedAt: new Date() } as typeof anomalyMonitorConfigs.$inferSelect; }
 
 export const analyticsRouter = router({
-  ask: tenantRoleProcedure(["admin", "manager", "exec"] as const).input(z.object({ question: z.string().trim().min(3).max(500) })).mutation(async ({ ctx, input }) => { const scope = resolveTenantScope(ctx.user!); const db = await getDb(); if (!db) throw new Error("Database unavailable"); const id = randomUUID(); try { const plan = planAnalyticsQuestion(input.question); const needed = intentFeature[plan.intent]; if (needed && !ctx.features.includes(needed)) throw new TRPCError({ code: "FORBIDDEN", message: "This feature is not open for your company." }); const result = await runAnalyticsPlan(scope.tenantId, plan, await companyCurrency(scope.tenantId)); await db.insert(analyticsQueries).values({ id, tenantId: scope.tenantId, userId: scope.userId, question: input.question, semanticPlan: result.plan, resultSummary: result.summary, chartSpec: { chart: result.plan.chart, xKey: result.plan.xKey, yKey: result.plan.yKey, columns: result.columns, rows: result.rows }, status: "completed", createdBy: scope.userId }); await appendAuditEvent({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "analytics_query", entityId: id, eventType: "analytics.query_completed", operation: "access", oldValue: null, newValue: { intent: result.plan.intent, rowCount: result.rows.length }, reason: "Allow-listed semantic analytics query completed" }); return result; } catch (error) { await db.insert(analyticsQueries).values({ id, tenantId: scope.tenantId, userId: scope.userId, question: input.question, status: "rejected", rejectionReason: error instanceof Error ? error.message.slice(0, 500) : "Rejected", createdBy: scope.userId }); throw error; } }),
+  /** Each question runs one of the fixed reports. Its result is not stored, because it can name customers. */
+  ask: tenantRoleProcedure(["admin", "manager", "exec"] as const)
+    .input(z.object({ question: z.string().trim().min(3).max(500) }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = resolveTenantScope(ctx.user!);
+      const db = await getDb();
+      if (!db) throw new Error("Database unavailable");
+      const record = { id: randomUUID(), tenantId: scope.tenantId, userId: scope.userId, question: input.question, createdBy: scope.userId };
+      try {
+        const { names, words } = await namesIn(scope.tenantId, input.question, ctx.features);
+        const reading = readQuestion(input.question, cairoDay(new Date()), words);
+        const plan = reading?.plan ?? ((await aiIsReady(scope, ctx.features, "data_question")) ? await planWithAi(scope, ctx.features, input.question, words) : null);
+        if (!plan) throw new TRPCError({ code: "BAD_REQUEST", message: "No report answers this question yet. Try one of the suggested questions." });
+        const needed = metricInfo[plan.metric].feature;
+        if (needed && !ctx.features.includes(needed)) throw new TRPCError({ code: "FORBIDDEN", message: "This feature is not open for your company." });
+        const result = await runQuestion({ tenantId: scope.tenantId, plan, names }, await companyCurrency(scope.tenantId));
+        const readBy = reading ? ("rules" as const) : ("ai" as const);
+        await db.insert(analyticsQueries).values({ ...record, semanticPlan: { ...plan, readBy }, resultSummary: { totals: result.totals, found: result.found }, chartSpec: { groupBy: plan.groupBy }, status: "completed" });
+        await appendAuditEvent({ tenantId: scope.tenantId, actorUserId: scope.userId, entityType: "analytics_query", entityId: record.id, eventType: "analytics.query_completed", operation: "access", oldValue: null, newValue: { metric: plan.metric, groupBy: plan.groupBy, rowCount: result.found }, reason: "Allow-listed semantic analytics query completed" });
+        return { plan, readBy, names: { reps: names.reps.map(rep => rep.name), products: names.products }, unused: reading?.unused ?? [], ...result };
+      } catch (error) {
+        await db.insert(analyticsQueries).values({ ...record, status: "rejected", rejectionReason: error instanceof Error ? error.message.slice(0, 500) : "Rejected" });
+        throw error;
+      }
+    }),
   history: tenantRoleProcedure(["admin", "manager", "exec"] as const).query(async ({ ctx }) => { const scope = resolveTenantScope(ctx.user!); const db = await getDb(); return db ? db.select().from(analyticsQueries).where(and(eq(analyticsQueries.tenantId, scope.tenantId), eq(analyticsQueries.userId, scope.userId))).orderBy(desc(analyticsQueries.createdAt)) : []; }),
   monitor: router({
     get: tenantRoleProcedure(managers).query(async ({ ctx }) => monitorFor(resolveTenantScope(ctx.user!).tenantId, resolveTenantScope(ctx.user!).userId)),

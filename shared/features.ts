@@ -224,6 +224,20 @@ const definitions = {
     pages: ["/bi"],
     requires: ["visits"],
   },
+  visitBrief: {
+    label: "Summary before a visit",
+    group: "field",
+    procedures: ["ai.brief"],
+    pages: [],
+    requires: ["visits"],
+  },
+  noteCheck: {
+    label: "Compliance check of visit notes",
+    group: "field",
+    procedures: ["ai.noteCheck"],
+    pages: [],
+    requires: ["visits"],
+  },
   ai: {
     label: "AI assistant",
     group: "insight",

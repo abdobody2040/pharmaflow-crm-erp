@@ -1,3 +1,5 @@
+import { noteProblems } from "@shared/noteCheck";
+
 /** Arabic wording for the screens, added to the main list in LanguageContext. */
 export const arabicScreens: Record<string, string> = {
   // Shell and sign-in
@@ -237,18 +239,93 @@ export const arabicScreens: Record<string, string> = {
   commercial: "تجاري",
   compliance: "الامتثال",
   hr: "الموارد البشرية",
-  "CRM read": "قراءة العملاء",
-  "Inventory read": "قراءة المخزون",
-  "Documents read": "قراءة المستندات",
-  "Webhook management": "إدارة الإشعارات",
-  "Only tenant administrators can issue API credentials or enable outbound webhooks.":
-    "إصدار المفاتيح وتفعيل الإشعارات متاح لمسؤول النظام فقط.",
-  "Versioned tenant API keys are stored only as hashes. Webhooks are limited to public HTTPS endpoints and every delivery retains a compact audit record without raw payload data.":
-    "اربط PharmaFlow بأنظمتكم الأخرى. المفاتيح محفوظة مشفّرة، والإشعارات تُرسل لعناوين HTTPS فقط، وكل إرسال مسجل.",
-  "The raw key is shown once and cannot be recovered after this screen is dismissed.":
-    "يظهر المفتاح مرة واحدة. انسخه الآن لأنه لن يظهر مرة أخرى.",
-  "Reporting connector": "ربط التقارير",
-  "ERP synchronization": "مزامنة ERP",
+  "Connect PharmaFlow to your online shop, your accounting program or any other system.":
+    "اربط PharmaFlow بالمتجر الإلكتروني أو برنامج الحسابات أو أي نظام آخر.",
+  "Only an administrator can connect other systems.":
+    "ربط الأنظمة الأخرى متاح لمسؤول النظام فقط.",
+  "Connection keys": "مفاتيح الربط",
+  "Another system uses a key to read from PharmaFlow or write to it. Give each system its own key, with only what it needs.":
+    "يستخدم النظام الآخر المفتاح ليقرأ من PharmaFlow أو يضيف إليه. اجعل لكل نظام مفتاحاً خاصاً به، وبالصلاحيات التي يحتاجها فقط.",
+  "System name": "اسم النظام",
+  "Online shop": "المتجر الإلكتروني",
+  "Works until": "يعمل حتى",
+  "You stop it": "توقفه بنفسك",
+  "90 days from now": "90 يوماً من الآن",
+  "One year from now": "سنة من الآن",
+  "What it may do": "الصلاحيات",
+  "Create key": "إنشاء مفتاح",
+  "Copy the key now. It is not shown again.":
+    "انسخ المفتاح الآن، فلن يظهر مرة أخرى.",
+  "New key": "المفتاح الجديد",
+  System: "النظام",
+  "Last used": "آخر استخدام",
+  "Created by": "أنشأه",
+  "account is stopped": "حسابه موقوف",
+  Until: "حتى",
+  "Stop key": "إيقاف المفتاح",
+  "Stop this key?": "إيقاف هذا المفتاح؟",
+  "The system that uses it loses its connection at once. A stopped key cannot be started again.":
+    "سينقطع اتصال النظام الذي يستخدمه فوراً، ولا يمكن إعادة تشغيل مفتاح تم إيقافه.",
+  "No system is connected yet.": "لا يوجد نظام مربوط حتى الآن.",
+  "Read customers": "قراءة العملاء",
+  "Add and update customers": "إضافة العملاء وتعديلهم",
+  "Read products and prices": "قراءة المنتجات والأسعار",
+  "Add and update products": "إضافة المنتجات وتعديلها",
+  "Read stock and warehouses": "قراءة المخزون والمخازن",
+  "Read orders": "قراءة الطلبات",
+  "Add and cancel orders": "إضافة الطلبات وإلغاؤها",
+  "Read invoices, returns and payments": "قراءة الفواتير والمرتجعات والمدفوعات",
+  "Record customer payments": "تسجيل مدفوعات العملاء",
+  "Customer added": "إضافة عميل",
+  "Customer changed": "تعديل عميل",
+  "Product added": "إضافة منتج",
+  "Product price, tax or status changed": "تغيير سعر منتج أو ضريبته أو حالته",
+  "Order submitted": "طلب جديد",
+  "Order cancelled": "إلغاء طلب",
+  "Invoice issued": "إصدار فاتورة",
+  "Invoice voided": "إلغاء فاتورة",
+  "Payment, refund or reversal recorded": "تسجيل تحصيل أو رد مبلغ أو عكسه",
+  "Goods returned": "مرتجع بضاعة",
+  "Return cancelled": "إلغاء مرتجع",
+  "Automatic messages": "الإشعارات التلقائية",
+  "PharmaFlow tells the other system as soon as something changes, and tries again for two days if that system does not answer.":
+    "يبلّغ PharmaFlow النظام الآخر فور حدوث أي تغيير، ويعيد المحاولة لمدة يومين إذا لم يرد.",
+  "Accounting program": "برنامج الحسابات",
+  "Address that receives the messages": "العنوان الذي يستقبل الإشعارات",
+  "When to send a message": "متى يُرسل الإشعار",
+  "Add address": "إضافة العنوان",
+  "Show secret": "عرض الرمز السري",
+  "Send a test": "إرسال تجربة",
+  "Remove this address?": "حذف هذا العنوان؟",
+  "It gets no more messages, and the waiting ones are not sent.":
+    "لن يستقبل إشعارات بعد الآن، ولن تُرسل الإشعارات المنتظرة.",
+  "The other system uses this secret to check that a message really came from PharmaFlow. Share it with nobody else.":
+    "يستخدم النظام الآخر هذا الرمز ليتأكد أن الإشعار من PharmaFlow فعلاً. لا تشاركه مع أي جهة أخرى.",
+  "Signing secret": "الرمز السري",
+  "No address gets messages yet.": "لا يوجد عنوان يستقبل الإشعارات حتى الآن.",
+  "Last messages": "آخر الإشعارات",
+  "Test message": "رسالة تجربة",
+  "The message arrived.": "وصل الإشعار.",
+  "The message did not arrive.": "لم يصل الإشعار.",
+  "This address was removed.": "تم حذف هذا العنوان.",
+  "This address was removed. Add it again.":
+    "تم حذف هذا العنوان. أضفه من جديد.",
+  "Resume this address first.": "شغّل هذا العنوان أولاً.",
+  "Only a failed message to a working address can be resent.":
+    "يمكن إعادة إرسال إشعار فاشل إلى عنوان يعمل فقط.",
+  "Use a public address that starts with https://":
+    "استخدم عنواناً على الإنترنت يبدأ بـ https://",
+  "This address was not found on the internet.":
+    "لم يتم العثور على هذا العنوان على الإنترنت.",
+  "Webhook DNS lookup timed out": "لم يتم العثور على هذا العنوان.",
+  "For your developer": "للمبرمج",
+  "Send the developer of the other system this address, a key, and the technical file. The file opens in Postman and similar tools.":
+    "أرسل لمبرمج النظام الآخر هذا العنوان ومفتاحاً والملف التقني. يفتح الملف في Postman والبرامج المشابهة.",
+  "Connection address": "عنوان الربط",
+  "Download the technical file": "تحميل الملف التقني",
+  "Everything a system can ask for": "كل ما يمكن للنظام طلبه",
+  "The list could not be loaded.": "تعذر تحميل القائمة.",
+  "Select the text and copy it.": "حدد النص وانسخه.",
   ms: "مللي ثانية",
   low: "منخفض",
   medium: "متوسط",
@@ -1537,4 +1614,119 @@ export const arabicScreens: Record<string, string> = {
   "This distributor already has a file for this month":
     "يوجد ملف لهذا الموزع في هذا الشهر",
   "Name not found": "الاسم غير موجود",
+  // AI helpers, note check and questions about data
+  "Customers nobody visited": "عملاء لم يزرهم أحد",
+  "Money collected": "المبالغ المحصلة",
+  "Owed by customers now": "المستحق على العملاء الآن",
+  "Units in the warehouses now": "الوحدات في المخازن الآن",
+  "Approved expenses": "المصروفات المعتمدة",
+  "Active customers": "العملاء النشطون",
+  "Not recorded": "غير مسجل",
+  to: "إلى",
+  "As of now": "حتى الآن",
+  "How many": "العدد",
+  "Customer class": "فئة العميل",
+  "Kind of customer": "نوع العميل",
+  Category: "البند",
+  "Doctors only": "الأطباء فقط",
+  "Pharmacies only": "الصيدليات فقط",
+  "Hospitals only": "المستشفيات فقط",
+  "Distributors only": "الموزعون فقط",
+  "Organizations only": "المؤسسات فقط",
+  "The AI provider read this question. Check that the title and dates are what you meant.":
+    "مزود الذكاء الاصطناعي هو الذي فهم هذا السؤال. تأكد أن العنوان والتواريخ هي ما تقصده.",
+  "These words did not change the answer:": "كلمات لم تؤثر في الإجابة:",
+  "No records match this question.": "لا توجد سجلات تطابق هذا السؤال.",
+  "Showing {shown} of {found}. The total counts all of them.":
+    "يظهر {shown} من {found}. الإجمالي يشمل الكل.",
+  "Your question": "سؤالك",
+  "Write your question in Arabic or English":
+    "اكتب سؤالك بالعربي أو بالإنجليزي",
+  "Ask your data": "اسأل بياناتك",
+  "Answers come from your company's own records, and each one says which period and people it covers.":
+    "الإجابات من سجلات شركتك نفسها، وكل إجابة توضح الفترة والأشخاص الذين تشملهم.",
+  "No report answers this question yet. Try one of the suggested questions.":
+    "لا يوجد تقرير يجيب عن هذا السؤال بعد. جرّب أحد الأسئلة المقترحة.",
+  Important: "مهم",
+  Check: "راجع",
+  "Checking…": "جارٍ الفحص…",
+  "Check with AI": "افحص بالذكاء الاصطناعي",
+  "The AI check found nothing. You are still responsible for the note.":
+    "لم يجد الفحص شيئاً. تبقى أنت المسؤول عن الملاحظة.",
+  "Look at these words before saving. You can still save the visit.":
+    "راجع هذه الكلمات قبل الحفظ. يمكنك حفظ الزيارة في كل الأحوال.",
+  "Only visits with remarks": "الزيارات التي عليها ملاحظات فقط",
+  "No visits with remarks.": "لا توجد زيارات عليها ملاحظات.",
+  "Before the visit": "قبل الزيارة",
+  "This is the first recorded visit to this customer.":
+    "هذه أول زيارة مسجلة لهذا العميل.",
+  "Agreed last time:": "اتفقتم المرة الماضية على:",
+  "Last visited {count} days ago.": "آخر زيارة كانت منذ {count} يوم.",
+  "Late payments:": "مدفوعات متأخرة:",
+  "Last invoice was {count} days ago.": "آخر فاتورة كانت منذ {count} يوم.",
+  "Planned objective": "هدف الزيارة المخطط",
+  "People there": "من ستقابل",
+  "Samples given in 90 days": "عينات سُلّمت خلال 90 يوماً",
+  "Bought in 180 days": "اشترى خلال 180 يوماً",
+  "Owed now": "عليه الآن",
+  "Last visits ({count} in the last year)": "آخر الزيارات ({count} خلال سنة)",
+  "Points to raise": "نقاط تتكلم فيها",
+  "Questions to ask": "أسئلة تسألها",
+  "Written by AI from the records above. Check it before you rely on it.":
+    "كتبه الذكاء الاصطناعي من السجلات أعلاه. راجعه قبل أن تعتمد عليه.",
+  "Writing…": "جارٍ الكتابة…",
+  "Write it again": "اكتبه من جديد",
+  "Suggest talking points with AI": "اقترح نقاط كلام بالذكاء الاصطناعي",
+  "This customer was not found.": "هذا العميل غير موجود.",
+  "AI provider": "مزود الذكاء الاصطناعي",
+  "Choose whether your company uses an outside AI provider, and which one.":
+    "اختر هل تستخدم شركتك مزود ذكاء اصطناعي خارجياً، وأي مزود.",
+  "Built-in service": "الخدمة المدمجة",
+  "Private model on your own server": "نموذج خاص على سيرفر الشركة",
+  "no key on the server": "لا يوجد مفتاح على السيرفر",
+  "Talking points before a visit": "نقاط الكلام قبل الزيارة",
+  "Questions about your data": "أسئلة عن بياناتك",
+  "Turning a free note into a visit record":
+    "تحويل الملاحظة الحرة إلى سجل زيارة",
+  "AI settings saved.": "تم حفظ إعدادات الذكاء الاصطناعي.",
+  "Use an AI provider": "استخدم مزود ذكاء اصطناعي",
+  "When this is off, nothing is sent outside. The visit summary, the note check and questions about your data keep working from your own records.":
+    "عند الإيقاف لا يُرسل أي شيء للخارج. ملخص الزيارة وفحص الملاحظات والأسئلة عن بياناتك تستمر في العمل من سجلاتك.",
+  "The server has no key for this provider yet, so the AI buttons stay hidden. Ask whoever runs the server to add it.":
+    "لا يوجد على السيرفر مفتاح لهذا المزود بعد، لذلك تبقى أزرار الذكاء الاصطناعي مخفية. اطلب من مسؤول السيرفر إضافته.",
+  "Use only a private model on our own server":
+    "استخدم فقط نموذجاً خاصاً على سيرفر الشركة",
+  "Every request goes to that model. If it does not answer, nothing is sent anywhere else.":
+    "كل الطلبات تذهب إلى هذا النموذج. إذا لم يرد، لا يُرسل شيء إلى أي مكان آخر.",
+  "Model name": "اسم النموذج",
+  "A different provider for some tasks": "مزود مختلف لبعض المهام",
+  "Same as above": "نفس المزود أعلاه",
+  "What is sent": "ما الذي يُرسل",
+  "Only the words a task needs: a visit note, the last visits of one customer, or a question. Names of that customer, the contacts there and your employees, emails and long numbers are taken out first. Amounts of money are not sent.":
+    "الكلام الذي تحتاجه المهمة فقط: ملاحظة زيارة، أو آخر زيارات عميل واحد، أو سؤال. تُحذف أولاً أسماء هذا العميل وجهات الاتصال عنده وموظفيكم والبريد الإلكتروني والأرقام الطويلة. لا تُرسل مبالغ الفواتير والديون.",
+  "What may slip through": "ما الذي قد يمر",
+  "Anyone else named in a note or a question, such as another customer, a relative or a person who is not registered. A dictated recording is sent as it is.":
+    "أي شخص آخر مذكور في ملاحظة أو سؤال، مثل عميل آخر أو قريب أو شخص غير مسجل. والتسجيل الصوتي يُرسل كما هو.",
+  Patients: "المرضى",
+  "A note that seems to have a patient's name or numbers is not sent to an outside provider.":
+    "الملاحظة التي يبدو أن فيها اسم مريض أو أرقامه لا تُرسل إلى مزود خارجي.",
+  "The law": "القانون",
+  "Most providers are outside Egypt. Law 151 of 2020 on personal data sets conditions for sending personal data abroad, and may require a licence. Ask your legal adviser before you turn this on.":
+    "معظم المزودين خارج مصر. قانون حماية البيانات الشخصية 151 لسنة 2020 يضع شروطاً لإرسال البيانات الشخصية للخارج، وقد يتطلب ترخيصاً. اسأل مستشارك القانوني قبل التشغيل.",
+  "Your company has not turned on its AI provider.":
+    "شركتك لم تشغّل مزود الذكاء الاصطناعي.",
+  "The text has details that identify a patient, so it was not sent. Remove them and try again.":
+    "النص فيه بيانات تكشف شخصية مريض، لذلك لم يُرسل. احذفها وحاول من جديد.",
+  "The AI provider did not answer. Try again later.":
+    "مزود الذكاء الاصطناعي لم يرد. حاول لاحقاً.",
+  "Dictation is off because your company keeps its data on a private model. Type the note instead.":
+    "الإملاء الصوتي متوقف لأن شركتك تحفظ بياناتها على نموذج خاص. اكتب الملاحظة بدلاً منه.",
+  "Summary before a visit": "ملخص قبل الزيارة",
+  "Compliance check of visit notes": "فحص ملاحظات الزيارات",
+  ...Object.fromEntries(
+    Object.values(noteProblems).flatMap(item => [
+      [item.title, item.titleAr],
+      [item.advice, item.adviceAr],
+    ])
+  ),
 };

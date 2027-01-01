@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "41dc3238-c88d-4929-a46a-93d36dd743d8",
+  "id": "c25dfb48-eb68-4ebe-a466-b301259fa76c",
   "prevId": "f567adf3-fdee-45a2-a280-c5acd7542dfc",
   "tables": {
     "accessReviewReports": {
@@ -1081,6 +1081,14 @@
             "updatedAt"
           ],
           "isUnique": false
+        },
+        "accounts_tenant_external_reference_unique": {
+          "name": "accounts_tenant_external_reference_unique",
+          "columns": [
+            "tenantId",
+            "externalReference"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -8621,6 +8629,13 @@
         }
       },
       "indexes": {
+        "integration_api_keys_hash_unique": {
+          "name": "integration_api_keys_hash_unique",
+          "columns": [
+            "keyHash"
+          ],
+          "isUnique": true
+        },
         "integration_api_keys_tenant_prefix_unique": {
           "name": "integration_api_keys_tenant_prefix_unique",
           "columns": [
@@ -16820,1134 +16835,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "traceContainers": {
-      "name": "traceContainers",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "sscc": {
-          "name": "sscc",
-          "type": "varchar(18)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "parentId": {
-          "name": "parentId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        }
-      },
-      "indexes": {
-        "trace_containers_sscc_unique": {
-          "name": "trace_containers_sscc_unique",
-          "columns": [
-            "tenantId",
-            "sscc"
-          ],
-          "isUnique": true
-        },
-        "trace_containers_parent_idx": {
-          "name": "trace_containers_parent_idx",
-          "columns": [
-            "parentId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "traceContainers_tenantId_tenants_id_fk": {
-          "name": "traceContainers_tenantId_tenants_id_fk",
-          "tableFrom": "traceContainers",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceContainers_id": {
-          "name": "traceContainers_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceEventItems": {
-      "name": "traceEventItems",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "eventId": {
-          "name": "eventId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "packId": {
-          "name": "packId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "containerId": {
-          "name": "containerId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "parentId": {
-          "name": "parentId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "scanned": {
-          "name": "scanned",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "trace_event_items_event_idx": {
-          "name": "trace_event_items_event_idx",
-          "columns": [
-            "eventId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "traceEventItems_tenantId_tenants_id_fk": {
-          "name": "traceEventItems_tenantId_tenants_id_fk",
-          "tableFrom": "traceEventItems",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEventItems_eventId_traceEvents_id_fk": {
-          "name": "traceEventItems_eventId_traceEvents_id_fk",
-          "tableFrom": "traceEventItems",
-          "tableTo": "traceEvents",
-          "columnsFrom": [
-            "eventId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEventItems_packId_tracePacks_id_fk": {
-          "name": "traceEventItems_packId_tracePacks_id_fk",
-          "tableFrom": "traceEventItems",
-          "tableTo": "tracePacks",
-          "columnsFrom": [
-            "packId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEventItems_containerId_traceContainers_id_fk": {
-          "name": "traceEventItems_containerId_traceContainers_id_fk",
-          "tableFrom": "traceEventItems",
-          "tableTo": "traceContainers",
-          "columnsFrom": [
-            "containerId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEventItems_parentId_traceContainers_id_fk": {
-          "name": "traceEventItems_parentId_traceContainers_id_fk",
-          "tableFrom": "traceEventItems",
-          "tableTo": "traceContainers",
-          "columnsFrom": [
-            "parentId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceEventItems_id": {
-          "name": "traceEventItems_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceEvents": {
-      "name": "traceEvents",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "eventNumber": {
-          "name": "eventNumber",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "enum('registered','commissioning','packing','unpacking','receiving','shipping','return','removal')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "siteId": {
-          "name": "siteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "toSiteId": {
-          "name": "toSiteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "invoiceId": {
-          "name": "invoiceId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "manufacturedOn": {
-          "name": "manufacturedOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "imported": {
-          "name": "imported",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "damaged": {
-          "name": "damaged",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "packCount": {
-          "name": "packCount",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "occurredAt": {
-          "name": "occurredAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reportedAt": {
-          "name": "reportedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "reportedBy": {
-          "name": "reportedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "cancelledAt": {
-          "name": "cancelledAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "trace_events_number_unique": {
-          "name": "trace_events_number_unique",
-          "columns": [
-            "tenantId",
-            "eventNumber"
-          ],
-          "isUnique": true
-        },
-        "trace_events_invoice_idx": {
-          "name": "trace_events_invoice_idx",
-          "columns": [
-            "invoiceId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "traceEvents_tenantId_tenants_id_fk": {
-          "name": "traceEvents_tenantId_tenants_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEvents_siteId_inventorySites_id_fk": {
-          "name": "traceEvents_siteId_inventorySites_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "siteId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEvents_toSiteId_inventorySites_id_fk": {
-          "name": "traceEvents_toSiteId_inventorySites_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "toSiteId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEvents_invoiceId_salesInvoices_id_fk": {
-          "name": "traceEvents_invoiceId_salesInvoices_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "salesInvoices",
-          "columnsFrom": [
-            "invoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEvents_createdBy_users_id_fk": {
-          "name": "traceEvents_createdBy_users_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceEvents_reportedBy_users_id_fk": {
-          "name": "traceEvents_reportedBy_users_id_fk",
-          "tableFrom": "traceEvents",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reportedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceEvents_id": {
-          "name": "traceEvents_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceLocations": {
-      "name": "traceLocations",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "siteId": {
-          "name": "siteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "gln": {
-          "name": "gln",
-          "type": "varchar(13)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "trace_locations_site_unique": {
-          "name": "trace_locations_site_unique",
-          "columns": [
-            "siteId"
-          ],
-          "isUnique": true
-        },
-        "trace_locations_account_unique": {
-          "name": "trace_locations_account_unique",
-          "columns": [
-            "accountId"
-          ],
-          "isUnique": true
-        },
-        "trace_locations_tenant_idx": {
-          "name": "trace_locations_tenant_idx",
-          "columns": [
-            "tenantId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "traceLocations_tenantId_tenants_id_fk": {
-          "name": "traceLocations_tenantId_tenants_id_fk",
-          "tableFrom": "traceLocations",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceLocations_siteId_inventorySites_id_fk": {
-          "name": "traceLocations_siteId_inventorySites_id_fk",
-          "tableFrom": "traceLocations",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "siteId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceLocations_accountId_accounts_id_fk": {
-          "name": "traceLocations_accountId_accounts_id_fk",
-          "tableFrom": "traceLocations",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceLocations_updatedBy_users_id_fk": {
-          "name": "traceLocations_updatedBy_users_id_fk",
-          "tableFrom": "traceLocations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceLocations_id": {
-          "name": "traceLocations_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "tracePacks": {
-      "name": "tracePacks",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "gtin": {
-          "name": "gtin",
-          "type": "varchar(14)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "serial": {
-          "name": "serial",
-          "type": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lotNumber": {
-          "name": "lotNumber",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expiryDate": {
-          "name": "expiryDate",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('expected','in_stock','in_transit','shipped','damaged','removed','cancelled')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "siteId": {
-          "name": "siteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "containerId": {
-          "name": "containerId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "invoiceId": {
-          "name": "invoiceId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        }
-      },
-      "indexes": {
-        "trace_packs_serial_unique": {
-          "name": "trace_packs_serial_unique",
-          "columns": [
-            "tenantId",
-            "gtin",
-            "serial"
-          ],
-          "isUnique": true
-        },
-        "trace_packs_lot_idx": {
-          "name": "trace_packs_lot_idx",
-          "columns": [
-            "tenantId",
-            "productId",
-            "lotNumber"
-          ],
-          "isUnique": false
-        },
-        "trace_packs_status_idx": {
-          "name": "trace_packs_status_idx",
-          "columns": [
-            "tenantId",
-            "status"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "tracePacks_tenantId_tenants_id_fk": {
-          "name": "tracePacks_tenantId_tenants_id_fk",
-          "tableFrom": "tracePacks",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "tracePacks_productId_products_id_fk": {
-          "name": "tracePacks_productId_products_id_fk",
-          "tableFrom": "tracePacks",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "tracePacks_siteId_inventorySites_id_fk": {
-          "name": "tracePacks_siteId_inventorySites_id_fk",
-          "tableFrom": "tracePacks",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "siteId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "tracePacks_containerId_traceContainers_id_fk": {
-          "name": "tracePacks_containerId_traceContainers_id_fk",
-          "tableFrom": "tracePacks",
-          "tableTo": "traceContainers",
-          "columnsFrom": [
-            "containerId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "tracePacks_invoiceId_salesInvoices_id_fk": {
-          "name": "tracePacks_invoiceId_salesInvoices_id_fk",
-          "tableFrom": "tracePacks",
-          "tableTo": "salesInvoices",
-          "columnsFrom": [
-            "invoiceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tracePacks_id": {
-          "name": "tracePacks_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceProducts": {
-      "name": "traceProducts",
-      "columns": {
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "gtin": {
-          "name": "gtin",
-          "type": "varchar(14)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "trace_products_gtin_unique": {
-          "name": "trace_products_gtin_unique",
-          "columns": [
-            "tenantId",
-            "gtin"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "traceProducts_productId_products_id_fk": {
-          "name": "traceProducts_productId_products_id_fk",
-          "tableFrom": "traceProducts",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceProducts_tenantId_tenants_id_fk": {
-          "name": "traceProducts_tenantId_tenants_id_fk",
-          "tableFrom": "traceProducts",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceProducts_updatedBy_users_id_fk": {
-          "name": "traceProducts_updatedBy_users_id_fk",
-          "tableFrom": "traceProducts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceProducts_productId": {
-          "name": "traceProducts_productId",
-          "columns": [
-            "productId"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceRecalls": {
-      "name": "traceRecalls",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lotNumber": {
-          "name": "lotNumber",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "closedAt": {
-          "name": "closedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "closedBy": {
-          "name": "closedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "trace_recalls_tenant_idx": {
-          "name": "trace_recalls_tenant_idx",
-          "columns": [
-            "tenantId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "traceRecalls_tenantId_tenants_id_fk": {
-          "name": "traceRecalls_tenantId_tenants_id_fk",
-          "tableFrom": "traceRecalls",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceRecalls_productId_products_id_fk": {
-          "name": "traceRecalls_productId_products_id_fk",
-          "tableFrom": "traceRecalls",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceRecalls_createdBy_users_id_fk": {
-          "name": "traceRecalls_createdBy_users_id_fk",
-          "tableFrom": "traceRecalls",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceRecalls_closedBy_users_id_fk": {
-          "name": "traceRecalls_closedBy_users_id_fk",
-          "tableFrom": "traceRecalls",
-          "tableTo": "users",
-          "columnsFrom": [
-            "closedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceRecalls_id": {
-          "name": "traceRecalls_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "traceSettings": {
-      "name": "traceSettings",
-      "columns": {
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "companyPrefix": {
-          "name": "companyPrefix",
-          "type": "varchar(12)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "otherPrefixes": {
-          "name": "otherPrefixes",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lastCarton": {
-          "name": "lastCarton",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "traceSettings_tenantId_tenants_id_fk": {
-          "name": "traceSettings_tenantId_tenants_id_fk",
-          "tableFrom": "traceSettings",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "traceSettings_updatedBy_users_id_fk": {
-          "name": "traceSettings_updatedBy_users_id_fk",
-          "tableFrom": "traceSettings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "traceSettings_tenantId": {
-          "name": "traceSettings_tenantId",
-          "columns": [
-            "tenantId"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "userRoleAssignments": {
       "name": "userRoleAssignments",
       "columns": {
@@ -19231,16 +18118,30 @@
           "notNull": true,
           "autoincrement": false
         },
+        "entityId": {
+          "name": "entityId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "apiKeyId": {
+          "name": "apiKeyId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "payloadHash": {
           "name": "payloadHash",
           "type": "varchar(128)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "deliveryStatus": {
           "name": "deliveryStatus",
-          "type": "enum('delivered','failed','blocked')",
+          "type": "enum('pending','delivered','failed','blocked')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -19259,18 +18160,33 @@
           "notNull": false,
           "autoincrement": false
         },
+        "attempts": {
+          "name": "attempts",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "nextAttemptAt": {
+          "name": "nextAttemptAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "attemptedAt": {
           "name": "attemptedAt",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "durationMs": {
           "name": "durationMs",
           "type": "int",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "createdAt": {
@@ -19285,11 +18201,27 @@
           "name": "createdBy",
           "type": "int",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         }
       },
       "indexes": {
+        "webhook_delivery_due_idx": {
+          "name": "webhook_delivery_due_idx",
+          "columns": [
+            "deliveryStatus",
+            "nextAttemptAt"
+          ],
+          "isUnique": false
+        },
+        "webhook_delivery_tenant_created_idx": {
+          "name": "webhook_delivery_tenant_created_idx",
+          "columns": [
+            "tenantId",
+            "createdAt"
+          ],
+          "isUnique": false
+        },
         "webhook_delivery_tenant_endpoint_attempt_idx": {
           "name": "webhook_delivery_tenant_endpoint_attempt_idx",
           "columns": [
