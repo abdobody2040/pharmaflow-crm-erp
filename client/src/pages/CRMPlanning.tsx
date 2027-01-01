@@ -9,6 +9,7 @@ import {
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
 import { CustomerSales } from "@/components/sales/CustomerSales";
+import { ProposalsToApprove, ProposeVisits } from "@/components/VisitProposals";
 import VisitScheduler from "@/components/VisitScheduler";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
 
 const managers = ["admin", "manager"];
+const planners = [...managers, "rep"];
 export function TerritoryManager() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
@@ -88,7 +90,7 @@ export function CyclePlanner() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const list = trpc.crm.plans.list.useQuery(undefined, {
-    enabled: !!user && managers.includes(user.role),
+    enabled: !!user && planners.includes(user.role),
   });
   const create = trpc.crm.plans.create.useMutation({
     onSuccess: async () => {
@@ -98,45 +100,51 @@ export function CyclePlanner() {
     },
     onError: e => toast.error(e.message),
   });
-  if (!user || !managers.includes(user.role)) return <AccessDenied />;
+  if (!user || !planners.includes(user.role)) return <AccessDenied />;
+  const manages = managers.includes(user.role);
   return (
     <section className="space-y-5">
       <PageHeader title="Cycle planner" />
-      <Card>
-        <CardContent className="p-5">
-          <form
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              create.mutate({
-                name,
-                startDate: new Date(`${startDate}T00:00:00Z`),
-                endDate: new Date(`${endDate}T00:00:00Z`),
-              });
-            }}
-            className="grid gap-3 md:grid-cols-4"
-          >
-            <Input
-              required
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Plan name"
-            />
-            <Input
-              required
-              type="date"
-              value={startDate}
-              onChange={e => setStartDate(e.target.value)}
-            />
-            <Input
-              required
-              type="date"
-              value={endDate}
-              onChange={e => setEndDate(e.target.value)}
-            />
-            <Button>Create cycle plan</Button>
-          </form>
-        </CardContent>
-      </Card>
+      {manages && (
+        <>
+          <ProposalsToApprove />
+          <Card>
+            <CardContent className="p-5">
+              <form
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  create.mutate({
+                    name,
+                    startDate: new Date(`${startDate}T00:00:00Z`),
+                    endDate: new Date(`${endDate}T00:00:00Z`),
+                  });
+                }}
+                className="grid gap-3 md:grid-cols-4"
+              >
+                <Input
+                  required
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder="Plan name"
+                />
+                <Input
+                  required
+                  type="date"
+                  value={startDate}
+                  onChange={e => setStartDate(e.target.value)}
+                />
+                <Input
+                  required
+                  type="date"
+                  value={endDate}
+                  onChange={e => setEndDate(e.target.value)}
+                />
+                <Button>Create cycle plan</Button>
+              </form>
+            </CardContent>
+          </Card>
+        </>
+      )}
       <div className="space-y-3">
         {list.data?.map(p => (
           <Card key={p.id}>
@@ -154,10 +162,15 @@ export function CyclePlanner() {
                   aria-expanded={openPlan === p.id}
                   onClick={() => setOpenPlan(openPlan === p.id ? null : p.id)}
                 >
-                  Plan visits
+                  {manages ? "Plan visits" : "Suggest visits"}
                 </Button>
               </div>
-              {openPlan === p.id && <VisitScheduler cyclePlanId={p.id} />}
+              {openPlan === p.id &&
+                (manages ? (
+                  <VisitScheduler cyclePlanId={p.id} />
+                ) : (
+                  <ProposeVisits cyclePlanId={p.id} />
+                ))}
             </CardContent>
           </Card>
         ))}

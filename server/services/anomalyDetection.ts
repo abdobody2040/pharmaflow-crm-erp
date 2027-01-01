@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { anomalyAlerts, anomalyMonitorConfigs, expenseReports, geofenceEvents, geofences, sampleTransactions } from "../../drizzle/schema";
+import { notReversed } from "./samples";
 import { appendAuditEvent, getDb } from "../db";
 
 export type AnomalyCandidate = { anomalyType: "sample_distribution" | "expense_outlier" | "territory_exception"; severity: "medium" | "high" | "critical"; subjectType: string; subjectId: string; dedupeKey: string; evidence: Record<string, unknown> };
@@ -22,7 +23,7 @@ export function detectExpenseOutliers(items: Array<{ id: string; employeeUserId:
 
 export async function runDailyAnomalyDetection(config: typeof anomalyMonitorConfigs.$inferSelect) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable"); const [samples, expenses, events, territoryFences] = await Promise.all([
-    db.select().from(sampleTransactions).where(and(eq(sampleTransactions.tenantId, config.tenantId), eq(sampleTransactions.transactionType, "handoff"), gte(sampleTransactions.occurredAt, daysAgo(30)))),
+    db.select().from(sampleTransactions).where(and(eq(sampleTransactions.tenantId, config.tenantId), eq(sampleTransactions.transactionType, "handoff"), notReversed, gte(sampleTransactions.occurredAt, daysAgo(30)))),
     db.select().from(expenseReports).where(and(eq(expenseReports.tenantId, config.tenantId), inArray(expenseReports.status, ["submitted", "approved", "reimbursed"]))),
     db.select().from(geofenceEvents).where(and(eq(geofenceEvents.tenantId, config.tenantId), inArray(geofenceEvents.eventType, ["far", "exit"]), gte(geofenceEvents.observedAt, daysAgo(config.territoryLookbackHours / 24)))),
     db.select().from(geofences).where(and(eq(geofences.tenantId, config.tenantId), eq(geofences.geofenceType, "territory"))),

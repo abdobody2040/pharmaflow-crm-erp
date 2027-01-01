@@ -1,3 +1,5 @@
+import type { SampleLot, SampleReceipt } from "../../shared/samples";
+
 export type VisitPayload = {
   accountId: string;
   accountName: string;
@@ -7,6 +9,8 @@ export type VisitPayload = {
   nextSteps?: string;
   /** ISO text, because the phone stores the visit as JSON. */
   occurredAt: string;
+  samples?: SampleLot[];
+  receipt?: SampleReceipt;
 };
 
 export type VisitForm = {

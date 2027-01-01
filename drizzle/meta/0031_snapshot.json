@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "d2c45c0a-d4bf-4659-9f63-d4843f39b61c",
+  "id": "88470490-6b4b-47f4-8019-a60902d1bb64",
   "prevId": "4e8bc11d-2b24-4690-8e5e-4b8df2b6659a",
   "tables": {
     "accessReviewReports": {
@@ -485,134 +485,6 @@
           "name": "accountCommercialSignals_id",
           "columns": [
             "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "accountSalesTerms": {
-      "name": "accountSalesTerms",
-      "columns": {
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "priceListId": {
-          "name": "priceListId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "creditLimit": {
-          "name": "creditLimit",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "creditCurrency": {
-          "name": "creditCurrency",
-          "type": "enum('EGP','USD')",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paymentDays": {
-          "name": "paymentDays",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "accountSalesTerms_accountId_accounts_id_fk": {
-          "name": "accountSalesTerms_accountId_accounts_id_fk",
-          "tableFrom": "accountSalesTerms",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "accountSalesTerms_tenantId_tenants_id_fk": {
-          "name": "accountSalesTerms_tenantId_tenants_id_fk",
-          "tableFrom": "accountSalesTerms",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "accountSalesTerms_priceListId_priceLists_id_fk": {
-          "name": "accountSalesTerms_priceListId_priceLists_id_fk",
-          "tableFrom": "accountSalesTerms",
-          "tableTo": "priceLists",
-          "columnsFrom": [
-            "priceListId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "accountSalesTerms_updatedBy_users_id_fk": {
-          "name": "accountSalesTerms_updatedBy_users_id_fk",
-          "tableFrom": "accountSalesTerms",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "accountSalesTerms_accountId": {
-          "name": "accountSalesTerms_accountId",
-          "columns": [
-            "accountId"
           ]
         }
       },
@@ -3156,12 +3028,12 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "bonusOffers": {
-      "name": "bonusOffers",
+    "calendarFeeds": {
+      "name": "calendarFeeds",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
+        "userId": {
+          "name": "userId",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -3173,86 +3045,49 @@
           "notNull": true,
           "autoincrement": false
         },
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "priceListId": {
-          "name": "priceListId",
-          "type": "varchar(36)",
+        "tokenHash": {
+          "name": "tokenHash",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "buyQuantity": {
-          "name": "buyQuantity",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "freeQuantity": {
-          "name": "freeQuantity",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "startsOn": {
-          "name": "startsOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "endsOn": {
-          "name": "endsOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('active','stopped')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'active'"
-        },
-        "createdAt": {
-          "name": "createdAt",
+        "updatedAt": {
+          "name": "updatedAt",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
+          "onUpdate": true,
           "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {
-        "bonus_offers_tenant_product_idx": {
-          "name": "bonus_offers_tenant_product_idx",
+        "calendar_feeds_token_unique": {
+          "name": "calendar_feeds_token_unique",
           "columns": [
-            "tenantId",
-            "productId"
+            "tokenHash"
           ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
-        "bonusOffers_tenantId_tenants_id_fk": {
-          "name": "bonusOffers_tenantId_tenants_id_fk",
-          "tableFrom": "bonusOffers",
+        "calendarFeeds_userId_users_id_fk": {
+          "name": "calendarFeeds_userId_users_id_fk",
+          "tableFrom": "calendarFeeds",
+          "tableTo": "users",
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "calendarFeeds_tenantId_tenants_id_fk": {
+          "name": "calendarFeeds_tenantId_tenants_id_fk",
+          "tableFrom": "calendarFeeds",
           "tableTo": "tenants",
           "columnsFrom": [
             "tenantId"
@@ -3262,52 +3097,13 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
-        },
-        "bonusOffers_productId_products_id_fk": {
-          "name": "bonusOffers_productId_products_id_fk",
-          "tableFrom": "bonusOffers",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "bonusOffers_priceListId_priceLists_id_fk": {
-          "name": "bonusOffers_priceListId_priceLists_id_fk",
-          "tableFrom": "bonusOffers",
-          "tableTo": "priceLists",
-          "columnsFrom": [
-            "priceListId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "bonusOffers_createdBy_users_id_fk": {
-          "name": "bonusOffers_createdBy_users_id_fk",
-          "tableFrom": "bonusOffers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
         }
       },
       "compositePrimaryKeys": {
-        "bonusOffers_id": {
-          "name": "bonusOffers_id",
+        "calendarFeeds_userId": {
+          "name": "calendarFeeds_userId",
           "columns": [
-            "id"
+            "userId"
           ]
         }
       },
@@ -3712,136 +3508,6 @@
       "compositePrimaryKeys": {
         "coachingScorecards_id": {
           "name": "coachingScorecards_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "collectionFollowUps": {
-      "name": "collectionFollowUps",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "accountId": {
-          "name": "accountId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "channel": {
-          "name": "channel",
-          "type": "enum('call','visit','whatsapp','email','other')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "promisedDate": {
-          "name": "promisedDate",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "nextFollowUpOn": {
-          "name": "nextFollowUpOn",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp(3)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "collection_follow_ups_tenant_account_idx": {
-          "name": "collection_follow_ups_tenant_account_idx",
-          "columns": [
-            "tenantId",
-            "accountId",
-            "createdAt"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "collectionFollowUps_tenantId_tenants_id_fk": {
-          "name": "collectionFollowUps_tenantId_tenants_id_fk",
-          "tableFrom": "collectionFollowUps",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "collectionFollowUps_accountId_accounts_id_fk": {
-          "name": "collectionFollowUps_accountId_accounts_id_fk",
-          "tableFrom": "collectionFollowUps",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "accountId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "collectionFollowUps_createdBy_users_id_fk": {
-          "name": "collectionFollowUps_createdBy_users_id_fk",
-          "tableFrom": "collectionFollowUps",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "collectionFollowUps_id": {
-          "name": "collectionFollowUps_id",
           "columns": [
             "id"
           ]
@@ -8396,240 +8062,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "priceListItems": {
-      "name": "priceListItems",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "priceListId": {
-          "name": "priceListId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "productId": {
-          "name": "productId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "unitPrice": {
-          "name": "unitPrice",
-          "type": "decimal(14,2)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "enum('EGP','USD')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "onUpdate": true,
-          "default": "(now())"
-        },
-        "updatedBy": {
-          "name": "updatedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "price_list_items_list_product_unique": {
-          "name": "price_list_items_list_product_unique",
-          "columns": [
-            "priceListId",
-            "productId"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "priceListItems_tenantId_tenants_id_fk": {
-          "name": "priceListItems_tenantId_tenants_id_fk",
-          "tableFrom": "priceListItems",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "priceListItems_priceListId_priceLists_id_fk": {
-          "name": "priceListItems_priceListId_priceLists_id_fk",
-          "tableFrom": "priceListItems",
-          "tableTo": "priceLists",
-          "columnsFrom": [
-            "priceListId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "priceListItems_productId_products_id_fk": {
-          "name": "priceListItems_productId_products_id_fk",
-          "tableFrom": "priceListItems",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "priceListItems_updatedBy_users_id_fk": {
-          "name": "priceListItems_updatedBy_users_id_fk",
-          "tableFrom": "priceListItems",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updatedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "priceListItems_id": {
-          "name": "priceListItems_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "priceLists": {
-      "name": "priceLists",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(160)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('active','archived')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'active'"
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "price_lists_tenant_name_unique": {
-          "name": "price_lists_tenant_name_unique",
-          "columns": [
-            "tenantId",
-            "name"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "priceLists_tenantId_tenants_id_fk": {
-          "name": "priceLists_tenantId_tenants_id_fk",
-          "tableFrom": "priceLists",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "priceLists_createdBy_users_id_fk": {
-          "name": "priceLists_createdBy_users_id_fk",
-          "tableFrom": "priceLists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "priceLists_id": {
-          "name": "priceLists_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "procurementRequests": {
       "name": "procurementRequests",
       "columns": {
@@ -10820,14 +10252,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "bonusQuantity": {
-          "name": "bonusQuantity",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "unitPrice": {
           "name": "unitPrice",
           "type": "decimal(14,2)",
@@ -11323,14 +10747,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "bonusQuantity": {
-          "name": "bonusQuantity",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "condition": {
           "name": "condition",
           "type": "enum('sellable','damaged')",
@@ -11781,266 +11197,6 @@
       "compositePrimaryKeys": {
         "sampleTransactions_id": {
           "name": "sampleTransactions_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "stockCountLines": {
-      "name": "stockCountLines",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "countId": {
-          "name": "countId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "productName": {
-          "name": "productName",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lotNumber": {
-          "name": "lotNumber",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "expiryDate": {
-          "name": "expiryDate",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "expectedQuantity": {
-          "name": "expectedQuantity",
-          "type": "decimal(12,2)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "countedQuantity": {
-          "name": "countedQuantity",
-          "type": "decimal(12,2)",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "stock_count_lines_tenant_count_idx": {
-          "name": "stock_count_lines_tenant_count_idx",
-          "columns": [
-            "tenantId",
-            "countId"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "stockCountLines_tenantId_tenants_id_fk": {
-          "name": "stockCountLines_tenantId_tenants_id_fk",
-          "tableFrom": "stockCountLines",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "stockCountLines_countId_stockCounts_id_fk": {
-          "name": "stockCountLines_countId_stockCounts_id_fk",
-          "tableFrom": "stockCountLines",
-          "tableTo": "stockCounts",
-          "columnsFrom": [
-            "countId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "stockCountLines_id": {
-          "name": "stockCountLines_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
-    "stockCounts": {
-      "name": "stockCounts",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tenantId": {
-          "name": "tenantId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "countNumber": {
-          "name": "countNumber",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "siteId": {
-          "name": "siteId",
-          "type": "varchar(36)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "enum('open','approved','cancelled')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'open'"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(now())"
-        },
-        "createdBy": {
-          "name": "createdBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "closedAt": {
-          "name": "closedAt",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "closedBy": {
-          "name": "closedBy",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "stock_counts_tenant_number_unique": {
-          "name": "stock_counts_tenant_number_unique",
-          "columns": [
-            "tenantId",
-            "countNumber"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "stockCounts_tenantId_tenants_id_fk": {
-          "name": "stockCounts_tenantId_tenants_id_fk",
-          "tableFrom": "stockCounts",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenantId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "stockCounts_siteId_inventorySites_id_fk": {
-          "name": "stockCounts_siteId_inventorySites_id_fk",
-          "tableFrom": "stockCounts",
-          "tableTo": "inventorySites",
-          "columnsFrom": [
-            "siteId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "stockCounts_createdBy_users_id_fk": {
-          "name": "stockCounts_createdBy_users_id_fk",
-          "tableFrom": "stockCounts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "createdBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        },
-        "stockCounts_closedBy_users_id_fk": {
-          "name": "stockCounts_closedBy_users_id_fk",
-          "tableFrom": "stockCounts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "closedBy"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {
-        "stockCounts_id": {
-          "name": "stockCounts_id",
           "columns": [
             "id"
           ]
@@ -13418,6 +12574,306 @@
       "compositePrimaryKeys": {
         "visitLogs_id": {
           "name": "visitLogs_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "visitProposalLines": {
+      "name": "visitProposalLines",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proposalId": {
+          "name": "proposalId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accountId": {
+          "name": "accountId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "plannedStartAt": {
+          "name": "plannedStartAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "priority": {
+          "name": "priority",
+          "type": "enum('critical','high','normal','low')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'normal'"
+        },
+        "objective": {
+          "name": "objective",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removedAt": {
+          "name": "removedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        }
+      },
+      "indexes": {
+        "visit_proposal_lines_proposal_idx": {
+          "name": "visit_proposal_lines_proposal_idx",
+          "columns": [
+            "tenantId",
+            "proposalId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "visitProposalLines_tenantId_tenants_id_fk": {
+          "name": "visitProposalLines_tenantId_tenants_id_fk",
+          "tableFrom": "visitProposalLines",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "visitProposalLines_proposalId_visitProposals_id_fk": {
+          "name": "visitProposalLines_proposalId_visitProposals_id_fk",
+          "tableFrom": "visitProposalLines",
+          "tableTo": "visitProposals",
+          "columnsFrom": [
+            "proposalId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "visitProposalLines_accountId_accounts_id_fk": {
+          "name": "visitProposalLines_accountId_accounts_id_fk",
+          "tableFrom": "visitProposalLines",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "visitProposalLines_id": {
+          "name": "visitProposalLines_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "visitProposals": {
+      "name": "visitProposals",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tenantId": {
+          "name": "tenantId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cyclePlanId": {
+          "name": "cyclePlanId",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "repUserId": {
+          "name": "repUserId",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('draft','submitted','returned','approved')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "submittedAt": {
+          "name": "submittedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decidedAt": {
+          "name": "decidedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decidedBy": {
+          "name": "decidedBy",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decisionNote": {
+          "name": "decisionNote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "onUpdate": true,
+          "default": "(now())"
+        }
+      },
+      "indexes": {
+        "visit_proposals_tenant_status_idx": {
+          "name": "visit_proposals_tenant_status_idx",
+          "columns": [
+            "tenantId",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "visit_proposals_tenant_rep_cycle_idx": {
+          "name": "visit_proposals_tenant_rep_cycle_idx",
+          "columns": [
+            "tenantId",
+            "repUserId",
+            "cyclePlanId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "visitProposals_tenantId_tenants_id_fk": {
+          "name": "visitProposals_tenantId_tenants_id_fk",
+          "tableFrom": "visitProposals",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenantId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "visitProposals_cyclePlanId_cyclePlans_id_fk": {
+          "name": "visitProposals_cyclePlanId_cyclePlans_id_fk",
+          "tableFrom": "visitProposals",
+          "tableTo": "cyclePlans",
+          "columnsFrom": [
+            "cyclePlanId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "visitProposals_repUserId_users_id_fk": {
+          "name": "visitProposals_repUserId_users_id_fk",
+          "tableFrom": "visitProposals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "repUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "visitProposals_decidedBy_users_id_fk": {
+          "name": "visitProposals_decidedBy_users_id_fk",
+          "tableFrom": "visitProposals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "decidedBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "visitProposals_id": {
+          "name": "visitProposals_id",
           "columns": [
             "id"
           ]

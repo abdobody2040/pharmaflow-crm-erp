@@ -34,6 +34,20 @@ server {
     proxy_send_timeout 60s;
   }
 
+  # The address itself is the secret, so it is kept out of the access log.
+  location /api/calendar/ {
+    access_log off;
+    limit_req zone=api_limit burst=40 nodelay;
+    proxy_pass http://app:${APP_PORT};
+    proxy_http_version 1.1;
+    proxy_set_header Host $proxy_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $client_scheme;
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+  }
+
   location ~ ^/tiles/(.*)$ {
     # Resolved per request, so Nginx still starts when no tile server is running.
     resolver 127.0.0.11 valid=30s;

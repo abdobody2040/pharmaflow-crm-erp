@@ -258,4 +258,7 @@
 - [ ] Run the mobile app on real Android and iOS phones (mobile/DEVICE_E2E_HARNESS.md).
 - [x] Add Egyptian e-invoicing: company, customer and product tax details, signed invoices and credit notes, a Windows signing program, and status tracking, tested against a local stand-in for the tax authority.
 - [ ] Send a real test invoice to the tax authority's test environment with a customer's own registration and USB seal.
+- [x] Let representatives suggest the visits of a cycle, and managers approve them or return them with a note.
+- [x] Show planned visits in Google Calendar and Outlook through a private address each person can replace or turn off.
+- [ ] Try the calendar address in real Google and Outlook accounts, which needs a public HTTPS server.
 - [x] Add targets and incentive plans for representatives, set by each company, with approval and payroll export.

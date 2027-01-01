@@ -1,7 +1,10 @@
+import { Name } from "@/components/OperationsParts";
+import { VisitSamples, sampleProblems } from "@/components/VisitSamples";
 import { PageHeader, badgeTone } from "@/components/Page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useFeatures } from "@/_core/hooks/useFeatures";
+import CalendarLink from "@/components/CalendarLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +30,14 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
+import {
+  emptySampleForm,
+  lotKey,
+  readSampleForm,
+  sampleFormFrom,
+  type SampleLot,
+  type SampleReceipt,
+} from "@shared/samples";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "./Tenants";
@@ -41,7 +52,15 @@ type QueuedVisit = SyncQueueMetadata & {
   productsDiscussed: string[];
   nextSteps?: string;
   occurredAt: string;
+  samples?: SampleLot[];
+  receipt?: SampleReceipt;
+  /** Why the server will not accept it as it is. */
+  refusedReason?: string;
 };
+const localDay = (at: Date) =>
+  new Date(at.getTime() - at.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
 const queueKey = "pharmaflow-rep-web-queue";
 const readQueue = (): QueuedVisit[] => {
   try {
@@ -66,7 +85,7 @@ export default function RepWorkspace() {
   const { user } = useAuth();
   const has = useFeatures();
   const inField = !!user && repRoles.includes(user.role);
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
   const utils = trpc.useUtils();
   const [query, setQuery] = useState("");
   const [selectedAccount, setSelectedAccount] = useState<{
@@ -83,10 +102,9 @@ export default function RepWorkspace() {
     useState<SyncConnectionStatus>(() =>
       isBrowserOnline() ? "ready" : "offline"
     );
-  const [sampleProduct, setSampleProduct] = useState("");
-  const [sampleLot, setSampleLot] = useState("");
-  const [sampleExpiry, setSampleExpiry] = useState("");
-  const [sampleQuantity, setSampleQuantity] = useState("");
+  const [sampleForm, setSampleForm] = useState(emptySampleForm);
+  /** The refused visit whose details are in the form now. */
+  const [correcting, setCorrecting] = useState<QueuedVisit | null>(null);
   const dailyPlan = trpc.rep.dailyPlan.useQuery(undefined, {
     enabled: inField,
   });
@@ -97,7 +115,7 @@ export default function RepWorkspace() {
   const shift = trpc.rep.shift.current.useQuery(undefined, {
     enabled: inField && has("tracking"),
   });
-  const inventory = trpc.rep.sampleInventory.useQuery(undefined, {
+  const bag = trpc.samples.bag.useQuery(undefined, {
     enabled: inField && has("samples"),
   });
   const approvedContent = trpc.marketing.content.list.useQuery(undefined, {
@@ -121,17 +139,6 @@ export default function RepWorkspace() {
     },
   });
   const syncVisit = trpc.rep.syncVisit.useMutation();
-  const checkout = trpc.rep.sampleCheckout.useMutation({
-    onSuccess: async () => {
-      setSampleProduct("");
-      setSampleLot("");
-      setSampleExpiry("");
-      setSampleQuantity("");
-      await utils.rep.sampleInventory.invalidate();
-      toast.success("Immutable sample allocation recorded.");
-    },
-    onError: error => toast.error(error.message),
-  });
   const recordPresentation = trpc.marketing.usage.record.useMutation({
     onSuccess: () => toast.success("Approved content presentation recorded."),
     onError: error => toast.error(error.message),
@@ -162,11 +169,6 @@ export default function RepWorkspace() {
     };
   }, [tr]);
 
-  const persistQueue = useCallback((next: QueuedVisit[]) => {
-    localStorage.setItem(queueKey, JSON.stringify(next));
-    setQueue(next);
-  }, []);
-
   const updateQueueItem = useCallback((payload: QueuedVisit) => {
     setQueue(current => {
       const next = current.map(item =>
@@ -179,12 +181,18 @@ export default function RepWorkspace() {
 
   const enqueueVisit = useCallback((payload: QueuedVisit) => {
     setQueue(current => {
-      if (
-        current.some(item => item.clientMutationId === payload.clientMutationId)
-      ) {
-        return current;
-      }
-      const next = [...current, payload];
+      // A corrected visit takes the place of the refused one.
+      const others = current.filter(
+        item => item.clientMutationId !== payload.clientMutationId
+      );
+      const next = [...others, payload];
+      localStorage.setItem(queueKey, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+  const dequeueVisit = useCallback((id: string) => {
+    setQueue(current => {
+      const next = current.filter(item => item.clientMutationId !== id);
       localStorage.setItem(queueKey, JSON.stringify(next));
       return next;
     });
@@ -197,7 +205,37 @@ export default function RepWorkspace() {
     setObjective("");
     setProducts("");
     setNextSteps("");
+    setSampleForm(emptySampleForm());
+    setCorrecting(null);
   };
+  const selectAccount = (
+    account: { id: string; name: string; plannedVisitId?: string } | null
+  ) => {
+    setSelectedAccount(account);
+    // Quantities and a signature belong to one customer.
+    if (account?.id !== selectedAccount?.id)
+      setSampleForm(emptySampleForm(account?.name));
+  };
+  const correct = (visit: QueuedVisit) => {
+    setCorrecting(visit);
+    setSelectedAccount(
+      visit.accountId
+        ? {
+            id: visit.accountId,
+            name: visit.accountName,
+            plannedVisitId: visit.plannedVisitId,
+          }
+        : null
+    );
+    setObjective(visit.objective);
+    setProducts(visit.productsDiscussed.join(", "));
+    setNextSteps(visit.nextSteps ?? "");
+    setSampleForm(sampleFormFrom(visit.samples, visit.receipt));
+  };
+  const unsent = queue.filter(
+    item => item.clientMutationId !== correcting?.clientMutationId
+  );
+  const visitTime = correcting ? new Date(correcting.occurredAt) : new Date();
 
   const syncPayload = async (payload: QueuedVisit, alreadyQueued = false) => {
     if (!isBrowserOnline()) {
@@ -229,16 +267,24 @@ export default function RepWorkspace() {
       syncAttempts: _syncAttempts,
       lastAttemptAt: _lastAttemptAt,
       lastFailureReason: _lastFailureReason,
+      refusedReason: _refusedReason,
+      receipt,
       ...visitPayload
     } = attemptedPayload;
     try {
       await syncVisit.mutateAsync({
         ...visitPayload,
+        receipt: receipt && {
+          ...receipt,
+          signedAt: new Date(receipt.signedAt),
+        },
         occurredAt: new Date(visitPayload.occurredAt),
       });
       setConnectionStatus("ready");
+      dequeueVisit(payload.clientMutationId);
       // Not awaited: a slow refresh must not keep a synced visit in the queue.
       void utils.rep.dailyPlan.invalidate();
+      void utils.samples.bag.invalidate();
       if (!alreadyQueued) clearVisitForm();
       toast.success(tr("Visit synced through immutable evidence path."));
       return true;
@@ -273,9 +319,12 @@ export default function RepWorkspace() {
         );
       } else {
         setConnectionStatus("ready");
-        toast.error(
-          error instanceof Error ? error.message : tr("Unable to sync visit.")
-        );
+        const reason =
+          error instanceof Error ? error.message : "Unable to sync visit.";
+        if (alreadyQueued)
+          updateQueueItem({ ...attemptedPayload, refusedReason: reason });
+        toast.error(tr(reason));
+        return "refused";
       }
       return false;
     }
@@ -307,8 +356,25 @@ export default function RepWorkspace() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!selectedAccount) return toast.error("Select an HCP/account first.");
+    const handover = bag.data
+      ? readSampleForm(sampleForm, {
+          bag: bag.data,
+          unsent,
+          accountId: selectedAccount.id,
+          day: localDay(visitTime),
+          language,
+          now: visitTime,
+        })
+      : {};
+    if ("problem" in handover)
+      return toast.error(
+        [tr(sampleProblems[handover.problem]), handover.productName]
+          .filter(Boolean)
+          .join(" ")
+      );
     const payload: QueuedVisit = {
-      clientMutationId: crypto.randomUUID(),
+      ...handover,
+      clientMutationId: correcting?.clientMutationId ?? crypto.randomUUID(),
       accountId: selectedAccount.id,
       accountName: selectedAccount.name,
       plannedVisitId: selectedAccount.plannedVisitId,
@@ -318,7 +384,7 @@ export default function RepWorkspace() {
         .map(value => value.trim())
         .filter(Boolean),
       nextSteps: nextSteps || undefined,
-      occurredAt: new Date().toISOString(),
+      occurredAt: visitTime.toISOString(),
     };
     void syncPayload(payload);
   };
@@ -334,14 +400,14 @@ export default function RepWorkspace() {
       );
       return;
     }
-    let remaining = [...queue];
+    let allSent = true;
     for (const payload of queue) {
       const synced = await syncPayload(payload, true);
+      if (synced !== true) allSent = false;
+      // One refused visit does not hold back the others.
       if (!synced) break;
-      remaining = remaining.slice(1);
-      persistQueue(remaining);
     }
-    if (!remaining.length) {
+    if (allSent) {
       toast.success(tr("All queued visit data is now synced."));
     }
   };
@@ -407,6 +473,27 @@ export default function RepWorkspace() {
           </Button>
         )}
       </div>
+      {queue
+        .filter(item => item.refusedReason)
+        .map(item => (
+          <div
+            key={item.clientMutationId}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-4 py-3 text-sm text-destructive"
+          >
+            <p>
+              <Name>{item.accountName}</Name>
+              <span className="block text-xs">{tr(item.refusedReason!)}</span>
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => correct(item)}
+            >
+              {tr("Correct visit")}
+            </Button>
+          </div>
+        ))}
       {shift.data && (
         <p className="flex items-start gap-2 text-sm leading-6 text-muted-foreground">
           <ShieldCheck className="mt-1 h-4 w-4 shrink-0" />
@@ -424,7 +511,7 @@ export default function RepWorkspace() {
                   <button
                     key={row.plan.id}
                     onClick={() =>
-                      setSelectedAccount(
+                      selectAccount(
                         row.account
                           ? {
                               id: row.account.id,
@@ -467,61 +554,33 @@ export default function RepWorkspace() {
         {has("samples") && (
           <Card>
             <CardContent className="p-5">
-              <h3 className="text-base font-medium">Sample inventory</h3>
-              <form
-                onSubmit={event => {
-                  event.preventDefault();
-                  checkout.mutate({
-                    clientMutationId: crypto.randomUUID(),
-                    productName: sampleProduct,
-                    lotNumber: sampleLot,
-                    expiryDate: new Date(`${sampleExpiry}T00:00:00Z`),
-                    quantity: sampleQuantity,
-                  });
-                }}
-                className="mt-4 grid gap-2 sm:grid-cols-2"
-              >
-                <Input
-                  required
-                  value={sampleProduct}
-                  onChange={event => setSampleProduct(event.target.value)}
-                  placeholder="Product"
-                />
-                <Input
-                  required
-                  value={sampleLot}
-                  onChange={event => setSampleLot(event.target.value)}
-                  placeholder="Lot number"
-                />
-                <Input
-                  required
-                  type="date"
-                  value={sampleExpiry}
-                  onChange={event => setSampleExpiry(event.target.value)}
-                />
-                <Input
-                  required
-                  value={sampleQuantity}
-                  onChange={event => setSampleQuantity(event.target.value)}
-                  placeholder="Quantity"
-                />
-                <Button className="sm:col-span-2" disabled={checkout.isPending}>
-                  Check out sample
-                </Button>
-              </form>
-              <div className="mt-5 space-y-3">
-                {inventory.data?.length ? (
-                  inventory.data.map(item => (
-                    <div key={item.id} className="rounded-lg bg-muted p-3">
-                      <p className="text-sm font-medium">{item.productName}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Lot {item.lotNumber} · Qty {item.quantity}
-                      </p>
-                    </div>
-                  ))
-                ) : (
+              <h3 className="text-base font-medium">Samples with you</h3>
+              <div className="mt-4 space-y-3">
+                {bag.data?.held.map(lot => (
+                  <div
+                    key={lotKey(lot)}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-muted p-3 text-sm"
+                  >
+                    <Name>
+                      <span className="font-medium">{lot.productName}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {tr("Batch")} {lot.lotNumber} ·{" "}
+                        {formatDate(lot.expiryDate)}
+                      </span>
+                      {lot.expiryDate <= localDay(new Date()) && (
+                        <span className="block text-xs text-destructive">
+                          {tr("Expired. Return it to the warehouse.")}
+                        </span>
+                      )}
+                    </Name>
+                    <span className="font-medium tabular-nums">
+                      {formatNumber(lot.quantity)}
+                    </span>
+                  </div>
+                ))}
+                {bag.data && !bag.data.held.length && (
                   <p className="py-8 text-center text-sm text-muted-foreground">
-                    No checked-out sample records.
+                    Your manager has not given you samples yet.
                   </p>
                 )}
               </div>
@@ -552,7 +611,7 @@ export default function RepWorkspace() {
                     <button
                       key={account.id}
                       onClick={() =>
-                        setSelectedAccount({
+                        selectAccount({
                           id: account.id,
                           name: account.name,
                         })
@@ -592,6 +651,16 @@ export default function RepWorkspace() {
                 className="min-h-20 w-full rounded-lg border p-3 text-sm"
                 placeholder="Next steps"
               />
+              {has("samples") && bag.data && selectedAccount && (
+                <VisitSamples
+                  bag={bag.data}
+                  unsent={unsent}
+                  accountId={selectedAccount.id}
+                  day={localDay(visitTime)}
+                  form={sampleForm}
+                  onChange={setSampleForm}
+                />
+              )}
               <div className="flex items-center justify-between gap-3">
                 <span
                   className={`text-xs font-medium ${online ? "text-primary" : "text-muted-foreground"}`}
@@ -606,6 +675,7 @@ export default function RepWorkspace() {
           </div>
         </CardContent>
       </Card>
+      <CalendarLink />
       {has("marketing") && (
         <Card>
           <CardContent className="p-5">

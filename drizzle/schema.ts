@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import {
+  boolean,
   date,
   decimal,
   index,
@@ -71,6 +72,10 @@ export const tenants = mysqlTable(
     currency: mysqlEnum("currency", companyCurrencies).notNull().default("EGP"),
     /** What the platform operator opened for this company; null means everything. */
     features: json("features").$type<Feature[]>(),
+    /** Whether the doctor must sign on the screen before samples are handed over. */
+    sampleSignatureRequired: boolean("sampleSignatureRequired")
+      .notNull()
+      .default(true),
     statusReason: text("statusReason"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -2055,6 +2060,19 @@ export const sampleTransactions = mysqlTable(
       () => visitLogs.id,
       { onDelete: "restrict", onUpdate: "restrict" }
     ),
+    /** The customer who received the samples. */
+    accountId: varchar("accountId", { length: 36 }).references(
+      () => accounts.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
+    /** The warehouse the samples left or came back to. */
+    siteId: varchar("siteId", { length: 36 }).references(
+      () => inventorySites.id,
+      { onDelete: "restrict", onUpdate: "restrict" }
+    ),
+    /** Given above the customer's limit; saved all the same, because it already happened. */
+    overLimit: boolean("overLimit").notNull().default(false),
+    note: varchar("note", { length: 500 }),
     occurredAt: timestamp("occurredAt").notNull(),
     compensatesId: varchar("compensatesId", { length: 36 }),
     status: mysqlEnum("status", complianceStatuses)
@@ -2077,6 +2095,93 @@ export const sampleTransactions = mysqlTable(
       table.tenantId,
       table.lotNumber
     ),
+    index("sample_transactions_tenant_from_idx").on(
+      table.tenantId,
+      table.fromUserId
+    ),
+    index("sample_transactions_tenant_to_idx").on(
+      table.tenantId,
+      table.toUserId
+    ),
+    index("sample_transactions_tenant_account_idx").on(
+      table.tenantId,
+      table.accountId,
+      table.occurredAt
+    ),
+    index("sample_transactions_compensates_idx").on(table.compensatesId),
+  ]
+);
+
+/** The most a customer may receive of one product in a period. */
+export const sampleLimits = mysqlTable(
+  "sampleLimits",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    /** Empty means every product that has no limit of its own. */
+    productName: varchar("productName", { length: 255 }).notNull(),
+    maxQuantity: int("maxQuantity").notNull(),
+    periodDays: int("periodDays").notNull(),
+    status: mysqlEnum("status", ["active", "inactive"])
+      .notNull()
+      .default("active"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdBy: int("createdBy")
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+  },
+  table => [
+    uniqueIndex("sample_limits_tenant_product_unique").on(
+      table.tenantId,
+      table.productName
+    ),
+  ]
+);
+
+/** The doctor's signature for the samples received in one visit. Never changed after saving. */
+export const sampleReceipts = mysqlTable(
+  "sampleReceipts",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    visitLogId: varchar("visitLogId", { length: 36 })
+      .notNull()
+      .references(() => visitLogs.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+    signerName: varchar("signerName", { length: 255 }).notNull(),
+    statement: varchar("statement", { length: 500 }).notNull(),
+    /** Lines drawn on a 1000 by 400 surface: [x, y, x, y, ...] for each. */
+    strokes: json("strokes").$type<number[][]>().notNull(),
+    signedAt: timestamp("signedAt").notNull(),
+    /** Covers the samples, the signer, the sentence and the drawing. */
+    recordHash: varchar("recordHash", { length: 64 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdBy: int("createdBy")
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+        onUpdate: "restrict",
+      }),
+  },
+  table => [
+    uniqueIndex("sample_receipts_visit_unique").on(table.visitLogId),
+    index("sample_receipts_tenant_idx").on(table.tenantId),
   ]
 );
 
@@ -3891,4 +3996,83 @@ export const incentiveResults = mysqlTable(
       table.createdAt
     ),
   ]
+);
+
+/**
+ * Visits a representative suggests for a cycle. They become planned visits only when a
+ * manager approves them, so reports and routes never count a suggestion.
+ */
+export const visitProposals = mysqlTable(
+  "visitProposals",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    cyclePlanId: varchar("cyclePlanId", { length: 36 })
+      .notNull()
+      .references(() => cyclePlans.id, restrict),
+    repUserId: int("repUserId")
+      .notNull()
+      .references(() => users.id, restrict),
+    status: mysqlEnum("status", ["draft", "submitted", "returned", "approved"])
+      .notNull()
+      .default("draft"),
+    submittedAt: timestamp("submittedAt"),
+    decidedAt: timestamp("decidedAt"),
+    decidedBy: int("decidedBy").references(() => users.id, restrict),
+    /** What the manager asked to change. */
+    decisionNote: text("decisionNote"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    index("visit_proposals_tenant_status_idx").on(table.tenantId, table.status),
+    index("visit_proposals_tenant_rep_cycle_idx").on(
+      table.tenantId,
+      table.repUserId,
+      table.cyclePlanId
+    ),
+  ]
+);
+
+export const visitProposalLines = mysqlTable(
+  "visitProposalLines",
+  {
+    id: tenantRecordId("id").primaryKey(),
+    tenantId: tenantRef(),
+    proposalId: varchar("proposalId", { length: 36 })
+      .notNull()
+      .references(() => visitProposals.id, restrict),
+    accountId: varchar("accountId", { length: 36 })
+      .notNull()
+      .references(() => accounts.id, restrict),
+    plannedStartAt: timestamp("plannedStartAt").notNull(),
+    priority: mysqlEnum("priority", ["critical", "high", "normal", "low"])
+      .notNull()
+      .default("normal"),
+    objective: text("objective"),
+    /** The application's database user cannot delete rows. */
+    removedAt: timestamp("removedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("visit_proposal_lines_proposal_idx").on(
+      table.tenantId,
+      table.proposalId
+    ),
+  ]
+);
+
+/** One private calendar address for each person. Only the hash of its secret is stored. */
+export const calendarFeeds = mysqlTable(
+  "calendarFeeds",
+  {
+    userId: int("userId")
+      .primaryKey()
+      .references(() => users.id, restrict),
+    tenantId: tenantRef(),
+    /** Empty after the person turned the address off. */
+    tokenHash: varchar("tokenHash", { length: 64 }),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [uniqueIndex("calendar_feeds_token_unique").on(table.tokenHash)]
 );

@@ -16,10 +16,18 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-export function createRateLimit({ windowMs, max, namespace }: { windowMs: number; max: number; namespace: string }) {
+type RateLimitOptions = {
+  windowMs: number;
+  max: number;
+  namespace: string;
+  /** Gives signed-in people a limit each. Without an answer, the network address is counted. */
+  userId?: (req: Request) => Promise<string | null>;
+};
+
+export function createRateLimit({ windowMs, max, namespace, userId }: RateLimitOptions) {
   const buckets = new Map<string, Bucket>();
-  return (req: Request, res: Response, next: NextFunction) => {
-    const now = Date.now(); const key = `${namespace}:${req.ip}`; const existing = buckets.get(key);
+  const count = (req: Request, res: Response, next: NextFunction, user: string | null) => {
+    const now = Date.now(); const key = `${namespace}:${user ? `user:${user}` : `ip:${req.ip}`}`; const existing = buckets.get(key);
     const bucket = !existing || existing.resetAt <= now ? { count: 0, resetAt: now + windowMs } : existing;
     bucket.count += 1; buckets.set(key, bucket);
     res.setHeader("RateLimit-Limit", String(max));
@@ -28,5 +36,9 @@ export function createRateLimit({ windowMs, max, namespace }: { windowMs: number
     if (bucket.count > max) { res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000))); return res.status(429).json({ error: "Too many requests. Retry later." }); }
     if (buckets.size > 10000) Array.from(buckets.entries()).forEach(([candidate, value]) => { if (value.resetAt <= now) buckets.delete(candidate); });
     next();
+  };
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!userId) return count(req, res, next, null);
+    return userId(req).then(user => count(req, res, next, user)).catch(next);
   };
 }
