@@ -400,6 +400,7 @@ test("a maker's serial numbers, cartons and the authority's CSV", async ({
     2552
   );
   expect(rows.filter(row => row.includes(",packing,"))).toHaveLength(2550);
+  expect(rows.findIndex(row => row.includes(",packing,"))).toBe(2552);
   await page.getByRole("button", { name: "Mark as sent" }).click();
   await expect(page.getByText("Sent", { exact: true })).toHaveCount(2);
 

@@ -744,7 +744,9 @@ async function fileEvents(db: Reader, tenantId: string, eventIds: string[]) {
     .from(traceEvents)
     .where(
       and(eq(traceEvents.tenantId, tenantId), inArray(traceEvents.id, eventIds))
-    );
+    )
+    // In the same second a code must still come before its packing, or the file is rejected.
+    .orderBy(traceEvents.eventNumber);
   if (events.length !== new Set(eventIds).size)
     throw fail("This record was not found", "NOT_FOUND");
   const places = await db
